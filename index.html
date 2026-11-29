@@ -3182,7 +3182,7 @@ def('bb15', {cat:'result', t:'Билборд у метро', x:'На билбо�
 def('charity15', {cat:'result', t:'Пиар на бедных', x:'Блогер-разоблачитель снял ролик «Кофейня кормит бездомных ради лайков». Комментарии разделились пополам.', auto:{rep:-1, pathos:2}});
 
 /* ---------- сезоны ---------- */
-function sezId(ts){ const id = new Date((ts||Date.now()) + 3*3600000).toISOString().slice(0, 7); return id === '2026-10' ? '2026-11' : id; }
+function sezId(ts){ const t = (ts||Date.now()), id = new Date(t + 3*3600000).toISOString().slice(0, 7); if(id === '2026-10') return '2026-11'; if(id === '2026-12' && t < Date.parse('2026-12-05T00:00:00+03:00')) return '2026-11'; return id; } // 29.11: зимний пропуск с 5 декабря, ноябрьский сезон продлён
 const SEZ_MONTHS = ['январская','февральская','мартовская','апрельская','майская','июньская','июльская','августовская','сентябрьская','октябрьская','ноябрьская','декабрьская'];
 const SEZ_INFO = {
   '2026-11':{n:'Осенняя хандра', d:'Темнеет в 16:00, все хотят тыквенный раф и обнять кота. Сезон до конца ноября.', drink:'Тыквенный раф с пледом', item:'pled', style:'int_autumn', leg:{name:'Шеф Ноябрина', sex:'f', bio:'Бывший шеф ресторана со звездой. Уволена за то, что сказала гостю правду о его вине.'}},
@@ -8071,7 +8071,7 @@ function loadSzTop(){ if(SZ_SNAP.season===sezId() && Date.now() - SZ_SNAP.at < T
   fetch('/api/season').then(r=>r.json()).then(r=>{ if(r && r.ok){ Object.assign(SZ_SNAP, {at:r.at||Date.now(), top:r.top||[], sps:r.sps||[], total:r.total||0, season:r.season}); try{ localStorage.setItem('bc_sz', JSON.stringify({at:SZ_SNAP.at, top:SZ_SNAP.top, sps:SZ_SNAP.sps, total:SZ_SNAP.total, season:SZ_SNAP.season})); }catch(e){} structDirty = true; } }).catch(()=>{}); }
 function renderSeason(p){
   const z = szState(), info = sezInfo(), tier = szTier(z), own = passOwned();
-  const end = new Date(Date.parse(sezId().slice(0,7)+'-01T00:00:00+03:00')); end.setUTCMonth(end.getUTCMonth()+1); const left = Math.max(0, Math.ceil((end - Date.now())/86400000));
+  const end = new Date(Date.parse(sezId().slice(0,7)+'-01T00:00:00+03:00')); end.setUTCMonth(end.getUTCMonth()+1); if(sezId()==='2026-11') end.setTime(Date.parse('2026-12-05T00:00:00+03:00')); const left = Math.max(0, Math.ceil((end - Date.now())/86400000));
   const into = tier >= SZ_TIERS ? 100 : (z.sp % SZ_TIER) / SZ_TIER * 100;
   p.appendChild(el(`<div class="card chalkboard sz-head"><div class="eyebrow">Сезон · осталось ${left} дн.</div><div class="t chalk">${esc(info.n)}</div><div class="d">${esc(info.d)}</div><div class="mood">Ступень <b class="num">${tier}</b> из ${SZ_TIERS} ${bar(into,'var(--caramel)')}<span class="num">${tier>=SZ_TIERS?'всё':Math.floor(z.sp%SZ_TIER)+'/'+SZ_TIER}</span></div><div class="d">Очки сезона: заход в игру за день +25, все задания дня +20, день без злых гостей +15, решённое событие +5, каждые 40 гостей +1, разборка на ковре +10.</div></div>`));
   const pc = el(`<div class="card sz-pass ${own?'own':''}"><div class="row"><span class="t">Пропуск сезона</span><span class="sp"></span>${own?'<span class="tag g">Активен</span>':''}</div><div class="d">${own?'Платные награды открыты, каждый день капают дивиденды инвестора.':'Открывает платную ветку: всё, что уже пройдено, забирается сразу.'}</div>
