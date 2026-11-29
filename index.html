@@ -14877,6 +14877,32 @@ window.fetch=function(input,options){if(input==='/api/track'&&options&&typeof op
 
 /* Mixed shop: earned cafe cash buys the core catalogue; Stars buy optional rarities. */
 var BC_GAME_PREVIEW=null,BC_GAME_RESTORED_STATE=null,BC_GAME_OWNED_REF=null;window.bcStoreCurrency=function(sku){return BC_STORE[sku]&&BC_STORE[sku].currency;};
+/* Админская: всем админам все привилегии — подписка, пропуск, все ступени сезона, все покупки магазина. Только в песочнице, на основную игру не влияет */
+(function(){
+function grant(){ try{ if(!window.BrewCrewLab||!S) return; if(!((typeof bcAdminTest!=='undefined'&&bcAdminTest)||window.__grantTest)) return;
+  var now=Date.now(), e=S.ent=S.ent||{}; var ch=false;
+  if(!(e.sub>now+86400000)){ e.sub=now+30*86400000; ch=true; }
+  e.passes=e.passes||[]; var sid=sezId(); if(!e.passes.some(function(p){ return p.season===sid; })){ e.passes.push({season:sid}); ch=true; }
+  e.renames=Math.max(e.renames||0,99);
+  ['interiors','frames','extras','lux'].forEach(function(k){ e[k]=e[k]||[]; });
+  function add(arr,v){ if(arr.indexOf(v)<0){ arr.push(v); ch=true; } }
+  try{ Object.keys(INTERIORS).forEach(function(k){ add(e.interiors,k); }); }catch(x){}
+  try{ FRAME_SHOP.forEach(function(k){ add(e.frames,'frame_'+k); }); }catch(x){}
+  try{ if(typeof BC_STORE!=='undefined') Object.keys(BC_STORE).forEach(function(sku){
+    if(sku.indexOf('frame_')===0) add(e.frames,sku);
+    else if(sku.indexOf('lux_')===0){ add(e.lux,sku.slice(4)); S.skinOwned=S.skinOwned||{}; S.skinOwned['lux:'+sku.slice(4)]=1; }
+    else if(sku.indexOf('int_')===0) add(e.interiors,sku);
+    else if(['flagship','uniform','music','starter'].indexOf(sku)>=0) add(e.extras,sku);
+  }); }catch(x){}
+  try{ if(typeof SKIN_DEF!=='undefined'){ S.skinOwned=S.skinOwned||{}; Object.keys(SKIN_DEF).forEach(function(cat){ SKIN_DEF[cat].forEach(function(d){ if(!S.skinOwned[cat+':'+d[0]]){ S.skinOwned[cat+':'+d[0]]=1; ch=true; } }); }); } }catch(x){}
+  try{ var z=szState(); var need=SZ_TIERS*SZ_TIER; if(z.sp<need){ z.sp=need; ch=true; } }catch(x){}
+  if(ch){ try{ structDirty=true; }catch(x){} if(!window.__grantToast){ window.__grantToast=1; try{ toast('Админская: выданы все привилегии'); }catch(x){} } }
+  window.__grantInfo={store:typeof BC_STORE!=='undefined', skin:typeof SKIN_DEF!=='undefined', sub:e.sub, passes:e.passes.length, frames:e.frames.length, lux:e.lux.length, ints:e.interiors.length, ext:e.extras.length};
+ }catch(err){} }
+setInterval(grant,3000); setTimeout(grant,1500);
+window.__grantNow=grant;
+})();
+
 function bcStarHTML(){return '<img class="bc-currency-star" src="img/ui/star.svg" alt="Stars">';}
 function bcPriceHTML(p){return '<span class="bc-money-price" aria-label="'+nf(p.currency==='GAME'?p.gamePrice:p.stars)+' '+(p.currency==='GAME'?'игровых рублей':'Telegram Stars')+'">'+nf(p.currency==='GAME'?p.gamePrice:p.stars)+(p.currency==='GAME'?' <span class="bc-cash-symbol">₽</span>':' '+bcStarHTML())+'</span>';}
 function bcGameHas(sku){var p=BC_STORE[sku];if(!S||!p)return false;if(S.c&&S.c.gameOwned&&S.c.gameOwned[sku])return true;if(p.category==='style')return (S.szStyles||[]).includes(sku)||(S.ent&&S.ent.interiors||[]).includes(sku);if(p.category)return !!(S.skinOwned&&S.skinOwned[p.category+':'+p.skin]);return !!(S.ent&&S.ent.extras||[]).includes(sku);}
