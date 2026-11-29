@@ -16171,7 +16171,7 @@ window.szReward=szReward;
 var _szA=szApplyUnlock; szApplyUnlock=function(rw,info,silent){ if(rw&&rw.k==='w26'){ applyW(rw.w,info,silent); if(rw.finalStyle) _szA.call(this,{k:'style',finalStyle:rw.finalStyle},info,silent); return; } return _szA.apply(this,arguments); };
 function applyW(k,info,silent){ var s=w(); if(s.own[k]) return; s.own[k]=1;
   if(k==='valenki') S.staff.forEach(function(x){ if(!x.isYou) x.mood=Math.min(100,x.mood+5); });
-  if(k==='star') badgeAdd('w26_winter','Пережил зиму','Дошёл до 50 ступени зимнего сезона');
+  /* значок «Пережил зиму» теперь за 50 ступень, звезда раньше */
   if(k==='penguin') S.szCourier=sezId();
   if(k==='globe'){ try{ var inf=info||sezInfo(); badgeAdd('gemАлмаз_'+inf.id,'Алмаз сезона «'+inf.n+'»','Пропуск сезона: ступень 50'); }catch(e){} }
   if(/^sign/.test(k)&&!s.sign) s.sign=k;
@@ -16499,6 +16499,18 @@ var _pi=pushIncident; pushIncident=function(id,data){ try{ var s=S.w26; if(id===
 window.W26X={F:F,P:P};
 })();
 
+/* ================= 29.11: зимний пропуск — украшения ёлки ближе, чтобы успеть до Нового года ================= */
+(function(){
+function on(){ return !!window.__w26 || sezInfo().id==='2026-12'; }
+var SW={f:{3:10,10:3,5:20,20:5,7:30,30:7,9:40,40:9,15:50,50:15}, p:{2:6,6:2,4:16,16:4,7:26,26:7,9:28,28:9,11:46,46:11}};
+var _r=szReward; szReward=function(track,n){ if(!on()) return _r.apply(this,arguments); var key=track==='p'?'p':'f', m=(SW[key]&&SW[key][n])||n; var rw=_r.call(this,track,m); if(!rw) return rw; rw=Object.assign({},rw);
+  if(rw.w==='star'){ rw.t='На ёлку: звезда'; }
+  if(key==='f'&&n===50){ rw.t=rw.t+' и значок «Пережил зиму»'; rw.w50=1; }
+  return rw; };
+window.szReward=szReward;
+var _a=szApplyUnlock; szApplyUnlock=function(rw,info,silent){ var r=_a.apply(this,arguments); try{ if(rw&&rw.w50) badgeAdd('w26_winter','Пережил зиму','Дошёл до 50 ступени зимнего сезона'); }catch(e){} return r; };
+window.szApplyUnlock=szApplyUnlock;
+})();
 // Resolve storage before exposing a new-cafe form. Existing saves pass through the legal gate in place.
 BrewCrewLegal.install();
 BrewCrewSaves.init({key:KEY,boot:function(data){boot(data);},newGame:function(){renderStart();},save:save,
