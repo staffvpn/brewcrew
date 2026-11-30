@@ -1,0 +1,624 @@
+{
+  "tree.png": {
+    "endpoint": "create-image-pixen",
+    "prompt": "Brew Crew cozy coffee shop 2D pixel art game asset. Sharp intentional pixel clusters, selective thin espresso-brown outlines, warm reflections and restrained believable textures, original art. A single large bare real Nordic fir tree brought indoors in a weathered charcoal blue metal bucket full of sand. Broad elegant deep evergreen layered branches, slightly uneven natural shape, slim visible trunk, restrained soft warm light on the left. Strong pointed crown centered exactly over the base. Straight-on game elevation from room height. Green needles and bucket only, absolutely no lights, ornaments, garlands, star, ribbons, snow, presents, room or cast ground. Entire tree stands inside frame. Transparent PNG, no scene or hard rectangular matte.",
+    "seed": 80774,
+    "size": [
+      128,
+      164
+    ],
+    "usage": {
+      "type": "usd",
+      "usd": 0.008441108703613281
+    }
+  },
+  "presents.png": {
+    "endpoint": "create-image-pixen",
+    "prompt": "Brew Crew cozy coffee shop 2D pixel art game asset. Sharp intentional pixel clusters, selective thin espresso-brown outlines, warm reflections and restrained believable textures, original art. One close low group of three carefully wrapped holiday boxes for under a tree. Auburn with pale gold ribbon, muted navy with cream ribbon, and fir green with a copper bow. A small curling paper tag, no words. Near-frontal slightly top-lit cafe floor object, no wall, flooring, tree or shadow. Transparent PNG, no scene or hard rectangular matte.",
+    "seed": 80787,
+    "size": [
+      104,
+      68
+    ],
+    "usage": {
+      "type": "usd",
+      "usd": 0.009303952270083958
+    }
+  },
+  "present-open.png": {
+    "endpoint": "create-image-pixen",
+    "prompt": "Brew Crew cozy coffee shop 2D pixel art game asset. Sharp intentional pixel clusters, selective thin espresso-brown outlines, warm reflections and restrained believable textures, original art. One cozy burgundy holiday gift box at floor height, the lid tilted beside it, warm cream silk ribbon, tissue and muted gold glints inside, tiny present tag without lettering. Same old-fashioned gift wrap as a refined green and brass cafe. Front elevation, transparent alone. Transparent PNG, no scene or hard rectangular matte.",
+    "seed": 80800,
+    "size": [
+      64,
+      60
+    ],
+    "usage": {
+      "type": "usd",
+      "usd": 0.00796175209681193
+    }
+  },
+  "garland.png": {
+    "endpoint": "create-image-pixen",
+    "prompt": "Brew Crew cozy coffee shop 2D pixel art game asset. Sharp intentional pixel clusters, selective thin espresso-brown outlines, warm reflections and restrained believable textures, original art. One low shallow downward-curving drape of antique warm gold wire with seven tiny vintage translucent amber holiday bulbs. Wide horizontal, both ends equally high, center low. Mostly transparent interior and exterior, no branches, separate objects or cast shadow. Pixel art sprite of a single tree light strand. Transparent PNG, no scene or hard rectangular matte.",
+    "seed": 80813,
+    "size": [
+      100,
+      36
+    ],
+    "usage": {
+      "type": "usd",
+      "usd": 0.008900934245851306
+    }
+  },
+  "sign-garland.png": {
+    "endpoint": "create-image-pixen",
+    "prompt": "Brew Crew cozy coffee shop 2D pixel art game asset. Sharp intentional pixel clusters, selective thin espresso-brown outlines, warm reflections and restrained believable textures, original art. One wide thin horizontal evergreen fir garland slightly draping downward between level ends. Warm amber micro-lights, small burgundy ribbon and a few muted berries. Rich deep green pine texture, elegant cafe Christmas greenery. Straight-on wall decoration, only garland, transparent around it, no signboard, text or wall. Transparent PNG, no scene or hard rectangular matte.",
+    "seed": 80826,
+    "size": [
+      148,
+      44
+    ],
+    "usage": {
+      "type": "usd",
+      "usd": 0.00863515133327908
+    }
+  },
+  "tinsel.png": {
+    "endpoint": "create-image-pixen",
+    "prompt": "Brew Crew cozy coffee shop 2D pixel art game asset. Sharp intentional pixel clusters, selective thin espresso-brown outlines, warm reflections and restrained believable textures, original art. One draped garland of fluffy fine silver metallic holiday tinsel with a few muted champagne glints, wide and thin, very shallow U curve with the middle slightly lower than the edges, hanging without visible attachment. Front elevation standalone sprite, no branches, pine, wall or ornaments. Transparent PNG, no scene or hard rectangular matte.",
+    "seed": 80839,
+    "size": [
+      112,
+      32
+    ],
+    "usage": {
+      "type": "usd",
+      "usd": 0.007603018469280667
+    }
+  },
+  "bulb.png": {
+    "endpoint": "create-image-pixen",
+    "prompt": "Brew Crew cozy coffee shop 2D pixel art game asset. Sharp intentional pixel clusters, selective thin espresso-brown outlines, warm reflections and restrained believable textures, original art. One isolated bright white-amber tiny diamond shaped vintage miniature Christmas light on a short dark cap, subtle four pointed star reflection on the glass, no large halo, selective warm outline. Front elevation, one bulb. Transparent PNG, no scene or hard rectangular matte.",
+    "seed": 80852,
+    "size": [
+      32,
+      32
+    ],
+    "usage": {
+      "type": "usd",
+      "usd": 0.006698856406741672
+    }
+  },
+  "ball.png": {
+    "endpoint": "create-image-pixen",
+    "prompt": "Brew Crew cozy coffee shop 2D pixel art game asset. Sharp intentional pixel clusters, selective thin espresso-brown outlines, warm reflections and restrained believable textures, original art. One round red burgundy glass Christmas ball ornament on an elegant small antique brass cap. Small warm cream reflection, glass with restrained highlighting, rear cafe pixel sprite. Isolated full ornament, no tree or string longer than three pixels. Transparent PNG, no scene or hard rectangular matte.",
+    "seed": 80865,
+    "size": [
+      40,
+      48
+    ],
+    "usage": {
+      "type": "usd",
+      "usd": 0.0066075776418050135
+    }
+  },
+  "cup-toy.png": {
+    "endpoint": "create-image-pixen",
+    "prompt": "Brew Crew cozy coffee shop 2D pixel art game asset. Sharp intentional pixel clusters, selective thin espresso-brown outlines, warm reflections and restrained believable textures, original art. One tiny hanging tree decoration shaped as a festive white demitasse cup with brass handle and a thin burgundy stripe, visible brass hanging loop on top. No saucer, floor or tree. Front elevation. Transparent PNG, no scene or hard rectangular matte.",
+    "seed": 80878,
+    "size": [
+      44,
+      52
+    ],
+    "usage": {
+      "type": "usd",
+      "usd": 0.007325663910971747
+    }
+  },
+  "cat-toy.png": {
+    "endpoint": "create-image-pixen",
+    "prompt": "Brew Crew cozy coffee shop 2D pixel art game asset. Sharp intentional pixel clusters, selective thin espresso-brown outlines, warm reflections and restrained believable textures, original art. One handmade hanging felt Christmas ornament in the shape of a ginger cat barista wearing a pine-green tiny apron, warm cream cheeks, short red scarf, visible gold hanging loop. Clearly an ornament, compact and easy to read. Clear background. Transparent PNG, no scene or hard rectangular matte.",
+    "seed": 80891,
+    "size": [
+      44,
+      56
+    ],
+    "usage": {
+      "type": "usd",
+      "usd": 0.007126564184824626
+    }
+  },
+  "team-toy.png": {
+    "endpoint": "create-image-pixen",
+    "prompt": "Brew Crew cozy coffee shop 2D pixel art game asset. Sharp intentional pixel clusters, selective thin espresso-brown outlines, warm reflections and restrained believable textures, original art. One handmade vintage Christmas ornament figurine of an adult cafe worker in burgundy sweater and cream apron, simple face and small gold hanging loop. Like an old painted wooden ornament, recognizable at very small scale. No other items. Transparent PNG, no scene or hard rectangular matte.",
+    "seed": 80904,
+    "size": [
+      40,
+      52
+    ],
+    "usage": {
+      "type": "usd",
+      "usd": 0.006750567621654935
+    }
+  },
+  "star.png": {
+    "endpoint": "create-image-pixen",
+    "prompt": "Brew Crew cozy coffee shop 2D pixel art game asset. Sharp intentional pixel clusters, selective thin espresso-brown outlines, warm reflections and restrained believable textures, original art. A single elegant dimensional five-point antique brass star for a tree top. A pale cream highlight at its center, restrained sharp shapes, subtle rich gold. No filled luminous corona, clean transparent edges, sharply readable silhouette. Transparent PNG, no scene or hard rectangular matte.",
+    "seed": 80917,
+    "size": [
+      44,
+      48
+    ],
+    "usage": {
+      "type": "usd",
+      "usd": 0.007952148331536187
+    }
+  },
+  "bean.png": {
+    "endpoint": "create-image-pixen",
+    "prompt": "Brew Crew cozy coffee shop 2D pixel art game asset. Sharp intentional pixel clusters, selective thin espresso-brown outlines, warm reflections and restrained believable textures, original art. One tree-top ornament shaped like a plump gold coffee bean, with a dark curved bean crease, warm polished aged brass and subtle cream sparkle. Small dark base mount. Front view, isolated. Transparent PNG, no scene or hard rectangular matte.",
+    "seed": 80930,
+    "size": [
+      44,
+      56
+    ],
+    "usage": {
+      "type": "usd",
+      "usd": 0.006628248426649306
+    }
+  },
+  "icicles.png": {
+    "endpoint": "create-image-pixen",
+    "prompt": "Brew Crew cozy coffee shop 2D pixel art game asset. Sharp intentional pixel clusters, selective thin espresso-brown outlines, warm reflections and restrained believable textures, original art. Wide 2D continuous horizontal trim for a cafe sign, only a short dense soft cap of white blue-tinged snow across the top with occasional transparent glassy hanging icicles below, varying short lengths, sharp pixels and cool pale cyan highlights. Even width left to right, isolated strip with negative space between dangling tips. No fascia, dark background, text or wall, exact frontal. Transparent PNG, no scene or hard rectangular matte.",
+    "seed": 80943,
+    "size": [
+      168,
+      40
+    ],
+    "usage": {
+      "type": "usd",
+      "usd": 0.008907837443881565
+    },
+    "processing": "isolate the generated frozen detail with transparency"
+  },
+  "ice-sign.png": {
+    "endpoint": "create-image-pixen",
+    "prompt": "Brew Crew cozy coffee shop 2D pixel art game asset. Sharp intentional pixel clusters, selective thin espresso-brown outlines, warm reflections and restrained believable textures, original art. One empty wide antique cafe sign plaque hewn out of carved pale blue crystal ice, short rectangular horizontal shape with softly chamfered corners and tiny frost snow clusters at the corners. A quiet uniform mid ice-blue central panel for the game to print a name later. Frosted white rim. Totally blank center, no text or characters, front elevation isolated. Transparent PNG, no scene or hard rectangular matte.",
+    "seed": 80956,
+    "size": [
+      176,
+      48
+    ],
+    "usage": {
+      "type": "usd",
+      "usd": 0.00966112608379788
+    },
+    "processing": "keep the larger single blank plaque"
+  },
+  "snow-sign.png": {
+    "endpoint": "create-image-pixen",
+    "prompt": "Brew Crew cozy coffee shop 2D pixel art game asset. Sharp intentional pixel clusters, selective thin espresso-brown outlines, warm reflections and restrained believable textures, original art. One wide narrow fluffy band of sculpted snow lying on a perfectly horizontal ledge, thick but elegant subtle snowdrift with a little hanging ridge towards the right. Only soft white and cool blue shadow, completely transparent outside snow, no objects, text or floor. Transparent PNG, no scene or hard rectangular matte.",
+    "seed": 80969,
+    "size": [
+      152,
+      36
+    ],
+    "usage": {
+      "type": "usd",
+      "usd": 0.007958338763978747
+    },
+    "processing": "isolate the generated frozen detail with transparency"
+  },
+  "frost.png": {
+    "endpoint": "create-image-pixen",
+    "prompt": "Brew Crew cozy coffee shop 2D pixel art game asset. Sharp intentional pixel clusters, selective thin espresso-brown outlines, warm reflections and restrained believable textures, original art. A single empty frosted window overlay. Delicate pale blue-white fern frost patterns at the four outer corners, long small ice branches reaching inward only a short distance, center completely empty and entirely transparent. Exactly straight-on rectangular frame alignment. Frost only, absolutely no pane, glazing texture in center, room, window frame or text. Transparent PNG, no scene or hard rectangular matte.",
+    "seed": 80982,
+    "size": [
+      128,
+      96
+    ],
+    "usage": {
+      "type": "usd",
+      "usd": 0.007032618257734511
+    },
+    "processing": "isolate the generated frozen detail with transparency"
+  },
+  "doodle-cup.png": {
+    "endpoint": "create-image-pixen",
+    "prompt": "One pure white OUTLINE SYMBOL of a coffee mug with a simple sideways handle and two short rising steam squiggles. Flat 2-color pixel icon. Only the scribbled white line on a completely smooth pure BLACK background. No real object, no lighting, no text, no window, no frame, no box, no gray or colors.",
+    "seed": 81372,
+    "size": [
+      64,
+      64
+    ],
+    "usage": {
+      "type": "usd",
+      "usd": 0.007800081200069852
+    },
+    "processing": "key out flat black to leave only glass marks"
+  },
+  "doodle-cat.png": {
+    "endpoint": "create-image-pixen",
+    "prompt": "One pure white OUTLINE SYMBOL of a cat FACE made by a child using one white line, two dots, triangles for ears and six short whiskers. Pure black flat background, white line only. No gray, no texture, no text, no frames or ornaments. It is a drawn icon only, not a thing or container.",
+    "seed": 81385,
+    "size": [
+      64,
+      64
+    ],
+    "usage": {
+      "type": "usd",
+      "usd": 0.008432233624988131
+    },
+    "processing": "key out flat black to leave only glass marks"
+  },
+  "doodle-tree.png": {
+    "endpoint": "create-image-pixen",
+    "prompt": "One pure WHITE UNFILLED outline SYMBOL of a very simple Christmas tree, three triangles joined to one short vertical trunk with tiny simple star at the top. White doodle strokes on a flat pure BLACK background. Simple two-colour pixel icon. No scenes, text, room, gray, shading, physical tree, holiday objects or frame.",
+    "seed": 81398,
+    "size": [
+      64,
+      64
+    ],
+    "usage": {
+      "type": "usd",
+      "usd": 0.007096252494388156
+    },
+    "processing": "key out flat black to leave only glass marks"
+  },
+  "snowflake.png": {
+    "endpoint": "create-image-pixen",
+    "prompt": "Brew Crew cozy coffee shop 2D pixel art game asset. Sharp intentional pixel clusters, selective thin espresso-brown outlines, warm reflections and restrained believable textures, original art. One six-point white pale blue snowflake game particle, simple sharply distinct short arms, tiny pale blue center. No glow or other objects. Transparent PNG, no scene or hard rectangular matte.",
+    "seed": 81034,
+    "size": [
+      36,
+      36
+    ],
+    "usage": {
+      "type": "usd",
+      "usd": 0.007550762626859877
+    }
+  },
+  "ded.png": {
+    "endpoint": "edit-image-pixen",
+    "prompt": "Restyle this one exact Brew Crew chibi seated cafe guest as an elderly winter man with simple black dot eyes, silver eyebrows and moustache, brown shearling coat and dark gray ushanka. Keep large head to body ratio, exact three-quarter seated pose, thick dark outlines, 80x80 scale and reading at tiny size. Hold a tiny pale teacup by fingertips in lap. Transparent outside. No floor or shadows.",
+    "seed": 83465,
+    "reference": "winter-style-seated.png",
+    "job": "63408a6e-947f-4615-b147-8414948d411c",
+    "usage": {
+      "seconds": 11.01902723312378
+    }
+  },
+  "snowman.png": {
+    "endpoint": "create-image-pixen",
+    "prompt": "Brew Crew cozy coffee shop 2D pixel art game asset. Sharp intentional pixel clusters, selective thin espresso-brown outlines, warm reflections and restrained believable textures, original art. One cheerful classic snowman of three uneven packed snowballs, twig arms and carrot nose, old knit burgundy scarf and faded petrol beanie, coal buttons, creamy snow with subtle slate blue shadows. Front elevation isolated. Hands and hat fully visible. Transparent PNG, no scene or hard rectangular matte.",
+    "seed": 81060,
+    "size": [
+      76,
+      96
+    ],
+    "usage": {
+      "type": "usd",
+      "usd": 0.009196797980202568
+    }
+  },
+  "snowman-alt.png": {
+    "endpoint": "create-image-pixen",
+    "prompt": "Brew Crew cozy coffee shop 2D pixel art game asset. Sharp intentional pixel clusters, selective thin espresso-brown outlines, warm reflections and restrained believable textures, original art. One cheerful handmade classic snowman with two uneven packed snowballs, twig arms, carrot nose, tiny coal buttons. A lopsided wine-red Santa cap and deep fir-green scarf with a cream stripe, creamy snow with subtle blue shadows. Front elevation, isolated on transparency, hat and both hands visible. Transparent PNG, no scene or hard rectangular matte.",
+    "seed": 81359,
+    "size": [
+      76,
+      96
+    ],
+    "usage": {
+      "type": "usd",
+      "usd": 0.011990991433461507
+    }
+  },
+  "husky-sit.png": {
+    "endpoint": "edit-image-pixen",
+    "prompt": "Keep this pixel cafe pet sprite style and 80x80 grid. Make it a little Siberian husky sitting with a big cute head, slim simple espresso outline, short paw shapes, plush pale face, charcoal back stripes, tiny red winter collar, pointed ears and bright blue eyes. Face front right as a cafe mascot. Everything inside the frame, no room or text.",
+    "seed": 83513,
+    "reference": "winter-style-dog.png",
+    "job": "38967ee0-6bb6-4367-9325-4d441dcd9a51",
+    "usage": {
+      "seconds": 9.347684144973755
+    }
+  },
+  "husky-walk.png": {
+    "endpoint": "edit-image-pixen",
+    "prompt": "Keep the cozy Brew Crew outlined pet pixel art and grid of reference. Change into a little gray white black Siberian husky with perky ears, friendly blue simple eyes and rust red collar, seen walking toward the right in a visible side stride. Clear paws and curled tail, short legs. Single toy-like sprite, no floor, text or shadows.",
+    "seed": 83525,
+    "reference": "winter-style-dog.png",
+    "job": "acbbe2e8-d6ed-486b-a68c-d79abe990b36",
+    "usage": {
+      "seconds": 10.789126634597778
+    }
+  },
+  "yeti.png": {
+    "endpoint": "edit-image-pixen",
+    "prompt": "Keep this exact Brew Crew character shape, tiny feet, broad chibi face, filled dark eyes, green apron, red scarf and carried tray. Make him a SNOW MONSTER YETI, not a human in a suit. Shaggy pointed tufts of thick white fur around the head and arms, broad cool blue-gray furry face with little dark blue nose, a short tusk at either side of the tiny mouth, furry blue hands. No flesh colors. Isolated sprite.",
+    "seed": 81411,
+    "size": [
+      80,
+      80
+    ],
+    "job": "33759f5b-8c93-471e-99bc-ab027393c3fe",
+    "usage": {
+      "seconds": 13.462465763092041
+    },
+    "reference": "winter-yeti-preliminary.png",
+    "appearanceReference": {
+      "endpoint": "edit-image-pixen",
+      "prompt": "Turn the exact pixel cafe waiter into a cartoon chibi YETI waiter with a much larger round WHITE SHAGGY HEAD, very simple big black eyes, small snowy blue-gray cheeks, rounded white arms, stubby feet. Keep Brew Crew outline, head to body ratio, teeny legs and pixel size. Warm green small half apron and red neckerchief, right arm holds dark tray with cup. Full body inside 80x80, no room.",
+      "seed": 83489,
+      "reference": "winter-style-waiter.png",
+      "job": "eb1e1739-90d8-42d5-ad5d-daf2b6f4ffc0",
+      "usage": {
+        "seconds": 10.85103702545166
+      }
+    }
+  },
+  "penguin.png": {
+    "endpoint": "edit-image-pixen",
+    "prompt": "Replace this character with a single original Brew Crew cartoon pixel PENGUIN courier. Exactly same 80x80 pixel density, thick espresso-black outline, bright simple large black eyes. Penguin is SHORT with round chibi head and cream chest, dark blue feathers, tiny orange feet, bright cherry ski hat, pine satchel. Facing toward right three-quarter, full silhouette centered. No human features, floor or cast shadow, no text.",
+    "seed": 83501,
+    "reference": "winter-style-guest-m.png",
+    "job": "08b67104-36dd-4a35-a12e-7a27993de2ce",
+    "usage": {
+      "seconds": 15.256963729858398
+    }
+  },
+  "polarista.png": {
+    "endpoint": "edit-image-pixen",
+    "prompt": "Keep this EXACT adult man and the base Brew Crew cartoon sprite style, centered front pose with big head, simple eyes and tiny legs, dark pixel outline. Dress him as a polar barista: navy knitted beanie, dark green apron over rust wool jumper, tiny beige stitches. Keep short silver moustache and both feet within original dimensions. Transparent, no extra objects.",
+    "seed": 83477,
+    "reference": "winter-style-elder.png",
+    "job": "1091de71-4e12-4476-997a-16a0047550f2",
+    "usage": {
+      "seconds": 12.230147361755371
+    }
+  },
+  "uniform-m.png": {
+    "endpoint": "edit-image-pixen",
+    "prompt": "Recolour this exact Brew Crew adult barista. Keep the same big round head, black simple pixel eyes, age, hands, short legs, full-front pose, outlines and 80x80 grid. Change only clothing to a burgundy and cream knitted pompom cap, berry sweater with cream stitches, and evergreen cafe apron with a little bronze buckle. Dark trousers. Plain transparent background. No objects, extra people, shadow or text.",
+    "seed": 83441,
+    "reference": "winter-style-barista-m.png",
+    "job": "75ab85c8-c7b6-4c22-b0f4-a72c161f49a8",
+    "usage": {
+      "seconds": 19.991023540496826
+    }
+  },
+  "uniform-f.png": {
+    "endpoint": "edit-image-pixen",
+    "prompt": "Use this exact Brew Crew woman and its pixel outline. Keep the big head, simple black eyes, adult proportions, hair edges, pose and original foot anchor. Add a berry red winter hat with small cream pompom, burgundy knit sleeves and deep pine cafe apron over a dark skirt or pants. Match source pixel clusters exactly. Only one sprite. Transparent background, no floor or text.",
+    "seed": 83453,
+    "reference": "winter-style-barista-f.png",
+    "job": "424b038b-04e2-4c07-aaf1-df85c9a9056c",
+    "usage": {
+      "seconds": 19.290661573410034
+    }
+  },
+  "radiator.png": {
+    "endpoint": "create-image-pixen",
+    "prompt": "Brew Crew cozy coffee shop 2D pixel art game asset. Sharp intentional pixel clusters, selective thin espresso-brown outlines, warm reflections and restrained believable textures, original art. A single enamel old-fashioned cream radiator with a muted red and petrol-blue pair of small knitted mittens drying on the rail. Isolated front elevation, simple pixel silhouette no wall floor pipe or background. Transparent PNG, no scene or hard rectangular matte.",
+    "seed": 81164,
+    "size": [
+      84,
+      60
+    ],
+    "usage": {
+      "type": "usd",
+      "usd": 0.00791756312052409
+    }
+  },
+  "cup-pile.png": {
+    "endpoint": "create-image-pixen",
+    "prompt": "Brew Crew cozy coffee shop 2D pixel art game asset. Sharp intentional pixel clusters, selective thin espresso-brown outlines, warm reflections and restrained believable textures, original art. A small wobbly very charming stack of mismatched cream cafe ceramic espresso cups and dark slate saucers, like a cup snowdrift, tan coffee stains on two rims. Isolated around silhouette, front elevation no shelves or room. Transparent PNG, no scene or hard rectangular matte.",
+    "seed": 81177,
+    "size": [
+      72,
+      52
+    ],
+    "usage": {
+      "type": "usd",
+      "usd": 0.007727834118737115
+    }
+  },
+  "mandarins.png": {
+    "endpoint": "create-image-pixen",
+    "prompt": "Brew Crew cozy coffee shop 2D pixel art game asset. Sharp intentional pixel clusters, selective thin espresso-brown outlines, warm reflections and restrained believable textures, original art. One low compact distressed walnut crate with six distinct mandarins, warm vivid orange lit from top with tiny natural evergreen leaves and small wooden handle. Front elevation and clear transparent outside. No background no signs. Transparent PNG, no scene or hard rectangular matte.",
+    "seed": 81190,
+    "size": [
+      76,
+      56
+    ],
+    "usage": {
+      "type": "usd",
+      "usd": 0.008028460131751167
+    }
+  },
+  "coal.png": {
+    "endpoint": "create-image-pixen",
+    "prompt": "Brew Crew cozy coffee shop 2D pixel art game asset. Sharp intentional pixel clusters, selective thin espresso-brown outlines, warm reflections and restrained believable textures, original art. One chunky tied loose burgundy velvet holiday sack upright, open mouth reveals three jagged rich black charcoal lumps with slate highlights, conspicuous warm golden bow, small tasteful dust mote. A comic premium gift sack. Single full silhouette at counter height, transparent, no floor no shadow. Transparent PNG, no scene or hard rectangular matte.",
+    "seed": 81203,
+    "size": [
+      72,
+      68
+    ],
+    "usage": {
+      "type": "usd",
+      "usd": 0.007694965415530735
+    }
+  },
+  "sculpture.png": {
+    "endpoint": "create-image-pixen",
+    "prompt": "Brew Crew cozy coffee shop 2D pixel art game asset. Sharp intentional pixel clusters, selective thin espresso-brown outlines, warm reflections and restrained believable textures, original art. One tall transparent translucent blue ice sculpture carved in the shape of a tiny cafe storefront with an arched door, roof and tiny carved coffee cup at the top. Luminous sapphire corners, clear ice cyan glowing highlights, wide block base, carefully crafted angular facets, no sign letters. Straight-on isolated sculpture. No room, backdrop or pool. Transparent PNG, no scene or hard rectangular matte.",
+    "seed": 81216,
+    "size": [
+      88,
+      116
+    ],
+    "usage": {
+      "type": "usd",
+      "usd": 0.006773401419321696
+    }
+  },
+  "globe.png": {
+    "endpoint": "create-image-pixen",
+    "prompt": "Brew Crew cozy coffee shop 2D pixel art game asset. Sharp intentional pixel clusters, selective thin espresso-brown outlines, warm reflections and restrained believable textures, original art. One collectible snow globe with an antique brass and walnut round base, miniature cozy cafe storefront inside a glass sphere, tiny visible pale white snow dots on dark petrol interior, warm cafe light. Front elevation. Transparent PNG, no scene or hard rectangular matte.",
+    "seed": 81229,
+    "size": [
+      60,
+      76
+    ],
+    "usage": {
+      "type": "usd",
+      "usd": 0.008179121653238933
+    }
+  },
+  "badge-deer.png": {
+    "endpoint": "create-image-pixen",
+    "prompt": "Brew Crew cozy coffee shop 2D pixel art game asset. Sharp intentional pixel clusters, selective thin espresso-brown outlines, warm reflections and restrained believable textures, original art. Single antique gold and enamel round embossed achievement pin: raised dignified reindeer head with symmetrical antlers, deep fir-green enamel center, tiny amber pin highlights and little crimson ribbon tab. Game badge readable at 24 px. No lettering. Transparent PNG, no scene or hard rectangular matte.",
+    "seed": 81242,
+    "size": [
+      56,
+      56
+    ],
+    "usage": {
+      "type": "usd",
+      "usd": 0.008590156687630548
+    }
+  },
+  "badge-winter.png": {
+    "endpoint": "create-image-pixen",
+    "prompt": "Brew Crew cozy coffee shop 2D pixel art game asset. Sharp intentional pixel clusters, selective thin espresso-brown outlines, warm reflections and restrained believable textures, original art. One rounded holiday achievement pin in brushed pewter, bluish sage enamel, bold silvery snowflake with a tiny warm amber coffee cup in the center. Soft metallic rim and petite ribbon corner. Pixel game icon no writing. Transparent PNG, no scene or hard rectangular matte.",
+    "seed": 81255,
+    "size": [
+      56,
+      56
+    ],
+    "usage": {
+      "type": "usd",
+      "usd": 0.007173389487796359
+    }
+  },
+  "badge-diamond.png": {
+    "endpoint": "create-image-pixen",
+    "prompt": "Brew Crew cozy coffee shop 2D pixel art game asset. Sharp intentional pixel clusters, selective thin espresso-brown outlines, warm reflections and restrained believable textures, original art. One ornate winter achievement badge: brilliant icy cyan faceted diamond encased in a slim antique brass octagonal border on midnight blue velvet. One tiny silver reflection. No lettering, compact game badge transparent. Transparent PNG, no scene or hard rectangular matte.",
+    "seed": 81268,
+    "size": [
+      56,
+      56
+    ],
+    "usage": {
+      "type": "usd",
+      "usd": 0.007286973237991334
+    }
+  },
+  "badge-holiday.png": {
+    "endpoint": "create-image-pixen",
+    "prompt": "Brew Crew cozy coffee shop 2D pixel art game asset. Sharp intentional pixel clusters, selective thin espresso-brown outlines, warm reflections and restrained believable textures, original art. One collectible circular winter seasonal enamel badge. Burgundy ribbon, stylized gold bell and tiny pine sprig against deep blue enamel; cozy gold rim, compact bold readable icon. No writing. Transparent PNG, no scene or hard rectangular matte.",
+    "seed": 81281,
+    "size": [
+      56,
+      56
+    ],
+    "usage": {
+      "type": "usd",
+      "usd": 0.006917885912789239
+    }
+  },
+  "clock.png": {
+    "endpoint": "edit-image-pixen",
+    "prompt": "Make one change only: both clock hands point to twelve (straight upward, overlapping, nowhere else). Clock shows EXACTLY midnight. Keep the detailed gold brass and dark walnut case, sphere and red ribbon, original full pixel shape and transparent background. No room or other objects.",
+    "seed": 81424,
+    "size": [
+      108,
+      120
+    ],
+    "job": "9ba9acc7-05cc-49d9-a02a-a5341c8dc337",
+    "usage": {
+      "seconds": 25.546003341674805
+    },
+    "reference": "winter-clock-preliminary.png"
+  },
+  "beanie.png": {
+    "endpoint": "create-image-pixen",
+    "prompt": "Brew Crew cozy coffee shop 2D pixel art game asset. Sharp intentional pixel clusters, selective thin espresso-brown outlines, warm reflections and restrained believable textures, original art. One low fitted cranberry knit winter beanie with a warm cream ribbed horizontal folded band, small cream pompom, warm dark outlines, subtle chunky stitching. Front elevation with simple oval band curving downwards at the center. Isolated clothing prop, no hair, person, scarf, letters, or mannequin. Transparent PNG, no scene or hard rectangular matte.",
+    "seed": 81307,
+    "size": [
+      52,
+      40
+    ],
+    "usage": {
+      "type": "usd",
+      "usd": 0.006757677555084229
+    }
+  },
+  "scarf.png": {
+    "endpoint": "create-image-pixen",
+    "prompt": "Brew Crew cozy coffee shop 2D pixel art game asset. Sharp intentional pixel clusters, selective thin espresso-brown outlines, warm reflections and restrained believable textures, original art. One small soft burgundy and cream winter scarf at neck height. The top is wrapped in two horizontal knit bands across the neck with a small short angled folded end towards the right. Warm cafe pixel game clothing prop, no hanger, body, head or text. Transparent PNG, no scene or hard rectangular matte.",
+    "seed": 81320,
+    "size": [
+      60,
+      40
+    ],
+    "usage": {
+      "type": "usd",
+      "usd": 0.00766089137395223
+    }
+  },
+  "valenki.png": {
+    "endpoint": "create-image-pixen",
+    "prompt": "Brew Crew cozy coffee shop 2D pixel art game asset. Sharp intentional pixel clusters, selective thin espresso-brown outlines, warm reflections and restrained believable textures, original art. One close simple matching pair of gray wool Russian valenki felt boots, warmed with muted cream shearling at the opening, both turned straight front with slim clean outlines. Cozy café game clothing sprite pair, no legs or text. Transparent PNG, no scene or hard rectangular matte.",
+    "seed": 81333,
+    "size": [
+      60,
+      40
+    ],
+    "usage": {
+      "type": "usd",
+      "usd": 0.0065864198737674295
+    }
+  },
+  "deer-knit.png": {
+    "endpoint": "create-image-pixen",
+    "prompt": "Brew Crew cozy coffee shop 2D pixel art game asset. Sharp intentional pixel clusters, selective thin espresso-brown outlines, warm reflections and restrained believable textures, original art. One small cream knit jacquard reindeer head motif, with two elegant antlers that stay readable at pixel size. Single motif on transparency, just the cream stitches and thin muted cream shadow. For a red Christmas sweater. No fabric background, text or badge rim. Transparent PNG, no scene or hard rectangular matte.",
+    "seed": 81346,
+    "size": [
+      40,
+      44
+    ],
+    "usage": {
+      "type": "usd",
+      "usd": 0.006576727045906915
+    }
+  },
+  "crew-classic.png": {
+    "source": "Brew Crew embedded animation atlas",
+    "paletteReferences": [
+      "uniform-m.png",
+      "uniform-f.png"
+    ],
+    "appliedPixelLabArtwork": [
+      "beanie.png",
+      "scarf.png",
+      "deer-knit.png"
+    ],
+    "processing": "fit seasonal clothing to each original pose rectangle without changing hand, scale, frame, or foot metadata"
+  },
+  "crew-custom.png": {
+    "source": "img/staff/crew-20261119-guest-walk.png",
+    "paletteReferences": [
+      "uniform-m.png",
+      "uniform-f.png"
+    ],
+    "appliedPixelLabArtwork": [
+      "beanie.png",
+      "scarf.png",
+      "deer-knit.png"
+    ],
+    "processing": "fit seasonal clothing to each original pose rectangle without changing hand, scale, frame, or foot metadata"
+  }
+}
