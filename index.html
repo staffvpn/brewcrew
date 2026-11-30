@@ -17787,6 +17787,41 @@ window.szReward=szReward;
 var _a=szApplyUnlock; szApplyUnlock=function(rw,info,silent){ var r=_a.apply(this,arguments); try{ if(rw&&rw.w50) badgeAdd('w26_winter','Пережил зиму','Дошёл до 50 ступени зимнего сезона'); }catch(e){} return r; };
 window.szApplyUnlock=szApplyUnlock;
 })();
+/* ================= 30.11: обещания сотрудникам, обновление списка команды, шапка карточки ================= */
+(function(){
+/* обещание: можно ли за 10 дней дотянуть до следующей должности; если нет — обещаем прибавку */
+var _ap=applyFx; applyFx=function(fx,data){ var st=null; try{ st=data&&data.sid?S.staff.find(function(x){ return x.id===data.sid; }):null; }catch(e){}
+  var hadPromise=st&&st.promise; var r=_ap.apply(this,arguments);
+  try{ if(st&&fx){
+    if(fx.promise&&st.promise){ var req=RANK_REQ[st.promiseRank]; var ok=req&&(req.lvl-st.lvl)<=2&&(req.shifts-(st.shifts||0))<=10; st.promiseKind=ok?'rank':'raise'; }
+    if(fx.raise&&hadPromise){ st.promise=0; st.promiseKind=null; }
+  } }catch(e){} return r; };
+var _gb=giveBonus; giveBonus=function(s){ var r=_gb.apply(this,arguments); try{ if(s&&s.promise&&s.promiseKind==='raise'){ s.promise=0; s.promiseKind=null; r=(r?r+'. ':'')+'Обещание прибавки выполнено'; } }catch(e){} return r; };
+/* пока действует обещание, сотрудник сам не увольняется; сорванное обещание прибавки — тоже обида */
+var _pi=pushIncident; pushIncident=function(id,data){ try{ if(id==='quit'&&data&&data.sid){ var s=S.staff.find(function(x){ return x.id===data.sid; }); if(s&&s.promise&&s.promise>=S.day) return null; } }catch(e){} return _pi.apply(this,arguments); };
+setInterval(function(){ try{ (S.staff||[]).forEach(function(s){ if(s.promise&&s.promiseKind==='raise'&&s.promise<S.day){ s.promise=0; s.promiseKind=null; s.mood=Math.max(0,(s.mood||60)-25); try{ HOOK.toast(s.name+' '+he(s,'не дождался','не дождалась')+' обещанной прибавки и обиделся'+he(s,'','ась')); }catch(e){} } }); }catch(e){} },30000);
+
+/* карточка: уровень рядом с именем, должность и особенность под ним, справа статус и косяки красным; список команды обновляется сразу */
+var _sm=window.staffModal; window.staffModal=function(box,m,btn){ _sm.apply(this,arguments);
+  try{ var s=S.staff.find(function(x){ return x.id===m.sid; }); if(!s) return;
+    var head=box.firstElementChild, h2=head&&head.querySelector('h2'), tags=head&&head.querySelector('.row.wrap');
+    if(h2&&tags){ var lvl=Array.prototype.find.call(tags.children,function(t){ return /^ур\./.test(t.textContent); });
+      var stTag=tags.lastElementChild; var info=h2.parentElement;
+      var nameRow=document.createElement('div'); nameRow.className='u9n'; h2.replaceWith(nameRow); nameRow.appendChild(h2); if(lvl) nameRow.appendChild(lvl);
+      var faults=[]; if(s.absences) faults.push('Прогулы: '+s.absences);
+      var cl=(s.cashLog||[]).filter(function(x){ return x.v<0; }); if(cl.length) faults.push('Недостачи: '+cl.length);
+      try{ var tn=Object.keys(S.tension||{}).filter(function(k){ return k.split('_').indexOf(String(s.id))>=0&&S.tension[k]>=30; }).length; if(tn) faults.push('Ссоры: '+tn); }catch(e){}
+      if(s.promise){ var pd=document.createElement('div'); pd.className='d'; pd.style.color='var(--bad)'; pd.textContent=s.promiseKind==='raise'?'Ты обещал прибавку до '+s.promise+' дня. Выполнить можно премией или повышением ставки.':'Ты обещал повысить до должности «'+(RANKS[s.promiseRank]||'')+'» до '+s.promise+' дня.'; setTimeout(function(){ try{ var kv=box.querySelector('.u7kv')||head; kv.insertAdjacentElement('afterend',pd); }catch(e){} },0); }
+      if(stTag&&stTag!==lvl){ stTag.style.marginLeft='auto'; nameRow.appendChild(stTag); } var right=document.createElement('div'); right.className='u9r';
+      faults.forEach(function(f){ var d=document.createElement('div'); d.className='u9f'; d.textContent=f; right.appendChild(d); });
+      var wrap=document.createElement('div'); wrap.className='u9h'; info.parentElement.insertBefore(wrap,info); wrap.appendChild(info); if(faults.length) info.appendChild(right);
+      Array.prototype.forEach.call(box.querySelectorAll('.d'),function(d){ if(/^Ты обещал повышение до/.test(d.textContent)) d.remove(); });
+    }
+    if(typeof sheet!=='undefined'&&sheet) setTimeout(function(){ try{ renderSheet(); }catch(e){} },0);
+  }catch(e){ console.error(e); } };
+try{ var css=document.createElement('style'); css.textContent='.u9h{display:flex;gap:8px;align-items:flex-start;flex:1;min-width:0}.u9h>div:first-child{flex:1;min-width:0}.u9n{display:flex;align-items:center;gap:8px;flex-wrap:nowrap}.u9n h2{margin:0;display:inline-block;width:auto;flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.u9n .tag{flex:0 0 auto}.u9h .row.wrap{display:flex!important;flex-direction:row!important;flex-wrap:wrap;gap:4px;margin-top:4px}.u9r{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:2px 10px;margin-top:4px}.u9h>div:first-child{padding-right:0}.u9f{font:700 12px/1.2 "Golos Text",sans-serif;color:var(--bad,#c8361f);white-space:nowrap}'; document.head.appendChild(css); }catch(e){}
+})();
+
 // Resolve storage before exposing a new-cafe form. Existing saves pass through the legal gate in place.
 BrewCrewLegal.install();
 BrewCrewSaves.init({key:KEY,boot:function(data){boot(data);},newGame:function(){renderStart();},save:save,
