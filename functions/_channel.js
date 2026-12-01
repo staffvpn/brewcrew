@@ -125,6 +125,7 @@ export async function channelTick(env, origin) {
     if (await lizaTick(env, origin)) return;
     if (await officePostTick(env, origin)) return;
     if (await goalPushTick(env, origin)) return;
+    if (await goal2PostTick(env, origin)) return;
     if (await winterPostTick(env, origin)) return;
     if (await leraPostTick(env, origin)) return;
     if (await nikitaPostTick(env, origin)) return;
@@ -314,6 +315,26 @@ async function goalPushTick(env, origin) {
     "Открываем кофейни и дожимаем."
   ].join('\n'));
   await mark(env, 'goal_push_1126', ok); return true;
+}
+async function goal2PostTick(env, origin) {
+  if (await posted(env, 'goal2_1201')) return false;
+  const ok = await post(env, origin, 'goal2_banner.jpg', [
+    "<b>500 000 стаканов к бою курантов</b>",
+    "",
+    "Миллион в ноябре не взяли. Бывает. Кофемашины отдохнули, бариста выспались, начинаем заново — честнее и ближе.",
+    "",
+    "До Нового года всем районом продаём полмиллиона стаканов кофе. Каждая чашка, проданная вживую, идёт в общий счёт.",
+    "",
+    "125 000 — сутки гостей +15% всем",
+    "250 000 — подарок поставщиков 150 000 ₽",
+    "375 000 — двое суток гостей +20%",
+    "500 000 — Золотой стакан, три дня прибыли и +25% гостей на новогодние. Значок «Новогодний рывок» — каждому.",
+    "",
+    "Тройка самых продающих получит легенду 25 уровня.",
+    "",
+    "Прогресс — в игре, во вкладке «Дела». Зовите друзей: чем больше кофеен, тем ближе куранты."
+  ].join('\n'));
+  await mark(env, 'goal2_1201', ok); return true;
 }
 async function winterPostTick(env, origin) {
   if (await posted(env, 'winter_1124')) return false;
