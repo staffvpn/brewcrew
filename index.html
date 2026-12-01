@@ -17822,6 +17822,38 @@ var _sm=window.staffModal; window.staffModal=function(box,m,btn){ _sm.apply(this
 try{ var css=document.createElement('style'); css.textContent='.u9h{display:flex;gap:8px;align-items:flex-start;flex:1;min-width:0}.u9h>div:first-child{flex:1;min-width:0}.u9n{display:flex;align-items:center;gap:8px;flex-wrap:nowrap}.u9n h2{margin:0;display:inline-block;width:auto;flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.u9n .tag{flex:0 0 auto}.u9h .row.wrap{display:flex!important;flex-direction:row!important;flex-wrap:wrap;gap:4px;margin-top:4px}.u9r{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:2px 10px;margin-top:4px}.u9h>div:first-child{padding-right:0}.u9f{font:700 12px/1.2 "Golos Text",sans-serif;color:var(--bad,#c8361f);white-space:nowrap}'; document.head.appendChild(css); }catch(e){}
 })();
 
+/* ================= 01.12: новая цель района — 500 000 стаканов к Новому году ================= */
+(function(){
+GOAL.target=500000; GOAL.until=Date.parse('2027-01-01T00:00:00+03:00'); GOAL.ms=[125000,250000,375000];
+var NEED=1000;
+try{ GOAL_MS.length=0; GOAL_MS.push(
+ {n:125000, t:'125 000 стаканов', d:'Четверть пути позади: сутки гостей на 15% больше у всех.', fx:function(){ addMod('traffic',1.15,24,'125 000 стаканов: гостей +15%'); }},
+ {n:250000, t:'250 000 стаканов', d:'Половина! Поставщики прислали подарок: 150 000 ₽ в инвентарь.', fx:function(){ invAdd({k:'money', v:150000, t:'Подарок поставщиков за полпути', d:'', src:'Цель района'}); }},
+ {n:375000, t:'375 000 стаканов', d:'Финишная прямая: двое суток гостей на 20% больше.', fx:function(){ addMod('traffic',1.2,48,'375 000 стаканов: гостей +20%'); }}); }catch(e){}
+function reset(){ try{ if(!S||S.goalId==='m2') return; S.goalId='m2'; S.goalCups=0; S.goalSent=0; S.goalMs=[]; S.goalPrize=null; try{ localStorage.removeItem('bc_goal'); }catch(e){} GOAL_SNAP.total=0; GOAL_SNAP.top=[]; GOAL_SNAP.at=0; GOAL_SNAP.tried=0; save(); }catch(e){} }
+setTimeout(reset,500); setInterval(reset,5000);
+goalCheck=function(){ if(!S||S.goalId!=='m2') return; S.goalMs=S.goalMs||[];
+  GOAL_MS.forEach(function(m){ if(GOAL_SNAP.total>=m.n&&S.goalMs.indexOf(m.n)<0){ S.goalMs.push(m.n); try{ m.fx(); }catch(e){} queueModal({kind:'note', title:'Район продал '+m.t, text:m.d+' Всего '+fmt(GOAL_SNAP.total)+' из 500 000.'}); } });
+  if(S.goalPrize) return; var mine=S.goalCups||0;
+  if(GOAL_SNAP.total>=GOAL.target){ S.goalPrize='won'; badgeAdd('ny500','Новогодний рывок','Район продал 500 000 стаканов к Новому году');
+    if(mine>=NEED){ addDecor('goldcup'); var h=(S.fin.hist||[]).slice(0,7).map(function(f){ return opProfit(f); }); var avg=h.length?Math.max(0,h.reduce(function(a,b){ return a+b; },0)/h.length):0; var v=Math.max(300000,Math.round(avg*3/1000)*1000);
+      invAdd({k:'money', v:v, t:'Премия за 500 000: три дня прибыли', d:'', src:'Цель района'}); addMod('traffic',1.25,72,'Новогодние выходные: гостей +25%');
+      queueModal({kind:'note', title:'500 000! С наступающим!', text:'Район продал полмиллиона стаканов к Новому году. Твой вклад — '+fmt(mine)+'. На стойке Золотой стакан (+3% гостей навсегда), в инвентаре три дня прибыли, трое суток гостей на 25% больше и значок «Новогодний рывок».'}); }
+    else queueModal({kind:'note', title:'Район продал 500 000', text:'Цель взята. Твой вклад — '+fmt(mine)+' стаканов, до главного приза нужно было '+fmt(NEED)+'. Значок «Новогодний рывок» твой.'});
+    return; }
+  if(Date.now()>=GOAL.until&&GOAL_SNAP.at>GOAL.until){ S.goalPrize='lost'; if(mine>=300) addDecor('crackcup'); queueModal({kind:'note', title:'500 000 не взяли', text:'Район продал '+fmt(GOAL_SNAP.total)+' стаканов. Не хватило '+fmt(GOAL.target-GOAL_SNAP.total)+'. Зато Новый год всё равно наступил.'}); } };
+goalCard=function(){ loadGoal(); var tot=GOAL_SNAP.total||0, pct=Math.min(100,tot/GOAL.target*100), left=goalDaysLeft(), need=Math.max(0,GOAL.target-tot), perDay=left?Math.ceil(need/left):need, mine=S.goalCups||0, done=tot>=GOAL.target;
+  var c=el('<div class="card goal"><div class="row"><span class="t">500 000 стаканов к Новому году</span><span class="sp"></span><span class="tag '+(done?'g':'')+'">'+(done?'Взято!':left+' дн.')+'</span></div>'+
+    '<div class="d">Все кофейни игры вместе продают полмиллиона стаканов кофе до боя курантов. Считается только кофе, проданный вживую, пока игра открыта.</div>'+
+    '<div class="goalbar"><i style="width:'+pct.toFixed(2)+'%"></i>'+GOAL.ms.map(function(m){ return '<b style="left:'+(m/GOAL.target*100)+'%"></b>'; }).join('')+'</div>'+
+    '<div class="row wrap"><span class="num"><b>'+fmt(tot)+'</b> из 500 000</span><span class="sp"></span><span class="num">Твой вклад: <b>'+fmt(mine)+'</b></span></div>'+
+    (done?'':'<div class="d">Чтобы успеть, району нужно '+fmt(perDay)+' стаканов в день. '+(mine<NEED?'Для главного приза нужен личный вклад от '+fmt(NEED)+' — осталось '+fmt(NEED-mine)+'.':'Личный вклад для главного приза есть.')+'</div>')+
+    '<div class="d">На 125, 250 и 375 тысячах — бонусы всем. Взяли 500 000: Золотой стакан на стойку, три дня прибыли, трое суток +25% гостей и значок «Новогодний рывок». Тройка лучших получит легенду 25 уровня.</div>'+
+    ((GOAL_SNAP.top||[]).length?'<div class="d">Больше всех: '+GOAL_SNAP.top.slice(0,3).map(function(t,i){ return (i+1)+'. «'+esc(t.cafe||'кофейня')+'» '+fmt(t.cups); }).join(' · ')+'</div>':'')+
+    '<div class="row"><button class="btn">Позвать друга</button></div></div>');
+  c.querySelector('.btn').onclick=invite; return c; };
+})();
+
 // Resolve storage before exposing a new-cafe form. Existing saves pass through the legal gate in place.
 BrewCrewLegal.install();
 BrewCrewSaves.init({key:KEY,boot:function(data){boot(data);},newGame:function(){renderStart();},save:save,

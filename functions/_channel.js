@@ -170,10 +170,10 @@ async function bcastVersion(env, origin) {
 async function goalTick(env, origin) {
   const g = await goalInfo(env, false);
   for (const m of GOAL.ms) {
-    const k = 'goal_ms_' + m; if (g.total < m || (await posted(env, k))) continue;
+    const k = 'goal_ms_' + GOAL.id + '_' + m; if (g.total < m || (await posted(env, k))) continue;
     const left = Math.max(0, Math.ceil((GOAL.until - Date.now()) / 86400000));
-    const bonus = { 250000: 'Всем — сутки гостей на 15% больше.', 500000: 'Всем — подарок поставщиков 150 000 ₽ в инвентарь.', 750000: 'Всем — двое суток гостей на 20% больше.' }[m];
-    const ok = await post(env, origin, 'events.jpg', [`<b>Район продал ${fmt(m)} стаканов</b>`, '', `До миллиона ${fmt(GOAL.target - g.total)}, осталось ${left} дн. ${bonus}`, '', 'Зовите друзей: каждый живой стакан считается.'].join('\n'));
+    const bonus = { 125000: 'Всем — сутки гостей на 15% больше.', 250000: 'Всем — подарок поставщиков 150 000 ₽ в инвентарь.', 375000: 'Всем — двое суток гостей на 20% больше.' }[m];
+    const ok = await post(env, origin, 'events.jpg', [`<b>Район продал ${fmt(m)} стаканов</b>`, '', `До 500 000 осталось ${fmt(GOAL.target - g.total)}, до Нового года ${left} дн. ${bonus}`, '', 'Зовите друзей: каждый живой стакан считается.'].join('\n'));
     await mark(env, k, ok); return;
   }
   const done = g.total >= GOAL.target, over = Date.now() >= GOAL.until;
@@ -181,11 +181,11 @@ async function goalTick(env, origin) {
   const fk = 'goal_final_' + GOAL.id; if (await posted(env, fk)) return;
   const top = (await env.DB.prepare(`SELECT tg_id, cafe, first_name, goal_cups FROM players WHERE goal_cups > 0 AND tg_id NOT IN (${ADMINS.join(',')}) ORDER BY goal_cups DESC LIMIT 3`).all()).results || [];
   if (done) for (let i = 0; i < top.length; i++) {
-    await env.DB.prepare("INSERT INTO admin_ops (tg_id, op, amount, text, created_at, by_admin) VALUES (?1, 'staff', 25, ?2, ?3, 0)").bind(top[i].tg_id, `Приз за ${i + 1} место по вкладу в миллион стаканов.`, Date.now()).run();
+    await env.DB.prepare("INSERT INTO admin_ops (tg_id, op, amount, text, created_at, by_admin) VALUES (?1, 'staff', 25, ?2, ?3, 0)").bind(top[i].tg_id, `Приз за ${i + 1} место по вкладу в 500 000 стаканов к Новому году.`, Date.now()).run();
   }
   const lines = done
-    ? ['<b>Миллион стаканов. Район сделал это</b>', '', 'Все, кто продал от 2 000 стаканов, получают Золотой миллионный стакан, три дня прибыли и трое суток +25% гостей. Значок «Миллионник» — всем участникам.', '', ...top.map((t, i) => `${i + 1}. «${esc(t.cafe || '?')}» — ${fmt(t.goal_cups)} стаканов · легенда 25 уровня`)]
-    : ['<b>Миллион не взят</b>', '', `Район продал ${fmt(g.total)} стаканов. Не хватило ${fmt(GOAL.target - g.total)}.`, '', 'Треснувший стакан на стойке — памятник тому, как близко это было. В следующий раз зовите друзей раньше.'];
+    ? ['<b>500 000 стаканов к Новому году. Район сделал это</b>', '', 'Все, кто продал от 1 000 стаканов, получают Золотой стакан, три дня прибыли и трое суток +25% гостей. Значок «Новогодний рывок» — всем участникам.', '', ...top.map((t, i) => `${i + 1}. «${esc(t.cafe || '?')}» — ${fmt(t.goal_cups)} стаканов · легенда 25 уровня`)]
+    : ['<b>500 000 не взяли</b>', '', `Район продал ${fmt(g.total)} стаканов. Не хватило ${fmt(GOAL.target - g.total)}.`, '', 'Зато Новый год всё равно наступил. С праздником!'];
   const ok = await post(env, origin, 'events.jpg', lines.join('\n'));
   await mark(env, fk, ok);
 }
