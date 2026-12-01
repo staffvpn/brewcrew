@@ -1379,6 +1379,7 @@ function staffSpeed(s){
   f *= focusMul('speed');
   return f;
 }
+function econ3Cx(){ return 1+0.07*Math.max(0,((S&&S.level)||1)-1); }
 function stats(roomId){
   const rm = room(roomId), u = rm.upg, def = roomDef(roomId);
   const w = WEATHER[S.weather];
@@ -1401,9 +1402,9 @@ function stats(roomId){
   let cashiers = ws.filter(s=>s.role==='Кассир' && !s.distract && !s.isYou), baristas = ws.filter(s=>s.role==='Бариста' && !s.distract && !s.isYou);
   const you = ws.find(s=>s.isYou); if(you){ if(!cashiers.length) cashiers = [you]; if(!baristas.length) baristas = [you]; }
   const orderSpeed = cashiers.length ? cashiers.reduce((a,s)=>a+staffSpeed(s),0) : (baristas.length ? 0.5 : 0);
-  const orderT = orderSpeed ? 7 * 1.23 * (roomId==='main' && S.q ? Math.sqrt(S.q.term) : 1) / (1+0.15*u.register) / orderSpeed : Infinity;
+  const orderT = orderSpeed ? 7 * 1.23 * (roomId==='main' && S.q ? Math.sqrt(S.q.term) : 1) / (window.__econ2 ? 1+0.06*u.register : 1+0.15*u.register) / orderSpeed : Infinity;
   const prepSpeed = baristas.length ? baristas.reduce((a,s)=>a+staffSpeed(s),0) : 0;
-  const prepT = 12 / (1+0.15*u.machine);
+  const prepT = 12 * (window.__econ2 ? econ3Cx() : 1) / (window.__econ2 ? 1+0.06*u.machine : 1+0.15*u.machine);
   const alone = you && cashiers[0]===you && baristas[0]===you;
   const orderCap = orderT===Infinity ? 0 : 1/orderT, prepCap = prepSpeed/prepT;
   const through = alone ? 1/(orderT + prepT/prepSpeed) : Math.min(orderCap + 0, prepCap);
@@ -5786,7 +5787,7 @@ function simRoom(id, dt){
     if(j.by){ const b = S.staff.find(s=>s.id===j.by); sp = staffSpeed(b) * (j.cook ? 1 + 0.2*((S.kitchen||{}).tier||0) : 1); if(r.staff[j.by]) r.staff[j.by].prog = j.p; }
     else if(!baristas.length && r.jobs.indexOf(j)===0) sp = 0.25; else continue;
     if(rm.broken.machine && j.coffee) sp = 0;
-    j.p += dt * sp * (j.cook ? 1 : (1+0.15*rm.upg.machine)) / 5;
+    j.p += dt * sp * (j.cook ? 1 : (window.__econ2 ? 1+0.06*rm.upg.machine : 1+0.15*rm.upg.machine)) / (window.__econ2 && !j.cook ? 10*econ3Cx() : 5);
     if(j.p >= 1){ if(j.cook){ j.ready = true; if(r.staff[j.by]) r.staff[j.by].prog = 0; j.by = null; j.hand = 0; } else finishJob(id, j); }
   }
   const waiters = workingStaff(id).filter(s=>s.role==='Официант' && !s.distract);
@@ -17875,6 +17876,91 @@ MODAL15.cashq=function(box,m,btn){ box.append(el('<div class="eyebrow">Касс�
 function offer(msg){ try{ if(!window.__econ2||!/^Не хватает денег/.test(String(msg||''))) return; if(!tg||!tg.openInvoice) return; if(Date.now()-lastOffer<10*60000) return; if(modals&&modals.length) return; lastOffer=Date.now(); queueModal({kind:'cashq'}); }catch(e){} }
 var _t=toast; toast=function(msg){ var r=_t.apply(this,arguments); offer(msg); return r; };
 try{ if(HOOK&&HOOK.toast){ var _ht=HOOK.toast; HOOK.toast=function(msg){ var r=_ht.apply(this,arguments); if(_ht!==toast) offer(msg); return r; }; } }catch(e){}
+})();
+/* ================= 01.12: экономика 3 — гости уходят и пишут отзывы, рынок поставщиков, сезоны, содержание улучшений, переманивание. Под выключателем /econ2off ================= */
+(function(){
+function on(){ return !!window.__econ2; }
+function msk(){ return new Date(Date.now()+3*3600000); }
+function hsh(str){ var h=2166136261; for(var i=0;i<str.length;i++){ h^=str.charCodeAt(i); h=Math.imul(h,16777619); } return (h>>>0)/4294967296; }
+function weekKey(){ var d=msk(); var day=(d.getUTCDay()+6)%7; d.setUTCDate(d.getUTCDate()-day); return d.toISOString().slice(0,10); }
+
+/* ---------- 1. ожидания гостей растут с уровнем ---------- */
+var _sg=spawnGuest; spawnGuest=function(id,reg){ var r=_sg.apply(this,arguments); try{ if(on()){ var gs=rt(id).guests, g=gs[gs.length-1]; if(g&&!g._e3&&g.patience<900){ g._e3=1; g.patience*=Math.max(0.78,1-0.012*((S.level||1)-1)); } } }catch(e){} return r; };
+
+/* ---------- 2. отзывы от конкретных гостей ---------- */
+var RT_={
+ wait:['Стоял в очереди так долго, что успел передумать, захотеть снова и опоздать на работу.','Очередь двигалась медленнее, чем мой карьерный рост. Ушёл.','Ушёл, не дождавшись. Бариста выглядел так, будто тоже хотел уйти.','Пока ждал капучино, сосед по очереди рассказал мне всю свою жизнь. Кофе я так и не попробовал.','Двадцать минут смотрел, как люди передо мной выбирают сироп. Больше не приду. Ну, может, в пятницу.','Очередь как в девяностых за колбасой. Колбасы, кстати, тоже не было.'],
+ empty:['Хотел латте. Сказали, молоко кончилось. Кофейня без молока — это просто комната с кофемашиной.','Половина меню «закончилась», вторая половина «скоро будет».','Пришёл за кофе, ушёл с опытом. Опыт так себе.','Нет того, что я хотел. Того, что я не хотел, тоже нет.'],
+ dirty:['Столы липкие. Я теперь часть интерьера.','На полу лужа. Я не знаю, что это было, и не хочу знать.','Санитарка из поликлиники, где я лечусь, расплакалась бы от гордости за свою чистоту по сравнению с этим залом.'],
+ other:['Ушёл ни с чем. Зато проветрился.','Не обслужили. Видимо, у них сегодня день тишины.']};
+var RT_LONG=['Кофе хороший. Ждал как в поликлинике.','Вкусно, но я успел состариться.','Капучино отличный, а очередь — как на приём к хирургу. Три звезды.','Дождался. Горжусь собой больше, чем кофе.'];
+var RT_TIRED=['Заказал раф, получил американо и взгляд, полный боли.','Бариста перепутал мой заказ и извинился так устало, что я сам ему чаевые оставил. Но две звезды.','Мне налили молоко без кофе. Бариста сказал «смена длинная». Понимаю, но нет.'];
+var RT_FAST=['Отдали за минуту. Подозрительно хорошо.','Бариста улыбнулся. Я до сих пор думаю, что это значит.','Быстро, вкусно, без драмы. Даже не о чем написать. Пять.','Пришёл злой, ушёл добрый. Что вы туда кладёте?'];
+function addRev(g,stars,txt,cause){ try{ S.reviews=S.reviews||[]; S.reviews.unshift({id:S.uid++, day:S.day, stars:stars, author:(g&&g.name)||pick(REV_AUTH), text:txt, reply:null, cause:cause||null});
+  S.reviews=S.reviews.slice(0,25); REP_CAUSE='reviews'; repAdd((stars-3)*0.025); REP_CAUSE=null;
+  S.c.revG=S.c.revG||{}; S.c.revG[cause||'x']=(S.c.revG[cause||'x']||0)+1;
+  if(stars<=2&&!HOOK.quiet) HOOK.toast('Гость оставил отзыв: '+stars+' из 5'); HOOK.struct(); }catch(e){} }
+var _gl=guestLeaves; guestLeaves=function(id,g,why){ var r=_gl.apply(this,arguments); try{ if(on()&&g&&!g._rv&&chance(0.4)){ g._rv=1; var k=why==='wait'?'wait':why==='empty'?'empty':(why==='dirty'||why==='mess')?'dirty':(RT_[why]?why:'other'); addRev(g, chance(0.6)?1:2, pick(RT_[k]||RT_.other), k); } }catch(e){} return r; };
+var _co=completeOrder; completeOrder=function(id,g,tapped){ var w=g?(g.waitMax||g.wait||0):0, pt=g?g.patience||60:60; var r=_co.apply(this,arguments); try{ if(on()&&g&&!g._rv&&g.state!=='leave'){
+  var tired=workingStaff(id).filter(function(s){ return s.role==='Бариста'&&!s.isYou; }).some(function(s){ return (s.fatigue||0)>80; });
+  if(tired&&chance(0.05)){ g._rv=1; addRev(g,2,pick(RT_TIRED),'tired'); }
+  else if(w>pt*0.7&&chance(0.12)){ g._rv=1; addRev(g,3,pick(RT_LONG),'long'); }
+  else if(w<pt*0.2&&chance(0.015)){ g._rv=1; addRev(g,5,pick(RT_FAST),'fast'); } } }catch(e){} return r; };
+/* случайных отзывов вдвое меньше: теперь их пишут реальные гости */
+var _rv=reviewTick; reviewTick=function(){ if(on()&&chance(0.5)) return; return _rv.apply(this,arguments); };
+
+/* ---------- 3. рынок поставщиков: цены скачут по неделям ---------- */
+var WHY_UP={beans:'засуха в Бразилии',milk:'коровы ушли в декрет всем стадом',cups:'завод стаканов закрыли на проверку',syrup:'на сахар ввели пошлину',tea:'в Китае сезон дождей',matcha:'японцы распробовали матчу сами',hoz:'химия подорожала вместе со всем',desserts:'кондитер уволился и забрал рецепты',food:'овощебаза сгорела, говорят, сама',sandwiches:'хлебозавод бастует',pastry:'масло подорожало на треть'};
+var WHY_DN={beans:'у обжарщика перепроизводство',milk:'молочный завод распродаёт излишки',cups:'склад стаканов затопило, но стаканы целы',syrup:'сироп «как у всех» со скидкой',tea:'чай с прошлого года, но нормальный',matcha:'матча вышла из моды',hoz:'акция «три по цене двух»',desserts:'кондитер влюбился и печёт с запасом',food:'урожай в этом году огромный',sandwiches:'хлебозавод запустил вторую линию',pastry:'масло нашлось на складе'};
+function market(){ var wk=weekKey(); if(market.wk===wk) return market.m; var m={}; Object.keys(STOCK).forEach(function(k){ m[k]=0.92+0.22*hsh(wk+k); });
+  var keys=['beans','milk','cups','syrup','tea','desserts','pastry'].filter(function(k){ return STOCK[k]; });
+  var up=keys[Math.floor(hsh(wk+'up')*keys.length)], dn=keys[Math.floor(hsh(wk+'dn')*keys.length)]; if(dn===up) dn=keys[(keys.indexOf(up)+3)%keys.length];
+  m[up]=1.45+0.15*hsh(wk+'u2'); m[dn]=0.75; market.wk=wk; market.m=m; market.up=up; market.dn=dn; return m; }
+window.econ3Market=function(){ var m=market(); return {m:m, up:market.up, dn:market.dn}; };
+var PK=null;
+var _sm=supplyMul; supplyMul=function(){ var v=_sm.apply(this,arguments); try{ if(on()&&PK&&STOCK[PK]) v*=market()[PK]; }catch(e){} return v; };
+var _uc=unitCost; unitCost=function(k){ var p=PK; PK=k; try{ return _uc.apply(this,arguments); } finally{ PK=p; } };
+var _os=orderStock; orderStock=function(k){ var p=PK; PK=k; try{ return _os.apply(this,arguments); } finally{ PK=p; } };
+function marketNote(){ try{ if(!on()||!S||HOOK.quiet) return; var wk=weekKey(); if(S.e3wk===wk) return; if(S.level<3) { S.e3wk=wk; return; } if(modals&&modals.length) return; S.e3wk=wk; market();
+  var u=STOCK[market.up], d=STOCK[market.dn], pu=Math.round((market.m[market.up]-1)*100), pd=Math.round((1-market.m[market.dn])*100);
+  queueModal({kind:'note', title:'Цены поставщиков на неделю', text:u.n+' дороже на '+pu+'%: '+WHY_UP[market.up]+'. '+d.n+' дешевле на '+pd+'%: '+WHY_DN[market.dn]+'. Остальное плюс-минус как обычно. Закупайся с умом: склад не резиновый, а молоко скисает.'}); }catch(e){} }
+
+/* ---------- 4. сезоны спроса ---------- */
+function season(){ var d=msk(), mo=d.getUTCMonth(), dd=d.getUTCDate();
+  if(mo===11&&dd>=21) return {id:'ny', m:1.2, t:'Предновогодняя запара', d:'До 31 декабря гостей на 20% больше: все ищут, где погреться между магазинами. Но запомни: после праздников город уедет и отоспится. Отложи денег на январь.'};
+  if(mo===11) return {id:'dec', m:1.1, t:'Декабрь', d:'Гостей на 10% больше: холодно, темно и хочется горячего. Ближе к Новому году будет ещё больше.'};
+  if(mo===0&&dd<=8) return {id:'hol', m:0.72, t:'Новогодние каникулы', d:'Город спит, доедает салаты и смотрит «Иронию судьбы». Гостей почти на треть меньше до 8 января. Аренда и зарплаты — как обычно.'};
+  if(mo===0) return {id:'jan', m:0.85, t:'Январь', d:'Деньги у всех кончились в праздники. Гостей на 15% меньше до конца месяца.'};
+  if(mo===1) return {id:'feb', m:0.93, t:'Февраль', d:'Зима тянется, гостей немного меньше обычного.'};
+  if(mo===8) return {id:'sep', m:1.08, t:'Сентябрь', d:'Все вернулись из отпусков и снова пьют кофе по дороге на работу. Гостей на 8% больше.'};
+  if(mo===4) return {id:'may', m:1.05, t:'Май', d:'Тепло, гуляют, заходят. Гостей на 5% больше.'};
+  return {id:'norm', m:1, t:'', d:''}; }
+window.econ3Season=season;
+var _mm=modMul; modMul=function(k){ var v=_mm.apply(this,arguments); try{ if(on()&&k==='traffic') v*=season().m; }catch(e){} return v; };
+function seasonNote(){ try{ if(!on()||!S||HOOK.quiet) return; var s=season(); if(S.e3sz===s.id) return; if(modals&&modals.length) return; S.e3sz=s.id; if(!s.t) return; queueModal({kind:'note', title:s.t, text:s.d}); }catch(e){} }
+
+/* ---------- 5. содержание улучшений ---------- */
+function upkeepOf(u,L){ if(!(L>0)) return 0; return Math.round(upCost(u,L-1,'main')*0.0004/100)*100; }
+function upkeepDay(){ var t=0; try{ (S.rooms||[]).forEach(function(rm){ UPG.forEach(function(u){ var L=(rm.upg||{})[u.id]||0; if(L>0) t+=Math.round(upCost(u,L-1,rm.id)*0.0004/100)*100; }); }); }catch(e){} return t; }
+window.econ3Upkeep=upkeepDay;
+try{ UPG.forEach(function(u){ var e0=u.eff; u.eff=function(L){ var s=e0.apply(this,arguments); if(on()&&u.id==='machine') s='Напитки быстрее ×'+f2(1+0.06*L)+', износ ниже'; if(on()&&u.id==='register') s=s.replace(/×\d+,\d+/,'×'+f2(1+0.06*L)); try{ if(on()&&L>0){ var c=upkeepOf(u,L); if(c>=100) s+=' · содержание '+fmt(c)+' ₽/день'; } }catch(e){} return s; }; }); }catch(e){}
+
+/* ---------- 6. опытных переманивают (редко) ---------- */
+MODAL15.poach=function(box,m,btn){ var s=S.staff.find(function(x){ return x.id===m.sid; }); if(!s){ box.append(btn('Закрыть',closeModal)); return; }
+  var she=s.sex==='f', add=Math.round(shiftPay(s)*0.2/10)*10;
+  box.append(el('<div class="eyebrow">Кадры</div>')); box.append(el('<h2>'+esc(s.name)+': зовут к конкуренту</h2>'));
+  box.append(el('<p>'+esc(m.rival)+' предлагает '+(she?'ей':'ему')+' на 20% больше. '+esc(s.name)+(she?' честно пришла':' честно пришёл')+' сказать об этом, а не просто '+(she?'исчезла':'исчез')+' после смены. Уже приятно.</p>'));
+  box.append(btn('Поднять зарплату на 20% (+'+fmt(add)+' ₽ за смену)',function(){ s.rateMul=(s.rateMul||1)*1.2; s.mood=Math.min(100,(s.mood||60)+12); closeModal(); toast(s.name+' остаётся. Конкурент в ярости'); save(); }));
+  box.append(btn('Премия сейчас: '+fmt(add*8)+' ₽',function(){ if(!canSpend(add*8)){ toast('Не хватает денег'); return; } spend(add*8,'wages','Премия, чтобы не ушёл к конкуренту'); if(chance(0.7)){ s.mood=Math.min(100,(s.mood||60)+8); closeModal(); toast(s.name+' берёт премию и остаётся. Пока что'); } else { closeModal(); removeStaff(s.id); toast(s.name+(she?' взяла премию и всё равно ушла':' взял премию и всё равно ушёл')+'. Бывает'); } save(); },'ghost'));
+  box.append(btn('Отказать',function(){ closeModal(); if(chance(0.45)){ removeStaff(s.id); toast(s.name+' уходит в «'+m.rival+'». На прощание забирает любимую кружку'); } else { s.mood=Math.max(0,(s.mood||60)-18); toast(s.name+(she?' остаётся, но обиделась':' остаётся, но обиделся')); } save(); },'ghost')); };
+var RIV=['Кофе Хаус Премиум','«Зерно и Пар»','Сетевая «Кофемания у метро»','«Бариста Бро»','Кофейня из соседнего ЖК','«Капучинная №1»'];
+function poachTick(){ try{ if(!on()||!S||HOOK.quiet) return; if(S.level<6) return; if(S.day-(S.e3poach||-99)<10) return; if(!chance(0.08)) return;
+  var c=S.staff.filter(function(s){ return !s.isYou&&!s.legendId&&!s.notice&&(s.rank>=1||s.lvl>=12)&&!(s.promise>S.day); }); if(!c.length) return;
+  var s=pick(c); S.e3poach=S.day; queueModal({kind:'poach', sid:s.id, rival:pick(RIV)}); }catch(e){} }
+
+/* ---------- вечер: содержание, переманивание; заметки при входе ---------- */
+var _cd=closeDay; closeDay=function(){ try{ if(on()&&S&&S.isOpen!==undefined){ var up=upkeepDay(); if(up>0) spend(up,'repairs','Содержание улучшений'); } }catch(e){} var r=_cd.apply(this,arguments); poachTick(); return r; };
+setInterval(function(){ if(typeof S==='undefined'||!S) return; seasonNote(); marketNote(); },7000);
 })();
 // Resolve storage before exposing a new-cafe form. Existing saves pass through the legal gate in place.
 BrewCrewLegal.install();
