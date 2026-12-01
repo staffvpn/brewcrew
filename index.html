@@ -2238,13 +2238,13 @@ function avgUpg(k){ return S.rooms.reduce((a,r)=>a+r.upg[k],0)/S.rooms.length; }
 function ownerSub(){ return S.ent && S.ent.sub && S.ent.sub > Date.now(); }
 function simulateOffline(realMs){
   const sub = ownerSub();
-  const capped = Math.min(realMs, (sub?10:6)*3600*1000); // 27.11: сейф копит не больше 6 часов (10 с подпиской)
+  const capped = Math.min(realMs, (sub?12:6)*3600*1000); // 01.12: сейф копит 6 часов (12 с подпиской)
   const steps = Math.floor(capped / 60000);
   let eff = sub ? 0.8 : 0.6;
   const before = S.money, guests0 = S.c.guests; let expired = 0;
   HOOK.quiet = true;
   for(let i=0;i<steps;i++){
-    eff = (sub ? 0.8 : 0.6) * (i < 120 ? 1 : 0.5); // после 2 часов без хозяина команда расслабляется
+    eff = (sub ? 0.8 : 0.6) * (i < (sub?240:120) ? 1 : (sub||!window.__econ2 ? 0.5 : 0.25)); // без хозяина команда расслабляется: через 2 часа (4 с подпиской)
     const gmins = 60000 / REAL_PER_GMIN;
     gAcc += gmins; const whole = Math.floor(gAcc); gAcc -= whole; advanceGameMinutes(whole);
     if(S.isOpen && S.closedUntil <= absNow()){
@@ -5833,7 +5833,7 @@ function completeOrder(id, g, tapped){
   r.queue.shift();
   if(res.fail){ if(res.fail==='empty') shrinkSurprise(); guestLeaves(id, g, res.fail); return; }
   let amt = res.amount;
-  if(tapped){ const tip = Math.round(amt*0.05); income(tip); amt += tip; }
+  if(tapped){ const tip = Math.round(amt*(window.__econ2?0.03:0.05)); income(tip); amt += tip; }
   flyMoney(g.x, g.y - g.h - 4, amt);
   sfx('coin');
   if(g.reg){ const rg = S.regs.find(x=>x.id===g.reg); rg.loyal = clamp(rg.loyal + (g.wait < 20 ? 4 : 1) * (S.loyalty ? 1.5 : 1), 0, 100); S.c.regularsMax = Math.max(S.c.regularsMax, rg.loyal); }
@@ -6292,7 +6292,7 @@ function catchUp(){
   const r = simulateOffline(gap);
   for(const id in RT){ RT[id].guests = []; RT[id].queue = []; RT[id].pickup = []; RT[id].jobs = []; RT[id].seats = RT[id].seats.map(()=>null); }
   const subHint = ownerSub() ? 0 : Math.max(0, Math.round(r.money>0 ? r.money*(0.8/0.6-1) + (gap>6*3600000 ? r.money*0.45 : 0) : 0));
-  queueModal({kind:'away', mins:r.mins, money:r.money, guests:r.guests, days:S.day-before.day, gone:before.staff - S.staff.length, angry:S.c.angry-before.angry, reviews:Math.max(0,(S.reviews||[]).length-before.reviews), events:r.expired||0, capped: gap > (ownerSub()?10:6)*3600*1000, lostH: Math.max(0, Math.round((gap-(ownerSub()?10:6)*3600000)/3600000)), subHint: subHint > 5000 ? subHint : 0});
+  queueModal({kind:'away', mins:r.mins, money:r.money, guests:r.guests, days:S.day-before.day, gone:before.staff - S.staff.length, angry:S.c.angry-before.angry, reviews:Math.max(0,(S.reviews||[]).length-before.reviews), events:r.expired||0, capped: gap > (ownerSub()?12:6)*3600*1000, lostH: Math.max(0, Math.round((gap-(ownerSub()?12:6)*3600000)/3600000)), subHint: subHint > 5000 ? subHint : 0});
   quietModals.splice(0).forEach(m=>queueModal(m));
 }
 
@@ -6533,7 +6533,7 @@ function renderSettings(p){
   const can = !!(tg && tg.initData && tg.openInvoice);
   const sub = ownerSub();
   const items = [
-    ['sub_owner','Подписка «Владелец»', sub ? 'Активна до '+new Date(S.ent.sub).toLocaleDateString('ru-RU') : 'Сейф без тебя копит выручку 10 часов вместо 6, доход без тебя 80% вместо 60%. На 30 дней.', 150, sub],
+    ['sub_owner','Подписка «Владелец»', sub ? 'Активна до '+new Date(S.ent.sub).toLocaleDateString('ru-RU') : 'Сейф копит выручку 12 часов вместо 6, команда без тебя держит темп 4 часа вместо 2, доход без тебя 80% вместо 60%. На 30 дней.', 150, sub],
     ['int_soviet','Интерьер «Столовая №1»','Пастельный кафель, клетчатый пол, плакат «Пей кофе» и меню в копейках. '+INTERIOR_FX.int_soviet.d+'.', 50, hasInterior('int_soviet')],
     ['int_loft','Интерьер «Заводской лофт»','Мягкий кирпич, бетонный пол, чёрный металл и лампы Эдисона. '+INTERIOR_FX.int_loft.d+'.', 75, hasInterior('int_loft')],
     ['int_scandi','Интерьер «Фика»','Белые стены, светлый дуб, шалфейные кресла и керамика на полке. '+INTERIOR_FX.int_scandi.d+'.', 100, hasInterior('int_scandi')],
@@ -7085,7 +7085,7 @@ function showModal(){
     if(m.events) heads.push(['Происшествия', `Без тебя решились сами ${m.events} событий. Как именно — лучше не спрашивать.`]);
     if(m.reviews) heads.push(['Отзывы', `Гости оставили ${m.reviews} новых отзывов. Ответить можно во вкладке «Гости».`]);
     if(m.angry) heads.push(['Очередь', `Не дождались и ушли злыми: ${m.angry} гостей.`]);
-    if(m.mins>120) heads.push(['Смена', 'Без хозяина команда расслабляется: после первых двух часов выручка падает вдвое.']); if(m.capped) heads.push(['Сейф', `Сейф вмещает выручку только за ${ownerSub()?10:6} часов. Всё, что сверху, сгорело: это ещё около ${m.lostH} ч работы. Заходи почаще, чтобы забирать.`]);
+    if(m.mins>(ownerSub()?240:120)) heads.push(['Смена', ownerSub()?'Без хозяина команда расслабляется: после четырёх часов выручка падает вдвое.':(window.__econ2?'Без хозяина команда расслабляется: после первых двух часов выручка падает вчетверо. С подпиской «Владелец» команда держит темп 4 часа.':'Без хозяина команда расслабляется: после первых двух часов выручка падает вдвое.')]); if(m.capped) heads.push(['Сейф', `Сейф вмещает выручку только за ${ownerSub()?12:6} часов. Всё, что сверху, сгорело: это ещё около ${m.lostH} ч работы. Заходи почаще, чтобы забирать.`]);
     box.append(el(`<div class="eyebrow">Районные вести · пока тебя не было</div>`), el(`<h2>${m.money>=0?'+':'−'}${fmt(Math.abs(m.money))} ₽</h2>`));
     heads.forEach(([a,b])=>box.appendChild(el(`<div class="newsitem"><b>${esc(a)}</b><p>${esc(b)}</p></div>`)));
     if(m.subHint) box.appendChild(el(`<div class="d" style="font-size:12px;color:#6a5a48">С подпиской «Владелец» кофейня заработала бы ещё около ${fmt(m.subHint)} ₽.</div>`));
@@ -17854,6 +17854,28 @@ goalCard=function(){ loadGoal(); var tot=GOAL_SNAP.total||0, pct=Math.min(100,to
   c.querySelector('.btn').onclick=invite; return c; };
 })();
 
+/* ================= 01.12: экономика 2 — расходы растут с оборотом, меньше бесплатных денег, удобство за звёзды. Выключатель: /econ2off ================= */
+(function(){
+window.__econ2=true;
+setInterval(function(){ try{ if(typeof CFG!=='undefined'&&CFG&&CFG.ok) window.__econ2=!CFG.econ2off; }catch(e){} },3000);
+/* договор с «Галактикой» — вдвое меньше */
+var _inc=income; income=function(v,cat,why){ if(window.__econ2&&why==='Договор с «Галактикой»') v=Math.round(v*0.5/100)*100; return _inc.call(this,v,cat,why); };
+/* аренда и налог растут вместе с оборотом */
+function rate(rev){ if(!(rev>150000)) return 0; return 0.18*Math.min(1,Math.log(rev/150000)/Math.log(20)); }
+window.econ2Rate=rate;
+var _cd=closeDay; closeDay=function(){ try{ if(window.__econ2&&S&&S.fin&&S.fin.today){ var rev=S.fin.today.rev||0, r=rate(rev);
+  if(r>0){ var a=Math.round(rev*r*0.6/100)*100, t=Math.round(rev*r*0.4/100)*100, pct=String(Math.round(r*1000)/10).replace('.',',');
+    spend(a,'rent','Аренда: индексация от оборота'); spend(t,'tax','Налог: повышенная ставка с большого оборота');
+    if(!S.econ2Seen&&!HOOK.quiet){ S.econ2Seen=1; queueModal({kind:'note', title:'Арендодатель узнал про выручку', text:'Он посмотрел ваши отзывы, посчитал очередь и пришёл с калькулятором. Теперь чем больше оборот, тем дороже аренда, а налоговая тоже заметила кофейню. Вчера это стоило '+fmt(a+t)+' ₽ ('+pct+'% выручки). Маленьким кофейням не страшно, большим — жить скромнее.'}); } } } }catch(e){} return _cd.apply(this,arguments); };
+/* «не хватает денег» — предложить кассу за звёзды */
+var lastOffer=0;
+MODAL15.cashq=function(box,m,btn){ box.append(el('<div class="eyebrow">Касса</div>')); box.append(el('<h2>Не хватает денег</h2>')); box.append(el('<p>Можно подождать выручку. А можно пополнить кассу прямо сейчас — сумма фиксированная, без налога, и сутки гостей на 20% больше.</p>'));
+  [['cash_s','3 000 000 ₽',149],['cash_m','10 000 000 ₽',449],['cash_l','25 000 000 ₽',999]].forEach(function(o){ box.append(btn(o[1]+' за '+o[2]+' звёзд',function(){ closeModal(); try{ buyStars(o[0]); }catch(e){} },'ghost')); });
+  box.append(btn('Подожду',function(){ closeModal(); })); };
+function offer(msg){ try{ if(!window.__econ2||!/^Не хватает денег/.test(String(msg||''))) return; if(!tg||!tg.openInvoice) return; if(Date.now()-lastOffer<10*60000) return; if(modals&&modals.length) return; lastOffer=Date.now(); queueModal({kind:'cashq'}); }catch(e){} }
+var _t=toast; toast=function(msg){ var r=_t.apply(this,arguments); offer(msg); return r; };
+try{ if(HOOK&&HOOK.toast){ var _ht=HOOK.toast; HOOK.toast=function(msg){ var r=_ht.apply(this,arguments); if(_ht!==toast) offer(msg); return r; }; } }catch(e){}
+})();
 // Resolve storage before exposing a new-cafe form. Existing saves pass through the legal gate in place.
 BrewCrewLegal.install();
 BrewCrewSaves.init({key:KEY,boot:function(data){boot(data);},newGame:function(){renderStart();},save:save,
