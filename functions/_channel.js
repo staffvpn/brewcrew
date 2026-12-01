@@ -94,6 +94,8 @@ export async function channelTick(env, origin) {
       const ok = await post(env, origin, VERSION_IMG || 'updates.jpg', [`<b>Обновление ${VERSION}${VERSION_TITLE ? ': ' + VERSION_TITLE : ''}</b>`, '', ...intro, ...CHANGELOG.map(x => '— ' + esc(x)), ...(VERSION_TAIL ? ['', VERSION_TAIL] : [])].join('\n'));
       await mark(env, vkey, ok); return;
     }
+    // 01.12: обновление 10 откатили — один раз убираем его пост из канала
+    if (await rel10Off(env) && !(await posted(env, 'ver_10_del'))) { const p10 = await env.DB.prepare('SELECT msg_id FROM posts WHERE key = ?1').bind('ver_10').first(); let ok = true; if (p10 && p10.msg_id) { try { const r = await tgApi(env, 'deleteMessage', { chat_id: env.CHANNEL_ID, message_id: p10.msg_id }); ok = !!(r && r.ok); } catch { ok = false; } } await mark(env, 'ver_10_del', ok); return; }
     if (await rel10Live(env) && !(await posted(env, 'ver_10'))) {
       const ok = await post(env, origin, R10.img, [`<b>Обновление ${R10.v}: ${R10.title}</b>`, '', ...R10.changelog.map(x => '— ' + esc(x)), '', R10.tail].join('\n'));
       await mark(env, 'ver_10', ok); return;
