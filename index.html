@@ -2237,15 +2237,19 @@ function avgUpg(k){ return S.rooms.reduce((a,r)=>a+r.upg[k],0)/S.rooms.length; }
 
 /* Офлайн: прогон экономики по агрегированным шагам */
 function ownerSub(){ return S.ent && S.ent.sub && S.ent.sub > Date.now(); }
+// 02.12: ночная смена — если игрок ушёл ночью (23:00–08:00 по Москве), сейф копит 9 часов, команда работает вполсилы без дальнейшего спада
+function offNightAt(ms){ const h = new Date(ms + 3*3600000).getUTCHours(); return h >= 23 || h < 8; }
+function offCapH(realMs){ if(ownerSub()) return 12; const st = Date.now() - realMs; for(let m=0; m<9*60; m+=30){ if(offNightAt(st + m*60000)) return 9; } return 6; }
 function simulateOffline(realMs){
   const sub = ownerSub();
-  const capped = Math.min(realMs, (sub?12:6)*3600*1000); // 01.12: сейф копит 6 часов (12 с подпиской)
+  const t0 = Date.now() - realMs;
+  const capped = Math.min(realMs, offCapH(realMs)*3600*1000); // сейф: 6 часов днём, 9 ночью, 12 с подпиской
   const steps = Math.floor(capped / 60000);
   let eff = sub ? 0.8 : 0.6;
   const before = S.money, guests0 = S.c.guests; let expired = 0;
   HOOK.quiet = true;
   for(let i=0;i<steps;i++){
-    eff = (sub ? 0.8 : 0.6) * (i < (sub?240:120) ? 1 : (sub||!window.__econ2 ? 0.5 : 0.25)); // без хозяина команда расслабляется: через 2 часа (4 с подпиской)
+    eff = (sub ? 0.8 : 0.6) * (i < (sub?240:120) ? 1 : (sub||!window.__econ2 ? 0.5 : (offNightAt(t0 + i*60000) ? 0.5 : 0.25))); // без хозяина команда расслабляется: через 2 часа (4 с подпиской); ночью спад мягче
     const gmins = 60000 / REAL_PER_GMIN;
     gAcc += gmins; const whole = Math.floor(gAcc); gAcc -= whole; advanceGameMinutes(whole);
     if(S.isOpen && S.closedUntil <= absNow()){
@@ -6293,7 +6297,7 @@ function catchUp(){
   const r = simulateOffline(gap);
   for(const id in RT){ RT[id].guests = []; RT[id].queue = []; RT[id].pickup = []; RT[id].jobs = []; RT[id].seats = RT[id].seats.map(()=>null); }
   const subHint = ownerSub() ? 0 : Math.max(0, Math.round(r.money>0 ? r.money*(0.8/0.6-1) + (gap>6*3600000 ? r.money*0.45 : 0) : 0));
-  queueModal({kind:'away', mins:r.mins, money:r.money, guests:r.guests, days:S.day-before.day, gone:before.staff - S.staff.length, angry:S.c.angry-before.angry, reviews:Math.max(0,(S.reviews||[]).length-before.reviews), events:r.expired||0, capped: gap > (ownerSub()?12:6)*3600*1000, lostH: Math.max(0, Math.round((gap-(ownerSub()?12:6)*3600000)/3600000)), subHint: subHint > 5000 ? subHint : 0});
+  queueModal({kind:'away', mins:r.mins, money:r.money, guests:r.guests, days:S.day-before.day, gone:before.staff - S.staff.length, angry:S.c.angry-before.angry, reviews:Math.max(0,(S.reviews||[]).length-before.reviews), events:r.expired||0, capped: gap > offCapH(gap)*3600*1000, capH: offCapH(gap), lostH: Math.max(0, Math.round((gap-offCapH(gap)*3600000)/3600000)), subHint: subHint > 5000 ? subHint : 0});
   quietModals.splice(0).forEach(m=>queueModal(m));
 }
 
@@ -7086,7 +7090,7 @@ function showModal(){
     if(m.events) heads.push(['Происшествия', `Без тебя решились сами ${m.events} событий. Как именно — лучше не спрашивать.`]);
     if(m.reviews) heads.push(['Отзывы', `Гости оставили ${m.reviews} новых отзывов. Ответить можно во вкладке «Гости».`]);
     if(m.angry) heads.push(['Очередь', `Не дождались и ушли злыми: ${m.angry} гостей.`]);
-    if(m.mins>(ownerSub()?240:120)) heads.push(['Смена', ownerSub()?'Без хозяина команда расслабляется: после четырёх часов выручка падает вдвое.':(window.__econ2?'Без хозяина команда расслабляется: после первых двух часов выручка падает вчетверо. С подпиской «Владелец» команда держит темп 4 часа.':'Без хозяина команда расслабляется: после первых двух часов выручка падает вдвое.')]); if(m.capped) heads.push(['Сейф', `Сейф вмещает выручку только за ${ownerSub()?12:6} часов. Всё, что сверху, сгорело: это ещё около ${m.lostH} ч работы. Заходи почаще, чтобы забирать.`]);
+    if(m.mins>(ownerSub()?240:120)) heads.push(['Смена', ownerSub()?'Без хозяина команда расслабляется: после четырёх часов выручка падает вдвое.':(window.__econ2?'Без хозяина команда расслабляется: после первых двух часов выручка падает вчетверо. С подпиской «Владелец» команда держит темп 4 часа.':'Без хозяина команда расслабляется: после первых двух часов выручка падает вдвое.')]); if(m.capH===9) heads.push(['Ночная смена', 'Ночью сейф копит выручку 9 часов вместо 6, а команда работает вполсилы, но без спада к утру. Спи спокойно.']); if(m.capped) heads.push(['Сейф', `Сейф вмещает выручку только за ${m.capH||(ownerSub()?12:6)} часов. Всё, что сверху, сгорело: это ещё около ${m.lostH} ч работы. Заходи почаще, чтобы забирать.`]);
     box.append(el(`<div class="eyebrow">Районные вести · пока тебя не было</div>`), el(`<h2>${m.money>=0?'+':'−'}${fmt(Math.abs(m.money))} ₽</h2>`));
     heads.forEach(([a,b])=>box.appendChild(el(`<div class="newsitem"><b>${esc(a)}</b><p>${esc(b)}</p></div>`)));
     if(m.subHint) box.appendChild(el(`<div class="d" style="font-size:12px;color:#6a5a48">С подпиской «Владелец» кофейня заработала бы ещё около ${fmt(m.subHint)} ₽.</div>`));
