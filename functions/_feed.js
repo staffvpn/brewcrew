@@ -75,7 +75,7 @@ async function markP(env, k, r, cap) { await env.DB.prepare('INSERT OR REPLACE I
 
 export async function feedTick(env, origin) {
   const now = Date.now();
-  try { const dk = await env.DB.prepare("SELECT at FROM cache WHERE key = 'diag_chan'").first(); if (!dk || now - dk.at > 2 * 60000) { const r = await tgApi(env, 'getChat', { chat_id: env.CHANNEL_ID }); const me = await getBot(env); let adm = null; try { adm = await tgApi(env, 'getChatMember', { chat_id: env.CHANNEL_ID, user_id: me && me.id }); } catch {}
+  try { const dk = await env.DB.prepare("SELECT at FROM cache WHERE key = 'diag_chan'").first(); if (!dk || now - dk.at > 6 * 3600000) { const r = await tgApi(env, 'getChat', { chat_id: env.CHANNEL_ID }); const me = await getBot(env); let adm = null; try { adm = await tgApi(env, 'getChatMember', { chat_id: env.CHANNEL_ID, user_id: me && me.id }); } catch {}
     await env.DB.prepare("INSERT OR REPLACE INTO cache (key, val, at) VALUES ('diag_chan', ?1, ?2)").bind(JSON.stringify({ linked: r && r.result && r.result.linked_chat_id, type: r && r.result && r.result.type, title: r && r.result && r.result.title, adm: adm && adm.result, grp: (r && r.result && r.result.linked_chat_id) ? await tgApi(env, 'getChat', { chat_id: r.result.linked_chat_id }) : null }), now).run(); } } catch {}
   if (!(await done(env, 'chan_desc_1202'))) { const bot = await getBot(env);
     const d = 'Brew Crew — игра-симулятор кофейни в Telegram от шеф-повара. Запары, бариста, арендодатель и отзывы гостей — всё из настоящего общепита. Истории, цифры и обновления игры.' + (bot ? ' Играть: @' + bot.username : '');
