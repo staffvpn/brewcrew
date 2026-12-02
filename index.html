@@ -7157,7 +7157,8 @@ function staffModal(box, m, btn){
   const pg = s.praiseDay===S.day ? ([12,6,3][s.praiseN]||0) : 12;
   act('Похвалить', cd?'Недавно уже хвалил':pg?'Настроение +'+pg:'Сегодня уже не действует', ()=>{ const g = praiseGain(s); s.mood = clamp(s.mood+g,0,100); s.pat = clamp(s.pat+g*0.6,0,100); s.praiseAt = Date.now(); if(g) meter('soul',0.3); S.c.praised++; }, 'ghost', cd || !pg);
   const bonus = Math.round(shiftPay(s)/100)*100;
-  act('Премия '+fmt(bonus)+' ₽', bonusHint(s), ()=>{ if(S.money<bonus) return; spend(bonus,'wages','Премия: '+s.name); toast(giveBonus(s)); }, 'ghost', S.money<bonus);
+  if(window.__econ2 && window.BF && !s.isYou) BF.acts(s, act, bonus);
+  else act('Премия '+fmt(bonus)+' ₽', bonusHint(s), ()=>{ if(S.money<bonus) return; spend(bonus,'wages','Премия: '+s.name); toast(giveBonus(s)); }, 'ghost', S.money<bonus);
   if(ti.can){ const b = el(`<button class="btn num" data-cost="${ti.cost}">Обучить: ${fmt(ti.cost)} ₽<small>Следующую смену на курсах, уровень +1</small></button>`); b.onclick = () => { if(S.money<ti.cost) return; spend(ti.cost,'other','Обучение: '+s.name); s.trainNext = true; toast(s.name+' пойдёт на курсы в следующую смену'); sfx('buy'); redraw(); }; acts.appendChild(b); }
   else acts.appendChild(el(`<button class="btn ghost" disabled>Обучение<small>${esc(ti.t)}</small></button>`));
   if(s.rank<3){ const b = el(`<button class="btn ${pi.can?'':'ghost'}" ${pi.can?'':'disabled'}>Повысить до «${RANKS[s.rank+1]}»<small>${esc(pi.cool?'Пересдача позже':pi.t)}</small></button>`); b.onclick = () => { const r = tryPromote(s); toast(r.t); sfx(r.ok?'level':'bad'); achCheck(); redraw(); }; acts.appendChild(b); }
@@ -18027,6 +18028,87 @@ var _sm=window.staffModal; window.staffModal=function(box,m,btn){ _sm.apply(this
   var c=el('<div class="card u10sp"><div class="row"><span class="t">Скорость сейчас: '+tot+'%</span></div><div class="d">'+(P.length?P.map(function(x){ return '<span style="color:'+(x[1]<1?'var(--bad,#c0392b)':'var(--good,#2e7d32)')+'">'+esc(x[0])+' '+pct(x[1])+'</span>'; }).join(' · '):'Работает в обычном темпе')+'</div></div>');
   if(s.breakUntil>Date.now()){ var d2=el('<div class="d"></div>'); d2.textContent='Сейчас на перерыве.'; c.appendChild(d2); }
   var head=box.firstElementChild; if(head&&head.nextSibling) box.insertBefore(c,head.nextSibling); else box.appendChild(c); }catch(e){} };
+})();
+/* ================= 02.12: премии из фонда — фонд из прибыли, привыкание, «за дело» и «просто так», мотивация без денег, план недели. Под выключателем /econ2off ================= */
+(function(){
+function on(){ return !!window.__econ2; }
+function B(){ if(!S.bf){ var st=0; try{ S.staff.forEach(function(x){ if(!x.isYou) st+=Math.round(shiftPay(x)/100)*100; }); }catch(e){} S.bf={fund:st, pct:5, debt:0}; } return S.bf; }
+try{ CARRY_KEYS.push('bf'); }catch(e){}
+function he2(s,m,f){ return s.sex==='f'?f:m; }
+function crewOn(room){ return S.staff.filter(function(x){ return !x.isYou&&x.today==='work'&&(!room||x.room===room); }); }
+function crewAll(){ return S.staff.filter(function(x){ return !x.isYou; }); }
+
+/* ---------- заслуги: запара, поток, хороший отзыв ---------- */
+function merit(s,why){ s.merit={until:absNow()+180, why:why}; }
+function hasMerit(s){ return s.merit&&s.merit.until>absNow(); }
+var FL={}, RU={}, lastRev=null;
+var _co=completeOrder; completeOrder=function(id){ var r=_co.apply(this,arguments); try{ if(on()){ FL[id]=(FL[id]||0)+1; if(FL[id]===10) crewOn(id).forEach(function(x){ if(x.role==='Бариста'||x.role==='Кассир') merit(x,'держал'+(x.sex==='f'?'а':'')+' поток'); }); } }catch(e){} return r; };
+var _gl=guestLeaves; guestLeaves=function(id,g,why){ var r=_gl.apply(this,arguments); try{ if(why) FL[id]=0; }catch(e){} return r; };
+setInterval(function(){ try{ if(!on()||!S||!S.isOpen) return; (S.rooms||[]).forEach(function(rm){ var q=rt(rm.id).queue.length; if(q>=5) RU[rm.id]=(RU[rm.id]||0)+2; else { if((RU[rm.id]||0)>=40) crewOn(rm.id).forEach(function(x){ merit(x,'вытащил'+(x.sex==='f'?'а':'')+' запару'); }); RU[rm.id]=0; } });
+  var top=(S.reviews||[])[0]; if(top&&top!==lastRev){ if(lastRev&&top.stars===5&&top.day===S.day){ var c=crewOn('main').filter(function(x){ return x.role==='Бариста'; }); if(c.length) merit(pick(c),'похвалили в отзыве'); } lastRev=top; } }catch(e){} },2000);
+
+/* ---------- премия ---------- */
+function weekCount(s){ s.bfLog=(s.bfLog||[]).filter(function(d){ return S.day-d<7; }); return s.bfLog.length; }
+function bonusK(s){ var n=weekCount(s), k=[1,0.62,0.3][Math.min(2,n)]||0.3; if(!n&&s.bfLast!=null&&S.day-s.bfLast>=10) k=1.25; if(hasMerit(s)) k*=1.3; return k; }
+function bonusHintN(s){ var n=weekCount(s), m=hasMerit(s), k=bonusK(s), v=Math.round(40*k);
+  var t=(m?'За дело: '+s.merit.why+'. ':'Просто так: остальные на смене обидятся. ')+'Настроение +'+v; if(n===1) t+=' (вторая за неделю — слабее)'; if(n>=2) t+=' (уже привык'+(s.sex==='f'?'ла':'')+')'; if(!n&&s.bfLast!=null&&S.day-s.bfLast>=10) t+=' (неожиданно — сильнее)'; return t; }
+function applyBonus(s){ var k=bonusK(s), m=hasMerit(s);
+  s.mood=clamp(s.mood+40*k,0,100); s.pat=clamp((s.pat==null?100:s.pat)+30*k,0,100); s.fatigue=clamp(s.fatigue-20*Math.min(1,k),0,100);
+  if(k>=0.6){ s.boostUntil=Date.now()+8*60000*Math.min(1,k); s.boostMul=1.2; }
+  s.bfLog=(s.bfLog||[]); s.bfLog.push(S.day); s.bfLast=S.day; S.c.lastBonusDay=S.day; try{ meter('soul',0.5*k); }catch(e){}
+  if(s.promise&&s.promiseKind==='raise'){ s.promise=0; s.promiseKind=null; }
+  var out=s.name+(s.sex==='f'?' довольна':' доволен');
+  if(!m){ var peers=crewOn(s.room).filter(function(x){ return x!==s; }); peers.forEach(function(p){ p.mood=clamp(p.mood-3,0,100); }); if(peers.length) out+='. '+pick(peers).name+': «А мне почему нет?»'; }
+  else { s.merit=null; out+='. Все понимают, за что'; }
+  return out; }
+function fromFund(s,v){ var b=B(); if(b.fund<v||S.money<v) return; b.fund-=v; spend(v,'wages','Премия из фонда: '+s.name); toast(applyBonus(s)); save(); }
+function fromPocket(s,v){ var b=B(); b.debt+=Math.round(v*1.1/100)*100; toast(applyBonus(s)+'. Из своих: долг хозяину '+fmt(b.debt)+' ₽'); save(); }
+
+/* ---------- мотивация без денег ---------- */
+function lunch(s){ var ok=false; ['food','sandwiches','pastry','desserts'].some(function(k){ try{ if(stockQty(k)>=1){ var o={}; o[k]=1; takeStock(o); ok=true; return true; } }catch(e){} return false; });
+  if(!ok){ if(S.money<600) return; spend(600,'other','Обед сотруднику: '+s.name); }
+  s.lunchDay=S.day; s.mood=clamp(s.mood+10,0,100); s.fatigue=clamp(s.fatigue-5,0,100); toast(s.name+' пообедал'+(s.sex==='f'?'а':'')+' за счёт заведения'); save(); }
+function dayOff(s){ s.tmrOff=S.day+1; toast(s.name+' завтра отдыхает. '+(s.sex==='f'?'Обрадовалась':'Обрадовался')); s.mood=clamp(s.mood+5,0,100); save(); }
+function star(s){ B().starDay=S.day; B().star=s.id; s.mood=clamp(s.mood+20,0,100); s.starN=(s.starN||0)+1; crewAll().forEach(function(x){ if(x!==s) x.mood=clamp(x.mood+2,0,100); }); toast(s.name+' — сотрудник недели. Фото на стене, остальные хотят следующую'); save(); }
+
+window.BF={acts:function(s,act,bonus){ var b=B();
+  if(b.fund>=bonus) act('Премия '+fmt(bonus)+' ₽ из фонда', bonusHintN(s), function(){ fromFund(s,bonus); }, 'ghost', S.money<bonus);
+  else act('Премия: касса не позволяет', 'В фонде '+fmt(b.fund)+' ₽ из '+fmt(bonus)+'. Можно из своих — в долг под 10%', function(){ fromPocket(s,bonus); }, 'ghost', b.debt>=bonus*3);
+  act('Обед за счёт заведения', s.lunchDay===S.day?'Сегодня уже обедал'+(s.sex==='f'?'а':''):'Со склада или 600 ₽. Настроение +10', function(){ lunch(s); }, 'ghost', s.lunchDay===S.day);
+  var same=crewAll().filter(function(x){ return x.role===s.role; }).length;
+  act('Отгул завтра', s.tmrOff===S.day+1?'Уже отпущен'+(s.sex==='f'?'а':''):(same<2?'Некому подменить':'Завтра без смены: усталость −40, настроение +15'), function(){ dayOff(s); }, 'ghost', s.tmrOff===S.day+1||same<2);
+  var sd=b.starDay!=null&&S.day-b.starDay<7;
+  act('Сотрудник недели', sd?'Через '+(7-(S.day-b.starDay))+' дн.':'Бесплатно: настроение +20, остальные стараются', function(){ star(s); }, 'ghost', sd); },
+ line:function(){ var b=B(); return 'Премиальный фонд: '+fmt(b.fund)+' ₽ · отчисления '+b.pct+'% прибыли'+(b.debt?' · долг хозяину '+fmt(b.debt)+' ₽':''); }};
+
+/* в карточке сотрудника — строка фонда с выбором процента */
+var _sm=window.staffModal; window.staffModal=function(box,m,btn){ _sm.apply(this,arguments); try{ if(!on()) return; var s=S.staff.find(function(x){ return x.id===m.sid; }); if(!s||s.isYou) return; var b=B();
+  var c=el('<div class="card"><div class="d"></div></div>'); c.firstChild.textContent=BF.line()+(b.plan?' · план недели: '+fmt(b.plan.rev)+' из '+fmt(b.plan.target)+' ₽'+(b.plan.promised?', премия обещана':''):'');
+  var bt=btn('Отчисления в фонд: '+b.pct+'%',function(){ b.pct=[0,5,10,15][([0,5,10,15].indexOf(b.pct)+1)%4]; this.firstChild.textContent='Отчисления в фонд: '+b.pct+'%'; c.firstChild.textContent=BF.line(); save(); },'ghost'); c.appendChild(bt);
+  if(s.id===b.star&&b.starDay!=null&&S.day-b.starDay<7){ var st=el('<div class="d"><b>Сотрудник недели</b></div>'); c.appendChild(st); }
+  var cards=box.querySelectorAll('.card'); var after=cards.length?cards[0]:box.firstElementChild; if(after&&after.nextSibling) box.insertBefore(c,after.nextSibling); else box.appendChild(c); }catch(e){} };
+
+/* ---------- план недели ---------- */
+MODAL15.bfplan=function(box,m,btn){ var p=B().plan; box.append(el('<div class="eyebrow">План на неделю</div>')); box.append(el('<h2>Цель: '+fmt(p.target)+' ₽ выручки</h2>'));
+  box.append(el('<p>Это на 10% больше, чем на прошлой неделе. Выполните — команда получит премию из фонда. Можно пообещать заранее: так все стараются сильнее, но если не выйдет, обида тоже сильнее.</p>'));
+  box.append(btn('Пообещать премию за план',function(){ p.promised=true; crewAll().forEach(function(x){ x.mood=clamp(x.mood+5,0,100); }); closeModal(); toast('Команда загорелась. Теперь не подведи'); save(); }));
+  box.append(btn('Без обещаний',function(){ closeModal(); },'ghost')); };
+function weekStart(){ var b=B(), wk=Math.floor(S.day/7); if(b.plan&&b.plan.wk===wk) return; if(S.level<4||crewAll().length<2){ b.plan=null; return; }
+  var h=(S.fin.hist||[]).slice(0,7), rev=h.reduce(function(a,f){ return a+(f.rev||0); },0); if(h.length<5||rev<=0){ b.plan=null; return; }
+  b.plan={wk:wk, target:Math.round(rev*1.1/1000)*1000, rev:0, promised:false}; if(!HOOK.quiet) queueModal({kind:'bfplan'}); }
+function weekEnd(){ var b=B(), p=b.plan; if(!p) return; var cs=crewAll();
+  if(p.rev>=p.target){ var cost=cs.reduce(function(a,x){ return a+Math.round(shiftPay(x)/100)*100; },0), paid=b.fund>=cost&&S.money>=cost;
+    if(paid){ b.fund-=cost; spend(cost,'wages','Премия команде за план недели'); cs.forEach(function(x){ x.mood=clamp(x.mood+(p.promised?35:25),0,100); x.bfLog=(x.bfLog||[]); x.bfLog.push(S.day); x.bfLast=S.day; }); if(!HOOK.quiet) queueModal({kind:'note', title:'План недели выполнен', text:'Выручка '+fmt(p.rev)+' ₽ при плане '+fmt(p.target)+'. Из фонда выдано '+fmt(cost)+' ₽ премий всей команде. Все довольны'+(p.promised?', а обещание выполнено — вдвойне.':'.')}); }
+    else { cs.forEach(function(x){ x.mood=clamp(x.mood+(p.promised?-12:5),0,100); }); if(!HOOK.quiet) queueModal({kind:'note', title:'План выполнен, а денег нет', text:'Выручка '+fmt(p.rev)+' ₽ при плане '+fmt(p.target)+'. Но в фонде всего '+fmt(b.fund)+' ₽, на премии всем нужно '+fmt(cost)+'. '+(p.promised?'Обещал — не дал. Команда запомнит.':'Команда довольна планом, но ждала большего.')}); } }
+  else { cs.forEach(function(x){ x.mood=clamp(x.mood-(p.promised?15:3),0,100); }); if(!HOOK.quiet&&p.promised) queueModal({kind:'note', title:'План недели не выполнен', text:'Выручка '+fmt(p.rev)+' ₽ при плане '+fmt(p.target)+'. Обещанной премии не будет, и все расстроились сильнее, чем если бы ничего не обещал.'}); }
+  b.plan=null; }
+
+/* ---------- вечер: фонд, долг, отгулы, план ---------- */
+var _cd=closeDay; closeDay=function(){ var wk0=Math.floor(S.day/7); var r=_cd.apply(this,arguments); try{ if(!on()) return r; var b=B(), f=(S.fin.hist||[])[0];
+  if(f){ var p=opProfit(f); if(p>0&&b.pct>0){ var add=Math.round(p*b.pct/100/100)*100; if(b.debt>0){ var rep=Math.min(b.debt,add); b.debt-=rep; add-=rep; } b.fund+=add; }
+    if(b.plan) b.plan.rev+=(f.rev||0); }
+  S.staff.forEach(function(x){ if(x.tmrOff===S.day){ x.today='off'; x.fatigue=clamp(x.fatigue-40,0,100); x.mood=clamp(x.mood+15,0,100); } });
+  if(Math.floor(S.day/7)!==wk0){ weekEnd(); weekStart(); } else if(!b.plan) weekStart(); }catch(e){} return r; };
 })();
 // Resolve storage before exposing a new-cafe form. Existing saves pass through the legal gate in place.
 BrewCrewLegal.install();
