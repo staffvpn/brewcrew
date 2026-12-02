@@ -4,6 +4,7 @@ import { tgApi, getBot, mskDay, ADMINS, sezId, SEZ_NAMES } from './_lib.js';
 import { GOAL, goalInfo } from './_goal.js';
 import { nkWeek, nkCipher, nkTop } from './_nikita.js';
 import { REL10_AT, rel10Off } from './api/league.js';
+import { statsTick } from './_stats.js';
 
 export const UNPOST = ['ver_8.5'];
 export const VERSION = '9.4';
@@ -81,6 +82,7 @@ export async function channelTick(env, origin) {
     await env.DB.prepare("INSERT OR IGNORE INTO cache (key, val, at) VALUES ('chan_lock', '', 0)").run();
     const lk = await env.DB.prepare("UPDATE cache SET at = ?1 WHERE key = 'chan_lock' AND at < ?2").bind(now, now - 90000).run();
     if (!lk || !lk.meta || lk.meta.changes !== 1) return;
+    await statsTick(env);
 
     if (!(await posted(env, 'launch'))) {
       const ok = await post(env, origin, 'banner.jpg', ['<b>Brew Crew открыта</b>', '', 'Кофейня в Telegram, где всё на грани. Снимаешь пустое помещение, ставишь кофемашину, нанимаешь бариста, который завтра проспит, и разбираешься с проверками, гусями и бабушкой с купоном 2011 года.', '', '18+. Бесплатно. Работает, даже когда ты спишь.'].join('\n'));

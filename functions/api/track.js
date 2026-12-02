@@ -9,6 +9,7 @@ import { channelTick, tourWeek, post as channelPost, worldInfo } from '../_chann
 import { goalTrack, goalInfo } from '../_goal.js';
 import { winbackTick } from '../_winback.js';
 import { getMaint } from '../_maint.js';
+import { srcTrack } from '../_stats.js';
 
 const num = (v, max = 1e15) => { const n = Number(v); return Number.isFinite(n) ? Math.max(0, Math.min(n, max)) : 0; };
 const str = (v, len = 40) => (typeof v === 'string' ? v.slice(0, len) : null);
@@ -38,6 +39,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
         Math.min(num(s.best), 5e9), s.snap && typeof s.snap === 'object' ? JSON.stringify(s.snap).slice(0, 400) : null, typeof s.bdn === 'string' ? s.bdn.slice(0, 40) : null),
     env.DB.prepare('INSERT OR IGNORE INTO days (day, tg_id) VALUES (?1, ?2)').bind(mskDay(now), user.id)
   ]);
+  await srcTrack(env, user.id, body.initData, now);
   if(s.adminInventory){const snap=safeAdminSnapshot(s.adminInventory);if(snap)await env.DB.prepare('INSERT OR REPLACE INTO cache(key,val,at) VALUES(?1,?2,?3)').bind('admin_inventory_'+user.id,JSON.stringify(snap),now).run();}
   // 9.3: витрина кофейни для просмотра другими игроками
   if (s.view && typeof s.view === 'object') { try { const data = JSON.stringify(publicCafe(s.view));
