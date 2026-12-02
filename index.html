@@ -1676,13 +1676,68 @@ function pickTwo(a){ const x = pick(a); const y = pick(a.filter(z=>z!==x)); retu
 function removeStaff(id){ S.staff = S.staff.filter(s=>s.id!==id); S.incidents = S.incidents.filter(i=>i.sid!==id && i.sid2!==id); HOOK.struct(); }
 // налог ступенями: 5% до 1 млн, 6,5% до 3 млн, 7,5% сверху; не больше 6,75% от всей выручки (максимум +35% к старому)
 function taxCalc(rev){ const t = Math.min(rev,1e6)*0.05 + Math.max(0,Math.min(rev,3e6)-1e6)*0.065 + Math.max(0,rev-3e6)*0.075; return Math.min(t, rev*0.0675); }
+const TURNOVER_TAX_REASON = 'Налог: повышенная ставка с большого оборота';
+const TURNOVER_RENT_REASON = 'Аренда: индексация от оборота';
+function econ2TurnoverRate(revenue){
+  return revenue>150000 ? 0.18*Math.min(1,Math.log(revenue/150000)/Math.log(20)) : 0;
+}
+function taxLedgerForDay(){
+  const saved = S.c.shiftTax?.day===S.day ? S.c.shiftTax : null;
+  if(saved?.turnover!=null) return {...saved};
+  const ledger = {day:S.day,revenue:saved?.revenue||0,paid:saved?.paid||0,turnover:0,turnoverTax:0,turnoverRent:0};
+  // Carry over identifiable turnover surcharges in reports written before the daily ledger tracked them.
+  for(const report of S.fin.hist){
+    if(report.day!==S.day) continue;
+    const tax = report.why?.['tax|'+TURNOVER_TAX_REASON]||0;
+    const rent = report.why?.['rent|'+TURNOVER_RENT_REASON]||0;
+    if(tax||rent){
+      ledger.turnover += report.rev||0;
+      ledger.turnoverTax += tax;
+      ledger.turnoverRent += rent;
+    }
+  }
+  return ledger;
+}
+function dailyCharges(){
+  const ledger = taxLedgerForDay();
+  const taxable = Math.max(0,Number(S.fin.taxAcc)||0)/0.05;
+  const report = S.fin.today;
+  const turnover = window.__econ2 ? Math.max(0,(report.rev||0)-(report.turnoverBilled||0)) : 0;
+  ledger.revenue += taxable;
+  ledger.turnover += turnover;
+  const tax = taxable>0 ? Math.max(0,Math.round(taxCalc(ledger.revenue))-ledger.paid) : 0;
+  const surcharge = ledger.turnover*econ2TurnoverRate(ledger.turnover);
+  const extraTax = turnover>0 ? Math.max(0,Math.round(surcharge*0.4/100)*100-ledger.turnoverTax) : 0;
+  const extraRent = turnover>0 ? Math.max(0,Math.round(surcharge*0.6/100)*100-ledger.turnoverRent) : 0;
+  return {ledger,taxable,turnover,tax,extraTax,extraRent};
+}
+function shiftTaxCard(){
+  const {tax,extraTax} = dailyCharges();
+  return el(`<div class="card"><div class="t">Налог</div><div class="d">Списывается при закрытии смены. Базовая ставка зависит от выручки за игровой день. Сейчас к списанию ${fmt(tax+extraTax)} ₽.${extraTax?' В том числе надбавка за оборот '+fmt(extraTax)+' ₽.':''}${S.fin.noCheck>0?' Продано без чеков: '+fmt(S.fin.noCheck)+' ₽.':''}</div></div>`);
+}
+function bcShiftTax(){
+  const {ledger,taxable,turnover,tax,extraTax,extraRent} = dailyCharges();
+  if(!taxable&&!turnover) return;
+  ledger.paid += tax;
+  ledger.turnoverTax += extraTax;
+  ledger.turnoverRent += extraRent;
+  S.c.shiftTax = ledger;
+  if(turnover) S.fin.today.turnoverBilled = (S.fin.today.turnoverBilled||0)+turnover;
+  S.fin.taxAcc = 0;
+  S.fin.taxDueDay = S.day+1;
+  spend(tax,'tax','Налог за смену');
+  spend(extraTax,'tax',TURNOVER_TAX_REASON);
+  spend(extraRent,'rent',TURNOVER_RENT_REASON);
+  if((extraTax||extraRent)&&!S.econ2Seen&&!HOOK.quiet){
+    S.econ2Seen = 1;
+    queueModal({kind:'note',title:'Арендодатель узнал про выручку',text:'При большом обороте растут аренда и налог. За эту смену доплата составила '+fmt(extraTax+extraRent)+' ₽.'});
+  }
+}
 function midnight(){
+  if(S.fin.taxAcc>0) bcShiftTax();
   // смена дня
   S.day++;
   spoilCheck();
-  // налог раз в месяц
-  // налог списывается каждый день, без месячного удара
-  if(S.fin.taxAcc > 0){ const rev = S.fin.taxAcc/0.05; const tax = Math.round(taxCalc(rev)); S.fin.taxAcc = 0; S.fin.taxDueDay = S.day + 1; spend(tax, 'tax', 'Налог за вчера, '+(Math.round(tax/rev*1000)/10).toString().replace('.',',')+'%'); }
   autoOrder();
   for(const s of S.staff){ if(s.mood < 100 && s.legendId===3) repAdd(0.01); }
   if(S.staff.some(s=>s.quirk==='blogger' && scheduledToday(s)) && chance(0.15)){ addMod('traffic', 1.15, 4, 'Видео тиктокера: гостей +15%'); }
@@ -6913,7 +6968,7 @@ function renderFin(p){
     <div class="d">Нажми на статью ниже, чтобы увидеть, куда конкретно ушли деньги. Списано просрочки сегодня: ${fmt(t.spoil)} ₽. Гостей сегодня: ${t.guests}.</div></div>`);
   p.appendChild(tbl);
   p.appendChild(finDetail());
-  p.appendChild(el(`<div class="card"><div class="row"><span class="t">Налог УСН 6%</span><span class="sp"></span><span class="tag num">${fmt(S.fin.taxAcc)} ₽</span></div><div class="d">Уплата через ${Math.max(0,S.fin.taxDueDay - S.day)} игр. дн. (раз в игровой месяц). Деньги на налог лучше не тратить.</div>${S.fin.noCheck>0?`<div class="d" style="color:var(--bad)">Продано без чеков: ${fmt(S.fin.noCheck)} ₽. Налоговая может прийти.</div>`:''}</div>`));
+  p.appendChild(shiftTaxCard());
   const rentDay = S.rooms.reduce((a,r)=>a+roomDef(r.id).rent*city().rent*modMul('rent'),0);
   p.appendChild(el(`<div class="card"><div class="t">Постоянные расходы в день</div><div class="d">Аренда ${fmt(rentDay)} ₽ · коммуналка ≈${fmt(S.rooms.reduce((a,r)=>a+(350+45*hoursOpen())*roomMult(r.id),0))} ₽ · зарплаты сегодняшней смены ≈${fmt(S.staff.filter(s=>s.today==='work'||s.today==='sub').reduce((a,s)=>a+(s.today==='sub'?s.subPay:shiftPay(s)),0))} ₽</div></div>`));
   if(S.debt.stage>0 || S.debt.loan>0 || S.money<0){
@@ -8278,7 +8333,7 @@ function renderFin(p){
   // касса: наличные и расхождения
   const c = t.cash || {};
   p.appendChild(el(`<div class="card"><div class="t">Касса и наличные</div><div class="d">Пересчёт в конце дня. Сегодня пока: фальшивок ${c.fakeN||0}${c.fake?' (−'+fmt(c.fake)+' ₽)':''}, ошибок со сдачей ${c.errN||0}${c.err?' (−'+fmt(c.err)+' ₽)':''}${c.over?', излишек +'+fmt(c.over)+' ₽':''}${c.caught?', детектор поймал '+c.caught:''}.</div><div class="d">${detectorL()?'Детектор банкнот стоит (касса 4 ур. и выше).':'Детектора банкнот нет: он появится с 4 уровня улучшения «Касса».'} ${(room('main').upg.safety||0)>=6?'Камеры ловят воров.':'Камеры появятся с 6 уровня «Безопасности».'}</div></div>`));
-  p.appendChild(el(`<div class="card"><div class="t">Налог</div><div class="d">Списывается каждый день в полночь за вчерашнюю выручку: 5% с первого миллиона, 6,5% с выручки от 1 до 3 млн и 7,5% сверх 3 млн. Сейчас к списанию ${fmt(Math.round(taxCalc(S.fin.taxAcc/0.05)))} ₽.${S.fin.noCheck>0?' Продано без чеков: '+fmt(S.fin.noCheck)+' ₽ — налоговая может прийти.':''}</div></div>`));
+  p.appendChild(shiftTaxCard());
   if(S.debt.stage>0 || S.debt.loan>0 || S.money<0){
     const d = el(`<div class="card" style="border-color:var(--bad)"><div class="t">Долги</div><div class="d">Дней в минусе подряд: ${S.debt.daysNeg}. ${['','Поставщики работают только по предоплате.','Звонят коллекторы.','Арендодатель забрал зал.'][S.debt.stage]||''} После 14 дней в минусе — банкротство.</div>${S.debt.loan>0?`<div class="d">Долг «серьёзным людям»: ${fmt(S.debt.loan)} ₽, каждый день 4% платежа.</div><div class="row">${btnHtml('Погасить долг', S.debt.loan, false)}</div>`:''}</div>`);
     const lb = d.querySelector('button'); if(lb) lb.onclick = () => { if(S.money < S.debt.loan) return; spend(S.debt.loan,'other','Погашение долга'); S.debt.loan = 0; toast('Долг погашен. Люди в кожанках больше не заходят'); save(); renderPanel(); };
@@ -15144,8 +15199,7 @@ var bcShopGroupsStyle=document.createElement('style');bcShopGroupsStyle.textCont
 // Existing earned levels are retained. Building an expansion unlocks its stages, without granting them for free.
 var bcEconomyMetric=upgMetric;
 upgMetric=function(u,id){var html=bcEconomyMetric.apply(this,arguments);if(u.id==='tables'&&id==='main')html+='<div class="d">Уровни 1–20: 6 столов, 5 мест у передней стойки и 3 у настенной. Каждый уровень добавляет 1% терпения гостей. После расширения вправо уровни 21–22 добавляют два стола справа, 23–24 продлевают гостевую стойку. После расширения вглубь доступны уровни 25–28.</div>';return html;};
-OUT_N.tax='Налог с выручки (5–6,5%)';
-function bcShiftTax(){var rev=Math.max(0,Number(S.fin.taxAcc)||0)/0.05;if(!rev)return;var t=S.c.shiftTax;if(!t||t.day!==S.day)t=S.c.shiftTax={day:S.day,revenue:0,paid:0};t.revenue+=rev;var tax=Math.max(0,Math.round(taxCalc(t.revenue))-t.paid);t.paid+=tax;S.fin.taxAcc=0;S.fin.taxDueDay=S.day+1;spend(tax,'tax','Налог за смену (5–6,5%)');}
+OUT_N.tax='Налог с выручки';
 function bcPayrollEligible(s){return !s.isYou&&['work','sub','training'].includes(s.today);}
 function bcPayrollRate(s){return s.today==='sub'?Math.max(0,Number(s.subPay)||0)/Math.max(1,hoursOpen()*60):shiftPay(s)/Math.max(1,hoursOpen()*60);}
 function bcPayrollEnsure(){
@@ -15178,7 +15232,7 @@ simulateOffline=function(){var quiet=HOOK.quiet;try{return bcEconomyOffline.appl
 OUT_N.acq='Эквайринг';OUT_N.comm='Комиссия доставки';OUT_N.interest='Проценты по кредиту';
 function bcBankPayment(b,label){var principal=Math.min(b.back,b.sum);spend(principal,'loan',b.n+label+' (основной долг)');spend(Math.max(0,b.back-principal),'interest',b.n+label+' (проценты)');}
 window.bcBankPayment=bcBankPayment;
-window.bcPayrollMinute=bcPayrollMinute;window.bcPayrollDue=bcPayrollDue;window.bcShiftTax=bcShiftTax;
+window.bcPayrollMinute=bcPayrollMinute;window.bcPayrollDue=bcPayrollDue;
 window.bcPayrollEligible=bcPayrollEligible;window.bcPayrollEnsure=bcPayrollEnsure;
 window.bcUpgradeMax=bcUpgradeMax;window.bcUpgradeCap=bcUpgradeCap;window.bcUpgradeLock=bcUpgradeLock;
 window.bcShopPrice=function(sku){return BC_STORE[sku]?bcPriceHTML(BC_STORE[sku]):'';};
@@ -17985,16 +18039,10 @@ goalCard=function(){ loadGoal(); var tot=GOAL_SNAP.total||0, pct=Math.min(100,to
 /* ================= 01.12: экономика 2 — расходы растут с оборотом, меньше бесплатных денег, удобство за звёзды. Выключатель: /econ2off ================= */
 (function(){
 window.__econ2=true;
+window.econ2Rate=econ2TurnoverRate;
 setInterval(function(){ try{ if(typeof CFG!=='undefined'&&CFG&&CFG.ok) window.__econ2=!CFG.econ2off; }catch(e){} },3000);
 /* договор с «Галактикой» — вдвое меньше */
 var _inc=income; income=function(v,cat,why){ if(window.__econ2&&why==='Договор с «Галактикой»') v=Math.round(v*0.5/100)*100; return _inc.call(this,v,cat,why); };
-/* аренда и налог растут вместе с оборотом */
-function rate(rev){ if(!(rev>150000)) return 0; return 0.18*Math.min(1,Math.log(rev/150000)/Math.log(20)); }
-window.econ2Rate=rate;
-var _cd=closeDay; closeDay=function(){ try{ if(window.__econ2&&S&&S.fin&&S.fin.today){ var rev=S.fin.today.rev||0, r=rate(rev);
-  if(r>0){ var a=Math.round(rev*r*0.6/100)*100, t=Math.round(rev*r*0.4/100)*100, pct=String(Math.round(r*1000)/10).replace('.',',');
-    spend(a,'rent','Аренда: индексация от оборота'); spend(t,'tax','Налог: повышенная ставка с большого оборота');
-    if(!S.econ2Seen&&!HOOK.quiet){ S.econ2Seen=1; queueModal({kind:'note', title:'Арендодатель узнал про выручку', text:'Он посмотрел ваши отзывы, посчитал очередь и пришёл с калькулятором. Теперь чем больше оборот, тем дороже аренда, а налоговая тоже заметила кофейню. Вчера это стоило '+fmt(a+t)+' ₽ ('+pct+'% выручки). Маленьким кофейням не страшно, большим — жить скромнее.'}); } } } }catch(e){} return _cd.apply(this,arguments); };
 /* «не хватает денег» — предложить кассу за звёзды */
 var lastOffer=0;
 MODAL15.cashq=function(box,m,btn){ box.append(el('<div class="eyebrow">Касса</div>')); box.append(el('<h2>Не хватает денег</h2>')); box.append(el('<p>Можно подождать выручку. А можно пополнить кассу прямо сейчас — сумма фиксированная, без налога, и сутки гостей на 20% больше.</p>'));

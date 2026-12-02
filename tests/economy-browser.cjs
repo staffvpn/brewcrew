@@ -4,8 +4,9 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('assert')
 (async()=>{const browser=await chromium.launch({executablePath:'/usr/bin/chromium',headless:true,args:['--no-sandbox']}),p=await browser.newPage({viewport:{width:390,height:844}}),errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.text().startsWith('CALIBRATION')||m.type()==='error')console.log(m.text().slice(0,1200));});
 await p.addInitScript(()=>{localStorage.setItem('bc_age18','1');window.Telegram={WebApp:{initData:'fixture',initDataUnsafe:{user:{id:12345}},ready(){},expand(){},onEvent(){},setHeaderColor(){},setBackgroundColor(){},disableVerticalSwipes(){},enableClosingConfirmation(){},BackButton:{show(){},hide(){},onClick(){}},HapticFeedback:{impactOccurred(){},notificationOccurred(){},selectionChanged(){}}}};});
 await p.route('**/telegram-web-app.js*',r=>r.fulfill({contentType:'text/javascript',body:''}));await p.route('**/api/**',r=>r.fulfill({contentType:'application/json',body:JSON.stringify({ok:true,exists:false,adminTest:false,ops:[],maint:{on:false},interiors:[],skins:[],extras:[],passes:[],lux:[],top:[]})}));
-const source=fs.readFileSync(require('path').join(__dirname,'../index.html'),'utf8'),inject=source.lastIndexOf('\n})();',source.indexOf('// Repair old staff/candidate names'));await p.route('http://127.0.0.1:8770/',r=>r.fulfill({contentType:'text/html',body:source.slice(0,inject)+'\nwindow.__placesNav={findPath,blockedAt,ownTable,RW,fitRoom,bcMigratePlaces,bcLegacyPlaces};'+source.slice(inject)}));
-await p.goto('http://127.0.0.1:8770/');await p.locator('#own').fill('Экономика');await acceptLegal(p);await p.locator('#quick').click();await p.getByRole('button',{name:'Поехали',exact:true}).click();await p.waitForTimeout(700);
+const url=process.env.BC_TEST_URL||'http://127.0.0.1:8770/';
+const source=fs.readFileSync(require('path').join(__dirname,'../index.html'),'utf8'),inject=source.lastIndexOf('\n})();',source.indexOf('// Repair old staff/candidate names'));await p.route(url,r=>r.fulfill({contentType:'text/html',body:source.slice(0,inject)+'\nwindow.__placesNav={findPath,blockedAt,ownTable,RW,fitRoom,bcMigratePlaces,bcLegacyPlaces};'+source.slice(inject)}));
+await p.goto(url);await p.locator('#own').fill('Экономика');await acceptLegal(p);await p.locator('#quick').click();await p.getByRole('button',{name:'Поехали',exact:true}).click();await p.waitForTimeout(700);
 const result=await p.evaluate(async()=>{
  const check=(ok,m)=>{if(!ok)throw Error(m);},near=(a,b,m)=>check(Math.abs(a-b)<.01,m+': '+a+' != '+b);
  while(modals.length)closeModal();HOOK.quiet=true;HOOK.event=()=>{};HOOK.modal=()=>{};HOOK.toast=()=>{};Math.random=()=>.5;
@@ -45,15 +46,36 @@ const result=await p.evaluate(async()=>{
  fresh();S.hours={open:0,close:24};S.gm=0;const person=makeStaff('Бариста',{quirk:'none',sex:'f'});person.sched='every';person.quirk='none';hire(person,'main','white');const rate=shiftPay(person)/24;check(rate>=350,'rate');advanceGameMinutes(60);near(bcPayrollEnsure().staff[person.id].accrued,rate,'first hour accrued');const second=makeStaff('Кассир',{quirk:'none',sex:'m'});second.quirk='none';second.id='second';hire(second,'main','white');const rate2=shiftPay(second)/24;advanceGameMinutes(60);removeStaff(second.id);near(S.fin.today.wages,rate2,'one hour removed employee settlement');closeDay();const h=S.fin.hist[0];near(h.wages,rate*2+rate2,'partial shift payroll');check(h.tax===0,'tax on non-sales');const settled=S.money,len=S.fin.hist.length;closeDay();near(S.money,settled,'double close');check(S.fin.hist.length===len,'double archive');reconcile({...h,close:settled});
  // End-of-day report contains its own tax, bank interest, roast and all payroll.
  fresh();S.hours={open:0,close:24};S.gm=0;const st=makeStaff('Бариста',{quirk:'none',sex:'f'});st.quirk='none';st.sched='every';hire(st,'main','white');const shift=shiftPay(st);S.fin.today.rev=3000000;income(3000000,'sales');S.fin.taxAcc=150000;S.bank29={n:'Тест',sum:100000,back:150000,due:S.day};S.roast={cond:100};window.__rel10=true;
- advanceGameMinutes(1440);const day1=S.fin.hist[0];check(day1.day===1&&S.day===2,'midnight');near(day1.wages,shift+6000,'24h payroll plus roaster');near(day1.tax,Math.round(taxCalc(day1.rev)),'tax in matching report');near(day1.L.out.loan,100000,'principal');near(day1.L.out.interest,50000,'interest');check(day1.rev===3050000,'roast sales');check((S.fin.today.tax||0)===0,'tax moved to next day');reconcile({...day1,close:S.fin.today.open});near(opProfit(day1),day1.L.in.sales-finOut(day1)+day1.L.out.loan,'operating profit excludes principal only');
+ advanceGameMinutes(1440);const day1=S.fin.hist[0];check(day1.day===1&&S.day===2,'midnight');near(day1.wages,shift+6000,'24h payroll plus roaster');check(day1.rev===3050000,'roast sales');near(day1.tax,403350,'base tax and turnover surcharge include roaster sales');near(day1.L.out.tax,day1.tax,'tax matches ledger');near(day1.L.out.loan,100000,'principal');near(day1.L.out.interest,50000,'interest');check((S.fin.today.tax||0)===0,'tax moved to next day');reconcile({...day1,close:S.fin.today.open});near(opProfit(day1),day1.L.in.sales-finOut(day1)+day1.L.out.loan,'operating profit excludes principal only');
  // Save/reload mid-shift preserves accrual, then every day closes once offline.
  const payBefore=bcPayrollEnsure().staff[st.id];advanceGameMinutes(60);const earned=bcPayrollEnsure().staff[st.id].accrued;S=JSON.parse(snapshot());ledgerize(S);near(bcPayrollEnsure().staff[st.id].accrued,earned,'reload lost payroll');
  const beforeHist=S.fin.hist.length;const off=simulateOffline(6*3600000);check(S.fin.hist.length>beforeHist,'offline did not close shifts');check(HOOK.quiet===true,'offline lost prior quiet flag');check(new Set(S.fin.hist.map(f=>f.day)).size===S.fin.hist.length,'duplicate offline shifts');for(let i=0;i<S.fin.hist.length-1;i++)reconcile({...S.fin.hist[i+1],close:S.fin.hist[i].open});reconcile(S.fin.today);
 
 
  const offlineDays=S.fin.hist.length;
- // Reopening in the same day cannot repeat a daily rent/utility bill or reset the tax bracket.
- fresh();S.hours={open:0,close:24};S.gm=0;S.fin.today.rev=2000000;income(2000000,'sales');S.fin.taxAcc=100000;closeDay();const first=S.fin.hist[0],firstRent=first.rent,firstUtil=first.util;S.isOpen=true;S.fin.today.rev=2000000;income(2000000,'sales');S.fin.taxAcc=100000;closeDay();const secondShift=S.fin.hist[0];near(secondShift.rent,0,'daily rent repeated');near(secondShift.util,0,'daily utility repeated');near(first.tax+secondShift.tax,Math.round(taxCalc(4000000)),'reopening reset tax brackets');reconcile({...secondShift,close:S.money});
+ // Two closings in a day share tax brackets and account for paid surcharges in an existing save.
+ fresh();S.hours={open:0,close:24};S.gm=0;window.__rel10=false;
+ const bookSale=amount=>{S.fin.today.rev+=amount;income(amount,'sales');S.fin.taxAcc+=amount*.05;};
+ bookSale(2000000);closeDay();
+ const first=S.fin.hist[0], firstTurnoverRent=first.why['rent|Аренда: индексация от оборота'];
+ const oldLedger=S.c.shiftTax;
+ S.c.shiftTax={day:oldLedger.day,revenue:oldLedger.revenue,paid:oldLedger.paid};
+ S=JSON.parse(snapshot());ledgerize(S);S.isOpen=true;bookSale(2000000);
+ const quoted=dailyCharges();
+ near(quoted.tax+quoted.extraTax,543000-first.tax,'tax forecast uses the daily total and already paid tax');
+ closeDay();
+ const secondShift=S.fin.hist[0];
+ near(secondShift.rent,432000-firstTurnoverRent,'only the additional indexed rent is due');
+ near(secondShift.util,0,'daily utility repeated');
+ near(first.tax+secondShift.tax,543000,'daily base tax and turnover surcharge');
+ reconcile({...secondShift,close:S.money});
+ const settledTax=S.money;closeDay();near(S.money,settledTax,'tax charged again on duplicate close');
+
+ // Feature switch keeps the base tax and ordinary rent even on large sales.
+ fresh();window.__econ2=false;bookSale(3000000);closeDay();
+ near(S.fin.hist[0].tax,180000,'base tax with turnover surcharge disabled');
+ check(!S.fin.hist[0].why['rent|Аренда: индексация от оборота'],'indexed rent applied with switch disabled');
+ window.__econ2=true;
  // Lost ACKs cannot replay server money credits or debits, including twice in one packet.
  fresh();const startCash=S.money,credit={id:97001,op:'give',amount:10000,text:'Тест'},debit={id:97002,op:'take',amount:2000,text:'Тест'};onTrack({ok:true,ops:[credit,credit,debit]});onTrack({ok:true,ops:[credit,debit]});near(S.money,startCash+8000,'money operation replay');S=JSON.parse(snapshot());ledgerize(S);onTrack({ok:true,ops:[credit,debit]});near(S.money,startCash+8000,'money replay after reload');
  // Controlled 3m gross example at level 12; COGS is replacement stock cost, not a second cash debit.
