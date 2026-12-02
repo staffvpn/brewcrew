@@ -5,6 +5,7 @@ import { GOAL, goalInfo } from './_goal.js';
 import { nkWeek, nkCipher, nkTop } from './_nikita.js';
 import { REL10_AT, rel10Off } from './api/league.js';
 import { statsTick } from './_stats.js';
+import { feedTick } from './_feed.js';
 
 export const UNPOST = ['ver_8.5'];
 export const VERSION = '9.4';
@@ -59,10 +60,10 @@ async function posted(env, key) { return await env.DB.prepare('SELECT key, at, o
 let LASTPOST = null;
 async function mark(env, key, ok, info) { const lp = key === 'record' ? null : LASTPOST; await env.DB.prepare('INSERT OR REPLACE INTO posts (key, at, ok, info, msg_id, caption) VALUES (?1, ?2, ?3, ?4, ?5, ?6)').bind(key, Date.now(), ok ? 1 : 0, info ?? null, lp ? lp.id : null, lp ? lp.caption : null).run(); if (key !== 'record') LASTPOST = null; }
 
-export async function post(env, origin, img, html) {
+export async function post(env, origin, img, html, src = 'channel') {
   if (html.replace(/<[^>]+>/g, '').length > 1020) html = html.slice(0, 1000).replace(/\n[^\n]*$/, '');
   const bot = await getBot(env);
-  const url = bot ? `https://t.me/${bot.username}${env.APP_SHORT ? '/' + env.APP_SHORT : ''}?${env.APP_SHORT ? 'startapp' : 'start'}=channel` : origin;
+  const url = bot ? `https://t.me/${bot.username}${env.APP_SHORT ? '/' + env.APP_SHORT : ''}?${env.APP_SHORT ? 'startapp' : 'start'}=${src}` : origin;
   const r = await tgApi(env, 'sendPhoto', { chat_id: env.CHANNEL_ID, photo: `${origin}/img/${img}`, caption: html, parse_mode: 'HTML', reply_markup: { inline_keyboard: [[{ text: 'Открыть кофейню', url }]] } });
   LASTPOST = r && r.ok ? { id: r.result.message_id, caption: html } : null;
   return r && r.ok ? { id: r.result.message_id } : false;
@@ -124,6 +125,7 @@ export async function channelTick(env, origin) {
         const ok = true; // итоги сезона без поста в канал: значки и легенды приходят в игру
         await mark(env, skey, ok); return; } }
     // Елизавета из «кофеРУинер»: пост и рассылка в момент запуска
+    if (await feedTick(env, origin)) return;
     if (await lizaTick(env, origin)) return;
     if (await officePostTick(env, origin)) return;
     if (await goalPushTick(env, origin)) return;

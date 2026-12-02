@@ -1,7 +1,7 @@
 // 02.12: откуда приходят игроки и как растёт канал. Источник — параметр ссылки startapp (channel, upd, ad1, ref_…).
 import { tgApi, mskDay, ADMINS } from './_lib.js';
 
-const SRC_N = { channel: 'кнопка в канале', upd: 'пост об обновлении', boss: 'пост про босса', liza: 'пост про Лизу', duel: 'дуэли', ref: 'приглашение друга', ad1: 'Telegram Ads 1', ad2: 'Telegram Ads 2', blog: 'блогер', feed: 'лента Telegram' };
+const SRC_N = { channel: 'кнопка в канале', upd: 'пост об обновлении', boss: 'пост про босса', liza: 'пост про Лизу', duel: 'дуэли', ref: 'приглашение друга', ad1: 'Telegram Ads 1', ad2: 'Telegram Ads 2', blog: 'блогер', feed: 'посты для ленты' };
 const fmt = n => Math.round(n).toLocaleString('ru-RU').replace(/\s|,/g, ' ');
 
 export function srcOf(sp) {
