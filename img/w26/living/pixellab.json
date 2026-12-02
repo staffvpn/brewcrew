@@ -1,0 +1,149 @@
+{
+  "husky": {
+    "native_frame_count": 11,
+    "art": {
+      "endpoint": "edit-image-pixen",
+      "prompt": "Keep this exact Brew Crew Siberian husky, large friendly head, black and bright white markings, blue eyes, red collar, espresso pixel outline and 80x80 grid. Change seated pose to standing on ALL four little paws in a natural 3/4 view facing screen left, clearly raised curled fluffy tail visible to the right, perky ears, slightly open happy mouth. Keep whole silhouette in frame. A single dog. No floor, room, background or extra objects.",
+      "seed": 196250,
+      "reference": "w26-husky-reference.png",
+      "job": "9dc0852d-c93b-4a1f-aa76-602a0b475db7",
+      "usage": {
+        "seconds": 19.4952974319458
+      }
+    },
+    "animation": {
+      "job": "70d94e29-e1f8-49b4-afbb-5e83a1140157",
+      "action": "Happy greeting at the café counter. An in-place almost stationary standing husky notices a guest. Clearly wag the fluffy tail left and right three times, wagging from the base so silhouette moves, perk ears, open jaws briefly for two playful barks then close. Keep all four paws planted, same face, red collar and orientation, fixed camera. No sound symbols or background.",
+      "usage": null
+    }
+  },
+  "penguin": {
+    "native_frame_count": 11,
+    "art": {
+      "endpoint": "edit-image-pixen",
+      "prompt": "Keep this exact Brew Crew courier penguin, dark navy feathers, cream chest, cherry hat, closed brown cardboard box gripped securely in both flippers. Draw a clean right-facing side three-quarter walking stride, two stubby ORANGE feet distinctly separated on the ground, one forward and one back. Adult penguin chibi from same game. Full silhouette, transparent background. No floor or extra shapes.",
+      "seed": 196303,
+      "reference": "w26-courier-penguin.png",
+      "job": "16bd5bec-387a-4116-8933-ba69b1d8fc5d",
+      "usage": {
+        "seconds": 10.235986232757568
+      }
+    },
+    "animation": {
+      "job": "d7f63448-4f5e-4b91-a3cb-0cf79494e802",
+      "action": "Continuous in-place pixel-art WALK cycle facing right in exact same camera, at a real walking pace. Orange right foot strides forward, then bears weight while orange left foot travels through to the next step. Four distinct ground-contact phases. Stable gaze and BOTH flippers support the rectangular parcel in front. Keep original hat, body size, profile and silhouette. No sliding, hopping or body rotation, no shadow or background.",
+      "usage": null
+    }
+  },
+  "yeti": {
+    "native_frame_count": 9,
+    "art": {
+      "endpoint": "edit-image-pixen",
+      "prompt": "Make this unmistakably a tall burly snow monster in Brew Crew pixel style. Shaggy white head with pointy fur on both cheeks, small dark friendly eyes, light icy blue face. Wide powerful shoulders, broad white furry forearms, long sturdy legs visibly taller than before, large feet. Warm burgundy scarf and dark forest-green waiter waist apron. One flat wooden tray in one hand with a tiny cup. Full confident 3/4-facing body, tray and feet inside canvas, no scene or text.",
+      "seed": 196356,
+      "reference": "w26-yeti-reference.png",
+      "job": "7cb86802-3ab1-46b3-a289-56b62a249aaf",
+      "usage": {
+        "seconds": 23.097649335861206
+      }
+    },
+    "animation": {
+      "job": "c3aeecdf-33af-430e-9315-2ab679eff548",
+      "action": "In-place continuous natural walking cycle, make long left and right legs alternate clearly through two full steps. Same tall burly chibi snow monster with white shaggy fringe, green apron and burgundy neckerchief. Maintain exact design, head orientation and tray height in steady arm, single small cup on tray. Feet stay grounded on the same baseline. No camera movement, no floor.",
+      "usage": null
+    }
+  },
+  "ded-tea": {
+    "native_frame_count": 9,
+    "art": {
+      "endpoint": "edit-image-pixen",
+      "prompt": "Restyle this exact seated adult Brew Crew game sprite as an elderly Russian café guest in a winter shearling tulup and soot-gray ushanka. Preserve the 80x80 grid, simple large dark outlined eyes, exact low seated pose and foot anchor, chibi proportions, dark outlines. Short gray moustache. He holds a small clear tea glass in its silver Russian tea-glass holder, amber tea, near chest. Chestnut coat with cream cuffs. Transparent no table, chair, scenery or text.",
+      "seed": 195508,
+      "reference": "winter-style-seated.png",
+      "job": "1acba3b0-4fb8-4e69-a4d8-4148f2e7e3b0",
+      "usage": {
+        "seconds": 21.566877365112305
+      }
+    },
+    "animation": {
+      "job": "fd616ad3-7367-4e4d-9494-c7cc76751fff",
+      "action": "Keep this exact Brew Crew elderly man seated completely in place, coffeehouse coat and ushanka and pose unchanged; raises little glass of tea in metal holder from his lap to his lips, takes ONE small sip, lowers it to the original pose, blinks. Soft small movement and exact camera, all other pixels stable. Preserve room-free transparent outside.",
+      "usage": null
+    }
+  },
+  "ded-smoke": {
+    "native_frame_count": 9,
+    "art": {
+      "endpoint": "edit-image-pixen",
+      "prompt": "Preserve EXACT seated Brew Crew elderly character identity, cap, big head, brown shearling coat, gray moustache, face angle, hand anatomy and 80x80 pixel scale. Keep tea glass in lower hand. The other hand brings one very small lit cigarette to his mouth, faint curl of bluish pale smoke right above it. Keep sitting, original foot position and camera. Only same original man, on completely transparent outside; no chair, floor or scene.",
+      "seed": 196409,
+      "reference": "w26-coat-elder.png",
+      "job": "d7f2188b-0501-4ea5-a3fe-0a7e905ee722",
+      "usage": {
+        "seconds": 27.54567837715149
+      }
+    },
+    "animation": {
+      "job": "d3aaef82-fb45-4885-b602-4face8a57dd2",
+      "action": "Same seated elderly Brew Crew man at exactly the same camera and foot anchor. He raises the tiny cigarette close to his lips, inhales briefly and breathes out a narrow pale blue-gray smoke curl above the same shoulder; hands gently lower, tea glass remains in other hand. Relaxed subtle cartoon seated loop. Do not depict fire outside the tiny ember. No extra people, background, or symbols.",
+      "usage": null
+    }
+  },
+  "clock": {
+    "native_frame_count": 7,
+    "art": {},
+    "animation": {
+      "job": "5367f618-1535-4941-be4f-ca9815581250",
+      "action": "Preserve exact wall clock body position, face showing midnight both hands up, colors and outline, no changes to any hands. Only the small pendulum bob behind the glass slowly swings left and right, making one full cycle. No motion around the clock.",
+      "usage": null
+    }
+  },
+  "deer": {
+    "native_frame_count": 7,
+    "art": {
+      "endpoint": "create-image-pixen",
+      "prompt": "Cozy 2D Brew Crew café game sprite, orthographic camera at eye level, clean crisp pixel clusters, dark walnut outline, rounded readable shapes, warm restrained lighting. Isolate on transparency, no ground plane, no scene, no text. One friendly adult reindeer in snowy-storybook style beside an elegant small empty red wooden sleigh behind it, viewed facing toward left with the broad head raised and friendly black eye visible. Warm brown coat with snowy cream collar and subtle brass bells, readable rounded antlers, red harness connecting to the sleigh. No Santa, no background.",
+      "seed": 195243,
+      "reference": null,
+      "usage": {
+        "type": "usd",
+        "usd": 0.009188348982069227
+      }
+    },
+    "animation": {
+      "job": "cc5a7a6b-8245-4ea3-9a66-53d2fc92586a",
+      "action": "The reindeer looks around and slowly turns head to glance toward the camera, then returns to its former posture. Both feet grounded; preserve the red sleigh, harness and body geometry and stable camera. Tiny bell shakes, one slow tail twitch, careful looping still scene.",
+      "usage": null
+    }
+  },
+  "cat": {
+    "native_frame_count": 7,
+    "art": {
+      "endpoint": "create-image-pixen",
+      "prompt": "Cozy 2D Brew Crew café game sprite, orthographic camera at eye level, clean crisp pixel clusters, dark walnut outline, rounded readable shapes, warm restrained lighting. Isolate on transparency, no ground plane, no scene, no text. Small warm ginger tabby curled up sleeping on top of a low old cream enamel six-column radiator. Cat has oversized round head, two closed pixel eyes, dark rust stripes, curled tail, little paw hangs over the right edge. Front 3/4 from just above, legible at the scale of a café wall prop. No wall, window, rug or tiles.",
+      "seed": 194501,
+      "reference": null,
+      "usage": {
+        "type": "usd",
+        "usd": 0.008654511478212145
+      }
+    },
+    "animation": {
+      "job": "5c297ee4-2d42-49bc-8901-8837b80a4717",
+      "action": "The ginger tabby remains curled up sleeping on this same unmoving precise radiator. Only little breathing and twitch of one ear and tail tip in a subtle contented purring loop. Same pixel camera, no eyes open, no extra objects.",
+      "usage": null
+    }
+  },
+  "tree": {
+    "art": {
+      "endpoint": "create-image-pixen",
+      "prompt": "Cozy 2D Brew Crew café game sprite, orthographic camera at eye level, clean crisp pixel clusters, dark walnut outline, rounded readable shapes, warm restrained lighting. Isolate on transparency, no ground plane, no scene, no text. One large lush NORWAY SPRUCE as a Christmas tree ready to decorate in a cozy café game. Strong wide natural cone, very full dense layered evergreen tiers with soft downward-curving tips and a centered sharp green crown, tiny varied needle clusters, rich dark balsam green with subtle amber rim light. A little visible wood trunk in a very low plain dark walnut cross-shaped tree stand, scarcely visible under lowest branches. No bucket or pot, no snow, no lights, no ornaments, no star. Entire isolated tree, facing directly front, natural branch silhouette, consistent warm Brew Crew sharp pixels.",
+      "seed": 195826,
+      "reference": null,
+      "usage": {
+        "type": "usd",
+        "usd": 0.00794081637594435
+      }
+    }
+  }
+}
