@@ -7150,7 +7150,8 @@ function staffModal(box, m, btn){
     if(ff){ act('Дать пиздюлей', 'За дело: «'+FAULTS[ff.k].t.toLowerCase()+'». Три дня как '+he(s,'шёлковый','шёлковая'), ()=>{ toast(punish(s,'hit')); s.distract = null; checkPatience(s); }, 'red');
       act('Штраф '+fmt(Math.round(shiftPay(s)*0.3/10)*10)+' ₽', 'Из зарплаты. Часто — жди трудовую', ()=>{ toast(punish(s,'fine')); s.distract = null; }, 'ghost'); }
     else act('Дать пиздюлей просто так', 'Без повода: обидится вся смена', ()=>{ toast(punish(s,'hit')); s.distract = null; checkPatience(s); }, 'red ghost');
-    act('На перерыв','30 секунд отдыха, настроение +25', ()=>{ s.distract = null; s.breakUntil = now+30000; s.mood = clamp(s.mood+25,0,100); s.pat = clamp(s.pat+25,0,100); s.fatigue = clamp(s.fatigue-8,0,100); }, 'ghost', s.breakUntil>now);
+    if(window.__econ2) act('На перерыв', s.brk10===S.day?'Сегодня уже отдыхал'+(s.sex==='f'?'а':''):'Полторы минуты не работает. Усталость −25, настроение +15', ()=>{ s.distract = null; s.breakUntil = now+90000; s.brk10 = S.day; s.mood = clamp(s.mood+15,0,100); s.pat = clamp(s.pat+15,0,100); s.fatigue = clamp(s.fatigue-25,0,100); }, 'ghost', s.breakUntil>now || s.brk10===S.day);
+    else act('На перерыв','30 секунд отдыха, настроение +25', ()=>{ s.distract = null; s.breakUntil = now+30000; s.mood = clamp(s.mood+25,0,100); s.pat = clamp(s.pat+25,0,100); s.fatigue = clamp(s.fatigue-8,0,100); }, 'ghost', s.breakUntil>now);
   }
   const cd = (s.praiseAt||0) + 90000 > now;
   const pg = s.praiseDay===S.day ? ([12,6,3][s.praiseN]||0) : 12;
@@ -17965,6 +17966,67 @@ function poachTick(){ try{ if(!on()||!S||HOOK.quiet) return; if(S.level<6) retur
 /* ---------- вечер: содержание, переманивание; заметки при входе ---------- */
 var _cd=closeDay; closeDay=function(){ try{ if(on()&&S&&S.isOpen!==undefined){ var up=upkeepDay(); if(up>0) spend(up,'repairs','Содержание улучшений'); } }catch(e){} var r=_cd.apply(this,arguments); poachTick(); return r; };
 setInterval(function(){ if(typeof S==='undefined'||!S) return; seasonNote(); marketNote(); },7000);
+})();
+/* ================= 02.12: скорость персонала — видимые причины: запара, скука, один на смене, команда, поток, ошибки от усталости, перерыв. Под выключателем /econ2off ================= */
+(function(){
+function on(){ return !!window.__econ2; }
+var SP={}, RS={};
+function sp(id){ return SP[id]||(SP[id]={}); }
+function rs(room){ return RS[room]||(RS[room]={flow:0, idle:0, rushT:0, said:0, mode:''}); }
+function qLen(room){ try{ return rt(room).queue.filter(function(g){ return g.state!=='leave'; }).length; }catch(e){ return 0; } }
+function bar(room){ try{ return workingStaff(room).filter(function(x){ return x.role==='Бариста'||x.isYou; }).length; }catch(e){ return 1; } }
+var LC={}, inL=false; function loadOf(room){ var c=LC[room], now=Date.now(); if(c&&now-c.t<3000) return c.v; if(inL) return c?c.v:0.5; inL=true; var v=0.5; try{ v=stats(room).load||0; }catch(e){} inL=false; LC[room]={v:v,t:now}; return v; }
+function nominal(s){ return (1+0.06*((s.lvl||1)-1))*(1+0.1*(s.rank||0))*(s.isYou?0.55:1)*0.9; }
+function front(s){ return s.role==='Бариста'||s.role==='Кассир'||s.isYou; }
+/* множители ситуации; parts — для карточки */
+function situ(s,parts){ var m=1, room=s.room||'main', q=qLen(room), b=bar(room), r=rs(room), p=sp(s.id), now=Date.now();
+  function add(v,l){ m*=v; if(parts) parts.push([l,v]); }
+  if(p.stun>now) add(0.25,'переделывает заказ');
+  if(!front(s)) return m;
+  if(q>=5) add(1.15,'запара: работает на адреналине');
+  else if(q===0&&loadOf(room)<0.35) add(0.85,'скучно, гостей мало — работает вразвалку');
+  if(s.role!=='Кассир'){ if(b===1&&q>4) add(0.9,'один на баре, а очередь длинная'); else if(b>=2) add(1+0.05*Math.min(2,b-1),'команда: передают друг другу'); }
+  if(r.flow>=10&&s.role!=='Кассир') add(1.1,'в потоке');
+  return m; }
+var _ss=staffSpeed; staffSpeed=function(s){ var v=_ss.apply(this,arguments); if(!on()||!s||inL) return v; try{ v*=situ(s); var fl=nominal(s)*0.5; if(v<fl&&!(sp(s.id).stun>Date.now())) v=fl; }catch(e){} return v; };
+/* скрытый потолок «обслужил много за час» убираем: вместо него видимые причины */
+try{ var _sv=served937; served937=function(room){ return on()?0:_sv.apply(this,arguments); }; }catch(e){}
+
+/* поток и ошибки от усталости */
+var _co=completeOrder; completeOrder=function(id,g){ var r=_co.apply(this,arguments); try{ if(on()){ var R=rs(id); R.flow++; R.idle=0;
+  if(R.flow===10) say(id,['Я в потоке, не трогайте','Пошло-поехало','Руки сами делают'],null);
+  var tired=workingStaff(id).filter(function(x){ return x.role==='Бариста'&&!x.isYou&&(x.fatigue||0)>80; });
+  if(tired.length&&chance(0.08)){ var t=pick(tired); sp(t.id).stun=Date.now()+4000; R.flow=0; say(id,['Перепутал заказ, переделываю','Ой. Это был не раф','Так, ещё раз, медленно'],t); } } }catch(e){} return r; };
+var _gl=guestLeaves; guestLeaves=function(id,g,why){ var r=_gl.apply(this,arguments); try{ if(on()&&why) rs(id).flow=0; }catch(e){} return r; };
+
+/* реплики над головой */
+function say(room,lines,s){ try{ var R=RT[room]; if(!R) return; if(room!==S.active) return; if(!s){ var ws=workingStaff(room).filter(function(x){ return !x.isYou&&front(x); }); s=pick(ws); } if(!s||!R.staff[s.id]) return;
+  var t=pick(lines); if(s.sex==='f') t=t.replace('Перепутал','Перепутала').replace('один','одна').replace('выжат','выжата'); bubble2(0,0,t,2800,R.staff[s.id]); }catch(e){} }
+
+/* такт: запара утомляет, после неё — отходняк; скука; поток сбрасывается простоем */
+setInterval(function(){ try{ if(!on()||!S||!S.isOpen||document.hidden) return; (S.rooms||[]).forEach(function(rm){ var id=rm.id, q=qLen(id), R=rs(id), b=bar(id), now=Date.now();
+  var ws=workingStaff(id).filter(function(x){ return !x.isYou&&front(x); });
+  if(q===0){ R.idle++; if(R.idle>20) R.flow=0; }
+  if(q>=5){ R.rushT++; var per=(b===1?0.12:0.06); ws.forEach(function(x){ x.fatigue=Math.min(100,(x.fatigue||0)+per); });
+    if(R.mode!=='rush'&&now-R.said>25000){ R.mode='rush'; R.said=now; say(id,b===1?['Я тут один вообще-то','Кто-нибудь, помогите!','Мне нужно ещё две руки']:['Погнали!','Запара, народ, собрались','Работаем, работаем']); } }
+  else if(q<2){ if(R.rushT>=40){ var add=Math.min(14,Math.round(R.rushT/8)); ws.forEach(function(x){ x.fatigue=Math.min(100,(x.fatigue||0)+add); }); R.mode='crash'; R.said=now; say(id,['Всё, я выжат','Можно я тут полежу?','Это что сейчас было?']); }
+    R.rushT=0;
+    if(q===0&&loadOf(id)<0.35&&R.mode!=='bored'&&now-R.said>60000&&chance(0.3)){ R.mode='bored'; R.said=now; say(id,['Скорей бы кто-нибудь пришёл','Протру стойку в пятый раз','Может, я домой?']); } }
+  }); }catch(e){} },1000);
+
+/* карточка: разбор скорости и перерыв */
+function parts(s){ var P=[], f=s.fatigue||0;
+  if(f>50){ var vf=(1-(f-50)*0.006)*(1-0.2*Math.min(1,(f-50)/50)); P.push(['усталость',vf]); }
+  var vm=(0.6+(s.mood||0)*0.005); if(Math.abs(vm-1)>=0.03) P.push(['настроение',vm]);
+  try{ if(inFight(s.id)) P.push(['ссорится',0.85]); }catch(e){}
+  try{ if(s.role==='Бариста'){ var d=dishSlow(s.room||'main'); if(d<1) P.push(['нет чистой посуды',d]); } }catch(e){}
+  situ(s,P); return P; }
+function pct(v){ var n=Math.round((v-1)*100); return (n>0?'+':'−')+Math.abs(n)+'%'; }
+var _sm=window.staffModal; window.staffModal=function(box,m,btn){ _sm.apply(this,arguments); try{ if(!on()) return; var s=S.staff.find(function(x){ return x.id===m.sid; }); if(!s) return;
+  var tot=Math.round(staffSpeed(s)/nominal(s)*100), P=parts(s).filter(function(x){ return Math.abs(x[1]-1)>=0.03; });
+  var c=el('<div class="card u10sp"><div class="row"><span class="t">Скорость сейчас: '+tot+'%</span></div><div class="d">'+(P.length?P.map(function(x){ return '<span style="color:'+(x[1]<1?'var(--bad,#c0392b)':'var(--good,#2e7d32)')+'">'+esc(x[0])+' '+pct(x[1])+'</span>'; }).join(' · '):'Работает в обычном темпе')+'</div></div>');
+  if(s.breakUntil>Date.now()){ var d2=el('<div class="d"></div>'); d2.textContent='Сейчас на перерыве.'; c.appendChild(d2); }
+  var head=box.firstElementChild; if(head&&head.nextSibling) box.insertBefore(c,head.nextSibling); else box.appendChild(c); }catch(e){} };
 })();
 // Resolve storage before exposing a new-cafe form. Existing saves pass through the legal gate in place.
 BrewCrewLegal.install();
