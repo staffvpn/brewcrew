@@ -8,8 +8,8 @@
 <script src="legal-gate.js"></script>
 <script src="save-manager.js"></script>
 <script src="cash-journal.js"></script>
-<script src="winter-living.js?v=5"></script>
-<link rel="stylesheet" href="winter-pass.css">
+<script src="winter-living.js?v=6"></script>
+<link rel="stylesheet" href="winter-pass.css?v=2">
 <script src="badge-art.js"></script>
 <script src="luxury-interiors.js"></script>
 <script src="luxury-decor.js"></script>
@@ -3528,7 +3528,7 @@ DECOR.push({id:'plaque', n:'Табличка «Мы пережили этот с
 // значки за 15, 30 и 50 ступени
 function badgeTick(){
   if(!S) return; const z = szState(), info = sezInfo(), t = szTier(z);
-  [[15,'Бронза'],[30,'Серебро'],[50,'Золото']].forEach(([n, m])=>{ if(t >= n) badgeAdd('sz'+n+'_'+info.id, m+' сезона «'+info.n+'»', 'Дошёл до '+n+' ступени'); });
+  if(info.id!=='2026-12') [[15,'Бронза'],[30,'Серебро'],[50,'Золото']].forEach(([n, m])=>{ if(t >= n) badgeAdd('sz'+n+'_'+info.id, m+' сезона «'+info.n+'»', 'Дошёл до '+n+' ступени'); });
   (S.badges||[]).forEach(s=>{ if(typeof s === 'string') badgeAdd('top_'+s, s, 'Тройка лидеров сезона'); });
   if(passOwned() && S.szBadge === info.id) badgeAdd('owner_'+info.id, 'Владелец сезона «'+info.n+'»', 'Значок пропуска сезона');
 }
@@ -8139,9 +8139,10 @@ function renderSeason(p){
       const lbl = got ? 'Забрано' : !open ? '' : lock ? 'Нужен пропуск' : 'Забрать';
       const state = winter && cls!=='ready' && !lbl ? '<small class="winter-reward-state">Ступень закрыта</small>' :
         lbl ? `<button class="btn ${cls==='ready'?'':'ghost'}" ${cls==='ready'?'':'disabled'} data-t="${track}" data-n="${i}">${lbl}</button>` : '';
-      return `<div class="sz-cell ${track} ${cls}"><span>${esc(rwText(rw))}</span>${state}</div>`; };
+      const note = winter && rw.k==='w26x' ? '<small class="winter-reward-note">'+esc(rw.x==='money'?'+'+fmt(rw.v)+' ₽':rw.d)+'</small>' : '';
+      return `<div class="sz-cell ${track} ${cls}"><span>${esc(rwText(rw))}</span>${note}${state}</div>`; };
     const row = el(`<div class="sz-row ${open?'open':''} ${i%5===0||i===1?'big':''}"><b class="num">${i}</b>${cell('f', fr)}${cell('p', pr)}</div>`);
-    row.querySelectorAll('button[data-n]').forEach(b=>b.onclick = () => { const err = szClaim(b.dataset.t, +b.dataset.n); if(err) toast(err); else { const rw = szReward(b.dataset.t, +b.dataset.n); toast(rw.finalStyle ? 'Интерьер «'+rwText(rw)+'» в коллекции. Сейф — в инвентаре.' : 'В инвентаре: '+rwText(rw)); save(); renderSheet(); renderHud(); } });
+    row.querySelectorAll('button[data-n]').forEach(b=>b.onclick = () => { const err = szClaim(b.dataset.t, +b.dataset.n); if(err) toast(err); else { const rw = szReward(b.dataset.t, +b.dataset.n); toast(rw.finalStyle ? 'Интерьер «'+rwText(rw)+'» в коллекции.'+(sezId()==='2026-12'?'':' Сейф — в инвентаре.') : winter?'Получено: '+rwText(rw):'В инвентаре: '+rwText(rw)); save(); renderSheet(); renderHud(); } });
     list.appendChild(row);
   }
   if(!winter) p.appendChild(el(`<div class="h chalk">Награды · бесплатно и по пропуску</div>`));
@@ -13243,9 +13244,6 @@ wallDecor=function(now){
 };
 /* --- кофемашина и кофемолка из магазина --- */
 function machDraw(){
-  const winter=window.BrewCrewWinterLiving;
-  if(S?.active==='main'&&winter.has(S,'icemachine')&&winter.pose(ctx,'ice-machine',78,TOP,51,43))return;
-
   const m=window.MACH_SKIN, g=window.GRIND_SKIN;
   const key=themeKey(), style=bcLuxury.styles[key], grand=key===bcLuxury.grand;
   const machine=grand?'winter_machine':style&&key.slice(4)+'-machine';
@@ -14572,14 +14570,27 @@ renderSheet=function(){var r=bcReviewSheet.apply(this,arguments);bcDockSelection
 function bcRewardArt(rw){
   const winter=rw.k==='w26' && window.BrewCrewWinterLiving.thumbnail(rw.w);
   if(winter) return '<img class="bc-reward-art" src="'+winter+'" alt="" width="48" height="48" loading="lazy">';
+  if(rw.k==='w26'||rw.k==='w26x'){
+    const symbol={snowball:'❄️',signDrift:'🪧',signIce:'🪧',cocoa:'☕',traffic:'🚪',mood:'🍵',check:'🧾'}[rw.w||rw.x];
+    if(symbol) return '<i class="bc-reward-art winter-reward-symbol" aria-hidden="true">'+symbol+'</i>';
+  }
+  if(rw.k==='w26x'&&rw.x==='money') return '<img class="bc-reward-art" src="img/pass-rewards/cash.png" alt="" width="48" height="48" loading="lazy">';
   var kind={money:'cash',xp:'xp',mod:'boost',style:'style',styletry:'style',item:'style',pet:'pet',legend:'staff',staff:'staff',team:'staff',drink:'drink',goldm:'machine',badge:'badge',gem:'badge',gemf:'badge',frametry:'badge',supply:'supplies',fur:'style',celeb:'boost',rush:'boost'}[rw.k]||'badge';
   return '<img class="bc-reward-art" src="img/pass-rewards/'+kind+'.png" alt="" width="48" height="48" loading="lazy">';
 }
 var bcReviewSeason=renderSeason;
 renderSeason=function(p){
   bcReviewSeason(p);
-  p.querySelectorAll('.sz-row').forEach(function(row){var n=Number(row.querySelector('b.num').textContent);['f','p'].forEach(function(track){var cell=row.querySelector('.sz-cell.'+track);if(cell&&!cell.querySelector('.bc-reward-art'))cell.insertAdjacentHTML('afterbegin',bcRewardArt(szReward(track,n)));});});
-  p.querySelectorAll('.sz-best>div').forEach(function(card){var n=Number(card.querySelector('b').textContent);if(!card.querySelector('.bc-reward-art'))card.insertAdjacentHTML('afterbegin',bcRewardArt(szReward('p',n)));});
+  const addArt=(card,reward)=>{
+    if(!card||card.querySelector('.bc-reward-art'))return;
+    const art=bcRewardArt(reward);
+    card.insertAdjacentHTML('afterbegin',card.closest('.winter-pass')?'<div class="winter-art-frame">'+art+'</div>':art);
+  };
+  p.querySelectorAll('.sz-row').forEach(row=>{
+    const n=Number(row.querySelector('b.num').textContent);
+    for(const track of ['f','p'])addArt(row.querySelector('.sz-cell.'+track),szReward(track,n));
+  });
+  p.querySelectorAll('.sz-best>div').forEach(card=>addArt(card,szReward('p',Number(card.querySelector('b').textContent))));
 };
 
 // Retired listings are returned through the same durable operations queue as other grants.
@@ -15896,7 +15907,7 @@ renderSeason = function(p){
   bcBaseLuxurySeason(p);
   const rw = szReward('p',50), cell = p.querySelector('.sz-row:last-child .sz-cell.p');
   if(!rw.finalStyle || !cell) return;
-  cell.append(el('<p class="d">Сейф на '+fmt(rw.v)+' ₽ и золотая рамка.</p>'));
+  if(sezId()!=='2026-12')cell.append(el('<p class="d">Сейф на '+fmt(rw.v)+' ₽ и золотая рамка.</p>'));
   if(bcLuxuryOwned(rw.finalStyle)){
     const equipLink = el('<button type="button" class="btn ghost">К стилям зала</button>');
     equipLink.onclick = () => {window.__shopCat='style';window.__shopSc=0;openSheet('hall','shop');};
@@ -16141,7 +16152,7 @@ var bcBadgeInv=renderInv;renderInv=function(p){bcBadgeSlots();bcBadgeInv.apply(t
 function bcSeasonItemThumb(id){const c=document.createElement('canvas');c.width=c.height=48;const g=c.getContext('2d');g.imageSmoothingEnabled=false;g.strokeStyle='#72583a';g.beginPath();g.moveTo(4,9);g.quadraticCurveTo(24,23,44,9);g.stroke();for(let i=0;i<5;i++){g.fillStyle='#ffe5a0';g.fillRect(6+i*8,12+Math.round(Math.sin(i/4*Math.PI)*5),3,4);}return '<img class="bc-reward-art" src="'+c.toDataURL()+'" alt="'+'Тёплая гирлянда'+'" width="48" height="48">';}
 var bcSeasonDecorView=viewSnap34;viewSnap34=function(){const d=bcSeasonDecorView.apply(this,arguments);if(d)d.sd=decorOwned().filter(it=>['pled','garland','tree','plaque','mug30'].includes(it.id)&&!S.c?.hiddenSeason?.[it.id]).map(it=>it.id);return d;};
 // Milestone badges accompany the existing rewards; no cash/items/claims are replaced.
-function bcMilestoneBadge(track,n){const info=sezInfo();if(track==='f'&&[15,30,50].includes(n))return{id:'sz'+n+'_'+info.id,n:({15:'Бронза',30:'Серебро',50:'Золото'})[n]+' сезона «'+info.n+'»',d:'Дошёл до '+n+' ступени'};if(track==='p'&&n===50)return{id:'goldown_'+info.id,n:'Золотой владелец «'+info.n+'»',d:'50 ступень пропуска'};return null;}
+function bcMilestoneBadge(track,n){const info=sezInfo();if(info.id==='2026-12')return null;if(track==='f'&&[15,30,50].includes(n))return{id:'sz'+n+'_'+info.id,n:({15:'Бронза',30:'Серебро',50:'Золото'})[n]+' сезона «'+info.n+'»',d:'Дошёл до '+n+' ступени'};if(track==='p'&&n===50)return{id:'goldown_'+info.id,n:'Золотой владелец «'+info.n+'»',d:'50 ступень пропуска'};return null;}
 var bcVisibleSeason=renderSeason;renderSeason=function(p){bcVisibleSeason.apply(this,arguments);badgeTick();p.querySelectorAll('.sz-row').forEach(row=>{const n=Number(row.querySelector('b.num').textContent);for(const track of ['f','p']){const cell=row.querySelector('.sz-cell.'+track),b=bcMilestoneBadge(track,n);if(!cell)continue;
  if(b&&!cell.querySelector('.bc-season-badge')){const extra=el('<button type="button" class="bc-season-badge">'+BrewCrewBadgeArt.art(b)+'<span></span></button>');extra.querySelector('span').textContent=b.n+' · дополнительно';extra.title=b.d+' · можно надеть над полкой слева';extra.onclick=()=>{if((S.badgeList||[]).some(x=>x.id===b.id))bcBadgeOpen(b.id);else toast(b.d+' — значок появится автоматически');};cell.append(extra);}
  const rw=szReward(track,n);if(['badge','veteran'].includes(rw.k)){const id=(rw.k==='veteran'?'vet_':'owner_')+sezId(),art=cell.querySelector('.bc-reward-art');if(art){const tmp=el(BrewCrewBadgeArt.art({id}));tmp.classList.add('bc-reward-art');art.replaceWith(tmp);}}
@@ -16270,8 +16281,6 @@ function applyW(k,info,silent){ var s=w(); if(s.own[k]) return; s.own[k]=1;
   if(k==='globe'){ try{ var inf=info||sezInfo(); badgeAdd('gemАлмаз_'+inf.id,'Алмаз сезона «'+inf.n+'»','Пропуск сезона: ступень 50'); }catch(e){} }
   if(/^sign/.test(k)&&!s.sign) s.sign=k;
   structDirty=true; }
-try{ var _art=bcRewardArt; bcRewardArt=function(rw){ if(rw&&rw.k==='w26'){ var m={penguin:'pet',husky:'pet',yeti:'staff',ded:'staff',valenki:'staff',uniform:'staff',snowball:'boost',candles:'boost',gifts:'cash',mand:'supplies',signLamp:'badge',signDrift:'badge',signIce:'badge',icicles:'badge',star:'badge',globe:'badge'}[rw.w]||'style';
-  return '<img class="bc-reward-art" src="img/pass-rewards/'+m+'.png" alt="" width="48" height="48" loading="lazy">'; } return _art.apply(this,arguments); }; window.bcRewardArt=bcRewardArt; }catch(e){}
 
 /* ---------- бонусы ---------- */
 function candlesOn(){ return !!(S&&S.w26&&S.w26.candleUntil&&S.w26.candleUntil>absNow()); }
@@ -16506,7 +16515,7 @@ var NF={1:['tree','Ёлка у входа','Пышная ель на низко�
  25:['ded','Дед в тулупе','Пьёт чай за отдельным столиком под столами зала и иногда закуривает. Тапни, чтобы сделать замечание. Средний чек +3%'],
  35:['sled','Санки у ёлки','Кто-то приехал на них и ушёл пешком. Гостей +2%'],
  40:['star','На ёлку: звезда','Звезда на верхушку'],
- 50:['clock','Часы с курантами и значок «Пережил зиму»','На стене. 31 декабря бьют в начале каждого реального часа и в 00:00. В этот день гостей +10%']};
+ 50:['clock','Часы с курантами','На стене. 31 декабря бьют в начале каждого реального часа и в 00:00. В этот день гостей +10%']};
 var NP={2:['lights','На ёлку: бегущие огни','Разноцветные огни бегут по кругу'],
  6:['penguin','Пингвин-курьер','Ходит по залу с коробкой доставки. Рейтинг доставки не падает'],
  8:['snowball','Снежки','Раз в день кидай снежок в кофейню из своей лиги'],
@@ -16520,8 +16529,7 @@ var NP={2:['lights','На ёлку: бегущие огни','Разноцвет
  35:['frostDeep','Заледеневшее стекло','Более плотный серебристый морозец на стекле'],
  40:['candles','Свечи на столиках','Раз в неделю на час: гостей меньше, средний чек вдвое выше'],
  44:['signIce','Вывеска «Ледяная»','Обычная вывеска с тонким слоем инея по краю'],
- 46:['bean','На ёлку: золотое зерно','Верхушка вместо звезды'],
- 50:['icemachine','Ледяная кофемашина, зимний интерьер и значок «Алмаз»','Вместо обычной кофемашины. Напитки на 10% быстрее, средний чек +5%']};
+ 46:['bean','На ёлку: золотое зерно','Верхушка вместо звезды']};
 /* пустые ступени — мелкие награды */
 var GF=[['money','Премия от поставщика','Деньги в кассу',30000],['traffic','Прогноз: снегопад','Сутки гостей на 10% больше',[1.1,24]],['mood','Горячий чай команде','Настроение всем +8',8],['check','Праздничные цены','Сутки средний чек +8%',[1.08,24]],['money','Чаевые из банки','Деньги в кассу',20000]];
 const replacements={
@@ -16548,19 +16556,11 @@ szState=function(){
 };
 window.W26N={F:NF,P:NP};
 var _r=szReward; szReward=function(track,n){ if(!on()) return _r.apply(this,arguments); var key=track==='p'?'p':'f', d=(key==='p'?NP:NF)[n];
+  if(key==='p'&&n===50){ const finalStyle=sezInfo().finalStyle; if(finalStyle)return {k:'style',finalStyle,t:INTERIORS[finalStyle].n}; }
   if(!d) return filler(key,n);
   const duration=window.BrewCrewWinterLiving.isTemporary(d[0])?' В зале до 1 февраля.':'';
-  var o={k:'w26', w:d[0], t:d[1], d:d[2]+duration, gold:(key==='p'&&n===50)};
-  if(key==='p'&&n===50){ try{ var fs=sezInfo().finalStyle; if(fs) o.finalStyle=fs; }catch(e){} }
-  return o; };
+  return {k:'w26', w:d[0], t:d[1], d:d[2]+duration}; };
 window.szReward=szReward;
-var _a=szApplyUnlock; szApplyUnlock=function(rw,info,silent){ var r=_a.apply(this,arguments); try{ if(rw&&rw.k==='w26'){
-  if(rw.w==='clock') badgeAdd('w26_winter','Пережил зиму','Дошёл до 50 ступени зимнего сезона');
-  if(rw.w==='icemachine'){ var inf=info||sezInfo(); badgeAdd('gemАлмаз_'+inf.id,'Алмаз сезона «'+inf.n+'»','Пропуск сезона: ступень 50'); }
-  structDirty=true; } }catch(e){} return r; };
-window.szApplyUnlock=szApplyUnlock;
-try{ var _art=bcRewardArt; bcRewardArt=function(rw){ if(rw&&rw.k==='w26'){ var m={penguin:'pet',husky:'pet',cat:'pet',yeti:'staff',ded:'staff',snowball:'boost',candles:'boost',gifts:'cash',mand:'supplies',samovar:'supplies',cocoa:'drink',icemachine:'machine',signDrift:'badge',signIce:'badge',star:'badge',clock:'badge'}[rw.w]||'style';
-  return '<img class="bc-reward-art" src="img/pass-rewards/'+m+'.png" alt="" width="48" height="48" loading="lazy">'; } return _art.apply(this,arguments); }; window.bcRewardArt=bcRewardArt; }catch(e){}
 
 /* ---------- новый напиток ---------- */
 try{ MENU.push({id:'w26cocoa', n:'Какао с зефиром', price:450, w:1.4, need:{milk:200, syrup:20, cups:1}, unlock:{t:'Зимний пропуск, 25 ступень', f:function(S){ return !!(S.w26&&S.w26.own&&S.w26.own.cocoa); }}}); }catch(e){}
@@ -16568,8 +16568,7 @@ try{ MENU.push({id:'w26cocoa', n:'Какао с зефиром', price:450, w:1.
 /* ---------- эффекты ---------- */
 var _mm=modMul; modMul=function(k){ var m=_mm.apply(this,arguments); try{ if(!S||!S.w26||!winterNow()) return m;
   if(k==='traffic'){ if(has('sled')) m*=1.02; if(has('aurora')&&evening()) m*=1.05; if(has('clock')){ var d=new Date(Date.now()+3*3600000); if(d.getUTCMonth()===11&&d.getUTCDate()===31) m*=1.1; } }
-  if(k==='check'&&has('icemachine'))m*=1.05; }catch(e){} return m; };
-var _ss=staffSpeed; staffSpeed=function(s){ var v=_ss.apply(this,arguments); try{ if(s&&s.role==='Бариста'&&has('icemachine')) v*=1.1; }catch(e){} return v; };
+  }catch(e){} return m; };
 var _sg=spawnGuest; spawnGuest=function(id){ var r=_sg.apply(this,arguments); try{ if(S.w26&&winterNow()){ var gs=rt(id).guests, g=gs[gs.length-1]; if(g&&!g._w26&&g.patience<900){ g._w26=1; if(has('wgarland')&&evening()) g.patience*=1.03; } } }catch(e){} return r; };
 var _cd=closeDay; closeDay=function(){ var r=_cd.apply(this,arguments); try{ if(S.w26&&winterNow()){ var cs=S.staff.filter(function(x){ return !x.isYou; }), add=(has('samovar')?3:0);
   if(add) cs.forEach(function(x){ x.mood=Math.min(100,(x.mood||60)+add); });

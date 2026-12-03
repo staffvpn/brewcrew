@@ -4,9 +4,11 @@ window.BrewCrewWinterLiving = (() => {
   const chimeDay = Date.parse('2026-12-31T00:00:00+03:00');
   const hourMs = 3600000;
   const temporary = new Set(['penguin','yeti','cat','tree','husky','ded']);
-  const retired = new Set(['birds','tv','mand','snowman','sculpt','uniform','doodles','radiator','icicles','fireplace','deer','music','sglobe']);
+  const retired = new Set(['birds','tv','mand','snowman','sculpt','uniform','doodles','radiator','icicles','fireplace','deer','music','sglobe','icemachine']);
   const thumbnails = {penguin:'penguin-thumb',yeti:'yeti-thumb',cat:'cat-thumb',
-    tree:'tree',frost:'frost',frostDeep:'frost',wgarland:'garland',icemachine:'ice-machine',samovar:'samovar',sled:'sled',aurora:'aurora',candles:'candles',husky:'husky-thumb',ded:'ded-thumb',clock:'clock-thumb'};
+    tree:'tree',frost:'frost',frostDeep:'frost',wgarland:'garland',samovar:'samovar',sled:'sled',aurora:'aurora',
+    candles:'candles',husky:'husky-thumb',ded:'ded-thumb',clock:'clock-thumb',gifts:'gifts',bean:'bean',
+    star:'star',lights:'bulbs',balls:'balls',cuptoys:'ornaments'};
   const root = 'img/w26/living/';
   const atlases = Object.create(null);
   const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
