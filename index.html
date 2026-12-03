@@ -14571,7 +14571,7 @@ function bcRewardArt(rw){
   const winter=rw.k==='w26' && window.BrewCrewWinterLiving.thumbnail(rw.w);
   if(winter) return '<img class="bc-reward-art" src="'+winter+'" alt="" width="48" height="48" loading="lazy">';
   if(rw.k==='w26'||rw.k==='w26x'){
-    const symbol={snowball:'❄️',signDrift:'🪧',signIce:'🪧',cocoa:'☕',traffic:'🚪',mood:'🍵',check:'🧾'}[rw.w||rw.x];
+    const symbol={snowball:'❄️',signDrift:'🪧',signIce:'🪧',cocoa:'☕',traffic:'👥',mood:'🍵',check:'🧾'}[rw.w||rw.x];
     if(symbol) return '<i class="bc-reward-art winter-reward-symbol" aria-hidden="true">'+symbol+'</i>';
   }
   if(rw.k==='w26x'&&rw.x==='money') return '<img class="bc-reward-art" src="img/pass-rewards/cash.png" alt="" width="48" height="48" loading="lazy">';
