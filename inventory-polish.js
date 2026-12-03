@@ -40,7 +40,13 @@ function renderStoredRewards(items,rewards){
     row.dataset.inventoryUid=String(it.uid);
     if(item){
       row.dataset.supplierInventory=it.item;
-      row.append(button('Разместить',()=>BrewCrewSupplier.inspect(it.item)));
+      const placed=Object.values(BrewCrewSupplier.state().equipped).includes(it.item);
+      if(placed)row.append(button('Убрать',()=>{
+        const result=BrewCrewSupplier.unequip(it.item);
+        if(!result.ok)toast(result.error);
+        else renderSheet();
+      },'ghost'));
+      else row.append(button('Поставить',()=>BrewCrewSupplier.inspect(it.item)));
       items.append(row);
       continue;
     }
@@ -66,7 +72,14 @@ function renderDecoration(items){
   }
   if(S.goldMachine){
     const row=card('Золотая кофемашина','Сезонный пропуск','',img('img/season-gold-machine.png',''));
-    row.append(button('Поставить',()=>{S.skinOwned['mach:m_season_gold']=1;S.skin=S.skin||{};S.skin.mach='m_season_gold';applySkins();refresh();}));
+    const placed=S.skin?.mach==='m_season_gold';
+    row.append(button(placed?'Убрать':'Поставить',()=>{
+      S.skinOwned['mach:m_season_gold']=1;
+      S.skin=S.skin||{};
+      S.skin.mach=placed?'std':'m_season_gold';
+      applySkins();
+      refresh();
+    },placed?'ghost':''));
     items.append(row);
   }
 }
@@ -96,7 +109,13 @@ function renderWinterCollection(items,rewards){
         if(!style||!ownsStyle())continue;
         const row=card(style.name,'Зимний пропуск · '+tier+'-я ступень',style.description,img(style.image,''));
         row.dataset.winterReward=rw.finalStyle;
-        if(interiorOf('main')===rw.finalStyle)row.append(n('span','bc-inv-status','Применён'));
+        if(interiorOf('main')===rw.finalStyle)row.append(button('Убрать',()=>{
+          if(interiorOf('main')!==rw.finalStyle)return;
+          delete S.interior.main;
+          applySkins();
+          structDirty=true;
+          refresh();
+        },'ghost'));
         else row.append(button('Применить',()=>{if(!ownsStyle())return;setInteriorStyle(rw.finalStyle,'main');refresh();}));
         items.append(row);
         continue;
@@ -105,10 +124,19 @@ function renderWinterCollection(items,rewards){
       const art=live.thumbnail(rw.w);
       const row=card(rw.t,'Зимний пропуск · '+tier+'-я ступень',rw.d,art?img(art,''):null);
       row.dataset.winterReward=rw.w;
-      const isUnlock=['snowball','gifts','cocoa','candles'].includes(rw.w);
-      const expired=live.isTemporary(rw.w)&&!live.active();
-      row.append(n('span','bc-inv-status',expired?'Сезон завершён':isUnlock?'Открыто':'Получено'));
-      (isUnlock?rewards:items).append(row);
+      const placement=live.placement(S,rw.w);
+      if(placement==='placed'||placement==='stored'){
+        const placed=placement==='placed';
+        row.append(button(placed?'Убрать':'Поставить',()=>{
+          if(!live.setPlaced(S,rw.w,!placed))return;
+          structDirty=true;
+          refresh();
+        },placed?'ghost':''));
+      }else{
+        const status={unavailable:'Вне сезона',needsTree:'Нужна ёлка',unlock:'Открыто'};
+        row.append(n('span','bc-inv-status',status[placement]));
+      }
+      (placement==='unlock'?rewards:items).append(row);
     }
   }
   if(applied.size)rewards.append(n('h3','','Уже начислено'));

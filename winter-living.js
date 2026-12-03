@@ -5,6 +5,9 @@ window.BrewCrewWinterLiving = (() => {
   const hourMs = 3600000;
   const temporary = new Set(['penguin','yeti','cat','tree','husky','ded']);
   const retired = new Set(['birds','tv','mand','snowman','sculpt','uniform','doodles','radiator','icicles','fireplace','deer','music','sglobe','icemachine']);
+  const treeDecor = new Set(['balls','cuptoys','star','lights','bean','gifts']);
+  const signs = new Set(['signDrift','signIce','signLamp']);
+  const seasonalDecor = new Set([...temporary,...treeDecor,'wgarland','frost','frostDeep','samovar','sled','aurora']);
   const thumbnails = {penguin:'penguin-thumb',yeti:'yeti-thumb',cat:'cat-thumb',
     tree:'tree',frost:'frost',frostDeep:'frost',wgarland:'garland',samovar:'samovar',sled:'sled',aurora:'aurora',
     candles:'candles',husky:'husky-thumb',ded:'ded-thumb',clock:'clock-thumb',gifts:'gifts',bean:'bean',
@@ -18,7 +21,36 @@ window.BrewCrewWinterLiving = (() => {
     return now<ends && (preview||now>=starts);
   }
   function has(state,key){
-    return !retired.has(key) && !!state?.w26?.own?.[key] && (!temporary.has(key)||active());
+    return !retired.has(key) && !!state?.w26?.own?.[key] && !state.w26.hidden?.[key] &&
+      (!seasonalDecor.has(key)||active());
+  }
+  function placement(state,key){
+    if(!state?.w26?.own?.[key]||(!seasonalDecor.has(key)&&!signs.has(key)&&key!=='clock'))return 'unlock';
+    if(seasonalDecor.has(key)&&!active())return 'unavailable';
+    if(treeDecor.has(key)&&!state.w26.own.tree)return 'needsTree';
+    if(signs.has(key))return state.w26.sign===key?'placed':'stored';
+    if(treeDecor.has(key)&&!has(state,'tree'))return 'stored';
+    if((key==='star'&&has(state,'bean'))||(key==='frost'&&has(state,'frostDeep')))return 'stored';
+    return has(state,key)?'placed':'stored';
+  }
+  function setPlaced(state,key,enabled){
+    const status=placement(state,key);
+    if(status!=='placed'&&status!=='stored')return false;
+    const winter=state.w26;
+    if(signs.has(key)){
+      if(enabled||winter.sign===key)winter.sign=enabled?key:null;
+      return true;
+    }
+    const hidden=winter.hidden??={};
+    if(enabled){
+      delete hidden[key];
+      if(treeDecor.has(key))delete hidden.tree;
+      const supersedes={star:'bean',bean:'star',frost:'frostDeep',frostDeep:'frost'}[key];
+      if(supersedes&&winter.own[supersedes])hidden[supersedes]=true;
+    }else{
+      hidden[key]=true;
+    }
+    return true;
   }
   function world(state){
     if(cafe!==state){
@@ -198,30 +230,31 @@ window.BrewCrewWinterLiving = (() => {
     pose(ctx,name,p.x,p.y,width,height,{count,rows:8,row:p.direction||0,frame:p.moving?Math.floor(p.dist/stride):0,animated:true});
   }
   function drawTree(ctx,state,x,y,fall,now){
-    const o=state.w26.own;
+    const lights=has(state,'lights');
+    const bean=has(state,'bean');
     const size=1.28;
     const ornament=(name,dx,dy,w,h,opts)=>pose(ctx,name,x+dx*size,y+dy*size,w*size,h*size,opts);
     shadow(ctx,x,y,23);
     ornament('tree',0,0,90,111);
-    if(o.garland||o.lights){
+    if(has(state,'garland')||lights){
       const step=motionPreference.matches?0:Math.floor(now*6);
       for(const [row,span] of [[-.73,16],[-.61,28],[-.49,36],[-.37,47]]){
         for(let i=0;i<6;i++){
           const a=i/5;
           ornament('bulbs',(a-.5)*span,row*108+Math.sin(a*Math.PI)*3,4,6,
-            {count:5,frame:o.lights?(i+step)%5:1,alpha:(i+step)%3===0?1:.64});
+            {count:5,frame:lights?(i+step)%5:1,alpha:(i+step)%3===0?1:.64});
         }
       }
     }
-    if(o.balls)[[-10,-49],[4,-72],[14,-56],[-17,-36],[18,-38]].forEach(([dx,dy],i)=>{
+    if(has(state,'balls'))[[-10,-49],[4,-72],[14,-56],[-17,-36],[18,-38]].forEach(([dx,dy],i)=>{
       ornament('balls',dx,dy,7,10,{count:3,frame:i%3});
     });
-    if(o.cuptoys)[[1,-65],[-9,-46],[9,-34]].forEach(([dx,dy],i)=>{
+    if(has(state,'cuptoys'))[[1,-65],[-9,-46],[9,-34]].forEach(([dx,dy],i)=>{
       ornament('ornaments',dx,dy,10,13,{count:3,frame:i});
     });
-    if(o.bean||o.star)ornament(o.bean?'bean':'star',0,-106,16,19);
-    if(o.gifts){
-      const opened=o.gifts&&state.w26.giftDay===new Date(Date.now()+3*hourMs).toISOString().slice(0,10);
+    if(bean||has(state,'star'))ornament(bean?'bean':'star',0,-106,16,19);
+    if(has(state,'gifts')){
+      const opened=state.w26.giftDay===new Date(Date.now()+3*hourMs).toISOString().slice(0,10);
       pose(ctx,opened?'gifts-open':'gifts',x-24,y-1,33,24);
     }
     if(fall>0&&!motionPreference.matches)pose(ctx,'needles',x-16,y-20*fall,16,15,{alpha:Math.min(1,fall*2)});
@@ -317,7 +350,7 @@ window.BrewCrewWinterLiving = (() => {
     return {husky:has(state,'husky')?w.husky:null,yeti:has(state,'yeti')?w.yeti:null,
       pen:has(state,'penguin')?w.penguin:null,ded:has(state,'ded')?w.ded:null};
   }
-  return {active,has,garland,frost,pose,tick,indoors,windowObjects,cat,tap,chimeCue,clock,positions,hallObstacles,
+  return {active,has,placement,setPlaced,garland,frost,pose,tick,indoors,windowObjects,cat,tap,chimeCue,clock,positions,hallObstacles,
     thumbnail:key=>thumbnails[key]?root+thumbnails[key]+'.png?v=3':null,
     isTemporary:key=>temporary.has(key)};
 })();

@@ -18,7 +18,7 @@ const {acceptLegal}=require('./legal-fixture.cjs');
  const winter=await p.evaluate(()=>{
    const z=szState();z.sp=50*SZ_TIER;z.claimed={f:[],p:[]};
    S.ent.passes=[{id:'review-inventory-pass',season:sezId()}];S.passSeen=['review-inventory-pass'];
-   for(const [track,tiers] of [['f',[1,5,9,50]],['p',[2,25,30,50]]]){
+   for(const [track,tiers] of [['f',[1,5,9,50]],['p',[2,22,25,30,44,50]]]){
      for(const tier of tiers){const error=szClaim(track,tier,true);if(error)throw Error(error);}
    }
    const money=S.money;
@@ -39,6 +39,23 @@ const {acceptLegal}=require('./legal-fixture.cjs');
  for(const id of ['tree','husky','clock','int_winter_grand'])assert(await items.locator('[data-winter-reward="'+id+'"]').isVisible());
  await items.locator('[data-winter-reward="int_winter_grand"]').getByRole('button',{name:'Применить'}).click();
  assert.equal(await p.evaluate(()=>interiorOf('main')),'int_winter_grand');
+ const style=items.locator('[data-winter-reward="int_winter_grand"]');
+ await style.getByRole('button',{name:'Убрать',exact:true}).click();
+ assert.equal(await p.evaluate(()=>interiorOf('main')),null);
+ await style.getByRole('button',{name:'Применить',exact:true}).click();
+ const winterItem=key=>items.locator('[data-winter-reward="'+key+'"]');
+ await winterItem('tree').getByRole('button',{name:'Убрать',exact:true}).click();
+ assert.equal(await p.evaluate(()=>BrewCrewWinterLiving.has(S,'tree')),false);
+ await winterItem('lights').getByRole('button',{name:'Поставить',exact:true}).click();
+ assert.deepEqual(await p.evaluate(()=>['tree','lights'].map(k=>BrewCrewWinterLiving.has(S,k))),[true,true]);
+ await winterItem('signIce').getByRole('button',{name:'Поставить',exact:true}).click();
+ assert.equal(await p.evaluate(()=>S.w26.sign),'signIce');
+ await winterItem('signIce').getByRole('button',{name:'Убрать',exact:true}).click();
+ assert.equal(await p.evaluate(()=>S.w26.sign),null);
+ await p.evaluate(()=>{while(modals.length)closeModal();});
+ const husky=winterItem('husky');
+ await husky.getByRole('button',{name:'Убрать',exact:true}).click();
+ assert.deepEqual(await p.evaluate(()=>({owned:!!S.w26.own.husky,placed:BrewCrewWinterLiving.has(S,'husky')})),{owned:true,placed:false});
  if(process.env.BC_TEST_CAPTURE_DIR){
    await items.locator('[data-winter-reward="husky"]').scrollIntoViewIfNeeded();
    await p.screenshot({path:process.env.BC_TEST_CAPTURE_DIR+'/winter-items.png',style:'.toast{visibility:hidden!important}'});
@@ -61,7 +78,9 @@ const {acceptLegal}=require('./legal-fixture.cjs');
  await p.evaluate(()=>{while(modals.length)closeModal();openSheet('hall','inv');});
  assert(await p.locator('[data-winter-applied="money"]').isVisible());
  await p.locator('[data-inventory-tab="items"]').click();
- assert(await p.locator('[data-winter-reward="husky"]').isVisible());
+ assert(await husky.isVisible());
+ await husky.getByRole('button',{name:'Поставить',exact:true}).click();
+ assert.equal(await p.evaluate(()=>BrewCrewWinterLiving.has(S,'husky')),true);
  await p.locator('[data-inventory-tab="rewards"]').click();
  assert.equal(await p.evaluate(()=>S.money),beforeCash-25000);assert.equal(await p.evaluate(id=>S.inv.filter(i=>i.dropId===id).length,cash.result.id),1);
  const failed=await p.evaluate(id=>{const it=S.inv.find(i=>i.dropId===id),n=S.money,old=BrewCrewSaves.writeLocal;BrewCrewSaves.writeLocal=()=>false;const result=BrewCrewSupplier.useReward(it.uid);BrewCrewSaves.writeLocal=old;return{ok:result.ok,money:S.money===n,present:S.inv.some(i=>i.dropId===id)};},cash.result.id);assert.deepEqual(failed,{ok:false,money:true,present:true});
