@@ -12447,7 +12447,7 @@ function frontBar(u){
   img('dome', 150, BT(), 17);
   img('tipjar', 192, BT(), 10);
   img('pos', 216, BT(), 23);
-  if(typeof hasReg2==='function'&&hasReg2()) img('pos', 168, BT(), 23);
+  if(typeof hasReg2==='function'&&hasReg2()) img('pos', 256, BT(), 23);
   var d=0; try{ d=dishCount(S.active); }catch(e){}
   BARPILE=null; // Dirty dishes stay in the washing zone, clear of equipment and the display case.
 }
@@ -12473,7 +12473,7 @@ window.sceneWall=function(st,id,u,now){
 var _sb=sceneBar;
 window.sceneBar=function(st,u,now,r){
   if(!ready()) return _sb(st,u,now,r);
-  drawInteriorCounter('front',0,BT()-4,252,BAR_BOT-BT()+4);
+  drawInteriorCounter('front',0,BT()-4,(typeof hasReg2==='function'&&hasReg2())?286:252,BAR_BOT-BT()+4);
   ctx.save(); ctx.beginPath(); ctx.rect(0,0,0,0); ctx.clip();
   _sb(st,Object.assign({},u,{pets:0}),now,Object.assign({},r,{pickup:[]})); ctx.restore();
   frontBar(u);
@@ -18290,7 +18290,7 @@ var _cd=closeDay; closeDay=function(){ var wk0=Math.floor(S.day/7); var r=_cd.ap
   if(Math.floor(S.day/7)!==wk0){ weekEnd(); weekStart(); } else if(!b.plan) weekStart(); }catch(e){} return r; };
 })();
 /* 02.12: вторая касса — второй кассир встаёт к ней */
-setInterval(function(){ try{ if(typeof hasReg2!=='function'||!S) return; var want=hasReg2()?186:188; if(SPOT['Кассир'][1][0]!==want){ SPOT['Кассир']=hasReg2()?[[236,FEET],[186,FEET],[212,FEET],[160,FEET]]:[[236,FEET],[188,FEET],[212,FEET],[164,FEET]]; syncScene(S.active||'main'); } }catch(e){} },2000);
+setInterval(function(){ try{ if(typeof hasReg2!=='function'||!S) return; var want=hasReg2()?268:188; if(SPOT['Кассир'][1][0]!==want){ SPOT['Кассир']=hasReg2()?[[236,FEET],[268,FEET],[212,FEET],[188,FEET]]:[[236,FEET],[188,FEET],[212,FEET],[164,FEET]]; syncScene(S.active||'main'); } }catch(e){} },2000);
 /* 02.12: отзывы — автор того же пола, что и текст; точка в конце; «Видел всё» */
 (function(){
 var AM=['Анатолий','Дмитрий В.','Владимир Ильич','Олег из офиса','Ярослав','Серёга с района','Игорь','Дед Михалыч','Тимур','Паша-курьер'];
