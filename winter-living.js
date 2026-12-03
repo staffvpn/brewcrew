@@ -4,14 +4,15 @@ window.BrewCrewWinterLiving = (() => {
   const chimeDay = Date.parse('2026-12-31T00:00:00+03:00');
   const hourMs = 3600000;
   const temporary = new Set(['penguin','yeti','cat','tree','husky','ded']);
-  const retired = new Set(['birds','tv','mand','snowman','sculpt','uniform','doodles','radiator','icicles','fireplace','deer','music','sglobe','icemachine']);
+  const retired = new Set(['birds','tv','mand','snowman','sculpt','uniform','doodles','radiator','icicles','fireplace','deer','music','sglobe']);
+  const iceMachineSkin = 'm_w26_ice';
   const treeDecor = new Set(['balls','cuptoys','star','lights','bean','gifts']);
   const signs = new Set(['signDrift','signIce','signLamp']);
   const seasonalDecor = new Set([...temporary,...treeDecor,'wgarland','frost','frostDeep','samovar','sled','aurora']);
   const thumbnails = {penguin:'penguin-thumb',yeti:'yeti-thumb',cat:'cat-thumb',
     tree:'tree',frost:'frost',frostDeep:'frost',wgarland:'garland',samovar:'samovar',sled:'sled',aurora:'aurora',
     candles:'candles',husky:'husky-thumb',ded:'ded-thumb',clock:'clock-thumb',gifts:'gifts',bean:'bean',
-    star:'star',lights:'bulbs',balls:'balls',cuptoys:'ornaments'};
+    star:'star',lights:'bulbs',balls:'balls',cuptoys:'ornaments',icemachine:'ice-machine'};
   const root = 'img/w26/living/';
   const atlases = Object.create(null);
   const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -25,6 +26,7 @@ window.BrewCrewWinterLiving = (() => {
       (!seasonalDecor.has(key)||active());
   }
   function placement(state,key){
+    if(key==='icemachine'&&state?.w26?.own?.icemachine)return iceMachinePlaced(state)?'placed':'stored';
     if(!state?.w26?.own?.[key]||(!seasonalDecor.has(key)&&!signs.has(key)&&key!=='clock'))return 'unlock';
     if(seasonalDecor.has(key)&&!active())return 'unavailable';
     if(treeDecor.has(key)&&!state.w26.own.tree)return 'needsTree';
@@ -36,6 +38,16 @@ window.BrewCrewWinterLiving = (() => {
   function setPlaced(state,key,enabled){
     const status=placement(state,key);
     if(status!=='placed'&&status!=='stored')return false;
+    if(key==='icemachine'){
+      const skin=state.skin??={};
+      if(enabled){
+        if(state.supplierDrops?.equipped)state.supplierDrops.equipped.machine=null;
+        skin.mach=iceMachineSkin;
+      }else if(skin.mach===iceMachineSkin){
+        skin.mach='std';
+      }
+      return true;
+    }
     const winter=state.w26;
     if(signs.has(key)){
       if(enabled||winter.sign===key)winter.sign=enabled?key:null;
@@ -51,6 +63,9 @@ window.BrewCrewWinterLiving = (() => {
       hidden[key]=true;
     }
     return true;
+  }
+  function iceMachinePlaced(state){
+    return !!state?.w26?.own?.icemachine&&state.skin?.mach===iceMachineSkin&&!state.supplierDrops?.equipped?.machine;
   }
   function world(state){
     if(cafe!==state){
@@ -397,7 +412,7 @@ window.BrewCrewWinterLiving = (() => {
     return {husky:has(state,'husky')?w.husky:null,yeti:has(state,'yeti')?w.yeti:null,
       pen:has(state,'penguin')?w.penguin:null,ded:has(state,'ded')?w.ded:null};
   }
-  return {active,has,placement,setPlaced,garland,frost,drawSign,pose,tick,indoors,windowObjects,cat,tap,chimeCue,clock,positions,hallObstacles,
+  return {active,has,placement,setPlaced,iceMachinePlaced,garland,frost,drawSign,pose,tick,indoors,windowObjects,cat,tap,chimeCue,clock,positions,hallObstacles,
     thumbnail:key=>thumbnails[key]?root+thumbnails[key]+'.png?v=3':null,
     isTemporary:key=>temporary.has(key)};
 })();

@@ -129,6 +129,7 @@ function renderWinterCollection(items,rewards){
         const placed=placement==='placed';
         row.append(button(placed?'Убрать':'Поставить',()=>{
           if(!live.setPlaced(S,rw.w,!placed))return;
+          if(rw.w==='icemachine')applySkins();
           structDirty=true;
           refresh();
         },placed?'ghost':''));

@@ -8,7 +8,7 @@
 <script src="legal-gate.js"></script>
 <script src="save-manager.js"></script>
 <script src="cash-journal.js"></script>
-<script src="winter-living.js?v=8"></script>
+<script src="winter-living.js?v=9"></script>
 <link rel="stylesheet" href="winter-pass.css?v=2">
 <script src="badge-art.js"></script>
 <script src="luxury-interiors.js"></script>
@@ -8130,7 +8130,7 @@ function renderSeason(p){
   const into = tier >= SZ_TIERS ? 100 : (z.sp % SZ_TIER) / SZ_TIER * 100;
   p.appendChild(el(`<div class="card chalkboard sz-head${winterClass}"><div class="eyebrow">Сезон · осталось ${left} дн.</div><div class="t chalk">${esc(info.n)}</div><div class="d">${esc(info.d)}</div><div class="mood">Ступень <b class="num">${tier}</b> из ${SZ_TIERS} ${bar(into,winter?'#8ce2d0':'var(--caramel)')}<span class="num">${tier>=SZ_TIERS?'всё':Math.floor(z.sp%SZ_TIER)+'/'+SZ_TIER}</span></div><div class="d">Очки сезона: заход в игру за день +25, все задания дня +20, день без злых гостей +15, решённое событие +5, каждые 40 гостей +1, разборка на ковре +10.</div></div>`));
   const pc = el(`<div class="card sz-pass${own?' own':''}${winterClass}"><div class="row"><span class="t">${winter?'Зимний пропуск':'Пропуск сезона'}</span><span class="sp"></span>${own?'<span class="tag g">Активен</span>':''}</div><div class="d">${own?'Платные награды открыты, каждый день капают дивиденды инвестора.':'Открывает платную ветку: всё, что уже пройдено, забирается сразу.'}</div>
-    <div class="sz-best">${[1,5,10,20,30,50].map(n=>{ const rw = szReward('p', n); return `<div><b>${n}</b><span>${esc(rw.finalStyle ? INTERIORS[rw.finalStyle].n : rw.t)}</span></div>`; }).join('')}</div><div class="row wrap"></div></div>`);
+    <div class="sz-best">${(info.id==='2026-12'?[2,6,20,30,48,50]:[1,5,10,20,30,50]).map(n=>{ const rw = szReward('p', n); return `<div><b>${n}</b><span>${esc(rw.finalStyle ? INTERIORS[rw.finalStyle].n : rw.t)}</span></div>`; }).join('')}</div><div class="row wrap"></div></div>`);
   if(!own){const row=pc.querySelector('.row.wrap');row.appendChild(el('<div class="d">Пропуск можно купить в магазине, в разделе «Пропуск».</div>'));const b=el('<button class="btn">Перейти в магазин</button>');b.onclick=function(){openShop('pass');};row.appendChild(b);}
   p.appendChild(pc);
   const unF = []; const unP = []; for(let i=1;i<=tier;i++){ if(!z.claimed.f.includes(i)) unF.push(i); if(own && !z.claimed.p.includes(i)) unP.push(i); }
@@ -13250,8 +13250,11 @@ wallDecor=function(now){
 function machDraw(){
   const m=window.MACH_SKIN, g=window.GRIND_SKIN;
   const key=themeKey(), style=bcLuxury.styles[key], grand=key===bcLuxury.grand;
-  const machine=grand?'winter_machine':style&&key.slice(4)+'-machine';
-  const machineDrawn=window.BrewCrewSupplier?.drawMachine(80,TOP+.5) || (machine&&m==='std'&&bcLuxurySprite(machine,76,TOP,44,54));
+  const machine=grand||key==='int_lux_palace'?'winter_machine':style&&key.slice(4)+'-machine';
+  const winter=window.BrewCrewWinterLiving;
+  const machineDrawn=window.BrewCrewSupplier?.drawMachine(80,TOP+.5) ||
+    (S?.active==='main'&&winter.iceMachinePlaced(S)&&winter.pose(ctx,'ice-machine',78,TOP,51,43)) ||
+    (machine&&m==='std'&&bcLuxurySprite(machine,76,TOP,44,54));
   if(!machineDrawn){
     if(m&&m!=='std'&&DEC[m]?.naturalWidth) pimg(m,80,TOP+0.5,45);
     else img('mach',57,TOP,45);
@@ -15909,7 +15912,8 @@ bcRewardArt = function(rw){
 const bcBaseLuxurySeason = renderSeason;
 renderSeason = function(p){
   bcBaseLuxurySeason(p);
-  const rw = szReward('p',50), cell = p.querySelector('.sz-row:last-child .sz-cell.p');
+  const tier=sezId()==='2026-12'?48:50;
+  const rw=szReward('p',tier),cell=p.querySelectorAll('.sz-row')[tier-1]?.querySelector('.sz-cell.p');
   if(!rw.finalStyle || !cell) return;
   if(sezId()!=='2026-12')cell.append(el('<p class="d">Сейф на '+fmt(rw.v)+' ₽ и золотая рамка.</p>'));
   if(bcLuxuryOwned(rw.finalStyle)){
@@ -16530,7 +16534,8 @@ var NP={2:['lights','На ёлку: бегущие огни','Разноцвет
  35:['frostDeep','Заледеневшее стекло','Более плотный серебристый морозец на стекле'],
  40:['candles','Свечи на столиках','Раз в неделю на час: гостей меньше, средний чек вдвое выше'],
  44:['signIce','Вывеска «Ледяная»','Обычная вывеска с тонким слоем инея по краю'],
- 46:['bean','На ёлку: золотое зерно','Верхушка вместо звезды']};
+ 46:['bean','На ёлку: золотое зерно','Верхушка вместо звезды'],
+ 50:['icemachine','Ледяная кофемашина','Можно поставить в главном зале. Пока стоит, напитки готовятся на 10% быстрее, средний чек +5%.']};
 /* пустые ступени — мелкие награды */
 var GF=[['money','Премия от поставщика','Деньги в кассу',30000],['traffic','Прогноз: снегопад','Сутки гостей на 10% больше',[1.1,24]],['mood','Горячий чай команде','Настроение всем +8',8],['check','Праздничные цены','Сутки средний чек +8%',[1.08,24]],['money','Чаевые из банки','Деньги в кассу',20000]];
 const replacements={
@@ -16544,20 +16549,24 @@ function filler(track,n){
 const currentWinterState=szState;
 szState=function(){
   const z=currentWinterState.apply(this,arguments);
-  if(z.id!=='2026-12'||z.w26PassRevision>=5)return z;
+  if(z.id!=='2026-12'||z.w26PassRevision>=6)return z;
   const revision=Number(z.w26PassRevision)||0;
   if(revision<3){
     z.claimed.f=z.claimed.f.filter(n=>![12,30,45].includes(n));
     z.claimed.p=z.claimed.p.filter(n=>![4,35,38].includes(n));
   }
   if(revision<4)z.claimed.p=z.claimed.p.filter(n=>n!==10&&n!==42);
-  z.claimed.p=z.claimed.p.filter(n=>n!==28&&n!==48);
-  z.w26PassRevision=5;
+  if(revision<5)z.claimed.p=z.claimed.p.filter(n=>n!==28&&n!==48);
+  z.claimed.p=z.claimed.p.filter(n=>n!==48&&n!==50);
+  const style=sezInfo('2026-12').finalStyle;
+  if(S.szStyles?.includes(style)||S.ent?.interiors?.includes(style))z.claimed.p.push(48);
+  if(S.w26?.own?.icemachine)z.claimed.p.push(50);
+  z.w26PassRevision=6;
   return z;
 };
 function winterReward(track,n){
   const d=(track==='p'?NP:NF)[n];
-  if(track==='p'&&n===50){ const finalStyle=sezInfo('2026-12').finalStyle; if(finalStyle)return {k:'style',finalStyle,t:INTERIORS[finalStyle].n,d:INTERIORS[finalStyle].d}; }
+  if(track==='p'&&n===48){ const finalStyle=sezInfo('2026-12').finalStyle; if(finalStyle)return {k:'style',finalStyle,t:INTERIORS[finalStyle].n,d:INTERIORS[finalStyle].d}; }
   if(!d)return filler(track,n);
   const duration=window.BrewCrewWinterLiving.isTemporary(d[0])?' В зале до 1 февраля.':'';
   return {k:'w26',w:d[0],t:d[1],d:d[2]+duration};
@@ -16572,9 +16581,15 @@ window.szReward=szReward;
 try{ MENU.push({id:'w26cocoa', n:'Какао с зефиром', price:450, w:1.4, need:{milk:200, syrup:20, cups:1}, unlock:{t:'Зимний пропуск, 25 ступень', f:function(S){ return !!(S.w26&&S.w26.own&&S.w26.own.cocoa); }}}); }catch(e){}
 
 /* ---------- эффекты ---------- */
-var _mm=modMul; modMul=function(k){ var m=_mm.apply(this,arguments); try{ if(!S||!S.w26||!winterNow()) return m;
+var _mm=modMul; modMul=function(k){ var m=_mm.apply(this,arguments); try{
+  if(k==='check'&&window.BrewCrewWinterLiving.iceMachinePlaced(S))m*=1.05;
+  if(!S||!S.w26||!winterNow()) return m;
   if(k==='traffic'){ if(has('sled')) m*=1.02; if(has('aurora')&&evening()) m*=1.05; if(has('clock')){ var d=new Date(Date.now()+3*3600000); if(d.getUTCMonth()===11&&d.getUTCDate()===31) m*=1.1; } }
   }catch(e){} return m; };
+var _speed=staffSpeed; staffSpeed=function(s){
+  const speed=_speed.apply(this,arguments);
+  return s?.role==='Бариста'&&s.room==='main'&&window.BrewCrewWinterLiving.iceMachinePlaced(S)?speed*1.1:speed;
+};
 var _sg=spawnGuest; spawnGuest=function(id){ var r=_sg.apply(this,arguments); try{ if(S.w26&&winterNow()){ var gs=rt(id).guests, g=gs[gs.length-1]; if(g&&!g._w26&&g.patience<900){ g._w26=1; if(has('wgarland')&&evening()) g.patience*=1.03; } } }catch(e){} return r; };
 var _cd=closeDay; closeDay=function(){ var r=_cd.apply(this,arguments); try{ if(S.w26&&winterNow()){ var cs=S.staff.filter(function(x){ return !x.isYou; }), add=(has('samovar')?3:0);
   if(add) cs.forEach(function(x){ x.mood=Math.min(100,(x.mood||60)+add); });
@@ -16685,7 +16700,7 @@ Promise.resolve(window.BrewCrewLab?.ready).then(function(){return BrewCrewFreeze
 <link rel="stylesheet" href="supplier-additions.css?v=4">
 <script src="supplier-additions.js?v=4"></script>
 <link rel="stylesheet" href="inventory-polish.css?v=8">
-<script src="inventory-polish.js?v=9"></script>
+<script src="inventory-polish.js?v=10"></script>
 <link rel="stylesheet" href="invitations-polish.css?v=5">
 <script src="invitations-polish.js?v=5"></script>
 <script src="expanded-queue.js?v=1"></script>

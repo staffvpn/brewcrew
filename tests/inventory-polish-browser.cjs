@@ -18,7 +18,7 @@ const {acceptLegal}=require('./legal-fixture.cjs');
  const winter=await p.evaluate(()=>{
    const z=szState();z.sp=50*SZ_TIER;z.claimed={f:[],p:[]};
    S.ent.passes=[{id:'review-inventory-pass',season:sezId()}];S.passSeen=['review-inventory-pass'];
-   for(const [track,tiers] of [['f',[1,5,9,50]],['p',[2,22,25,30,44,50]]]){
+   for(const [track,tiers] of [['f',[1,5,9,50]],['p',[2,22,25,30,44,48,50]]]){
      for(const tier of tiers){const error=szClaim(track,tier,true);if(error)throw Error(error);}
    }
    const money=S.money;
@@ -44,6 +44,37 @@ const {acceptLegal}=require('./legal-fixture.cjs');
  assert.equal(await p.evaluate(()=>interiorOf('main')),null);
  await style.getByRole('button',{name:'Применить',exact:true}).click();
  const winterItem=key=>items.locator('[data-winter-reward="'+key+'"]');
+ const ice=winterItem('icemachine');
+ assert.match(await ice.innerText(),/50-я ступень/);
+ assert.match(await style.innerText(),/48-я ступень/);
+ const effects=await p.evaluate(()=>{
+   const live=BrewCrewWinterLiving,pose=live.pose;
+   live.pose=function(ctx,key,...args){
+     const painted=pose.call(this,ctx,key,...args);
+     if(ctx.canvas.id==='cv'&&key==='ice-machine'&&painted)window.iceMachinePainted=true;
+     return painted;
+   };
+   window.testBarista=makeStaff('Бариста',{sex:'f'});testBarista.room='main';
+   return {check:modMul('check'),speed:staffSpeed(testBarista)};
+ });
+ await ice.getByRole('button',{name:'Поставить',exact:true}).click();
+ await p.waitForFunction(()=>window.iceMachinePainted);
+ const equippedEffects=await p.evaluate(()=>({check:modMul('check'),speed:staffSpeed(testBarista)}));
+ assert(Math.abs(equippedEffects.check/effects.check-1.05)<1e-8);
+ assert(Math.abs(equippedEffects.speed/effects.speed-1.10)<1e-8);
+ await ice.getByRole('button',{name:'Убрать',exact:true}).click();
+ assert.equal(await p.evaluate(()=>BrewCrewWinterLiving.iceMachinePlaced(S)),false);
+ await p.evaluate(()=>{
+   S.szStyles.push('int_lux_palace');
+   setInteriorStyle('int_lux_palace','main');
+   const draw=CanvasRenderingContext2D.prototype.drawImage;
+   CanvasRenderingContext2D.prototype.drawImage=function(image,...args){
+     if(this.canvas.id==='cv'&&image.src?.endsWith('/img/interiors/winter_machine.png'))window.palaceMachinePainted=true;
+     return draw.call(this,image,...args);
+   };
+ });
+ await p.waitForFunction(()=>window.palaceMachinePainted&&interiorOf('main')==='int_lux_palace');
+ await p.evaluate(()=>setInteriorStyle('int_winter_grand','main'));
  await winterItem('tree').getByRole('button',{name:'Убрать',exact:true}).click();
  assert.equal(await p.evaluate(()=>BrewCrewWinterLiving.has(S,'tree')),false);
  await winterItem('lights').getByRole('button',{name:'Поставить',exact:true}).click();
@@ -95,6 +126,7 @@ const {acceptLegal}=require('./legal-fixture.cjs');
  assert(await husky.isVisible());
  await husky.getByRole('button',{name:'Поставить',exact:true}).click();
  assert.equal(await p.evaluate(()=>BrewCrewWinterLiving.has(S,'husky')),true);
+ assert(await ice.getByRole('button',{name:'Поставить',exact:true}).isVisible());
  await p.locator('[data-inventory-tab="rewards"]').click();
  assert.equal(await p.evaluate(()=>S.money),beforeCash-25000);assert.equal(await p.evaluate(id=>S.inv.filter(i=>i.dropId===id).length,cash.result.id),1);
  const failed=await p.evaluate(id=>{const it=S.inv.find(i=>i.dropId===id),n=S.money,old=BrewCrewSaves.writeLocal;BrewCrewSaves.writeLocal=()=>false;const result=BrewCrewSupplier.useReward(it.uid);BrewCrewSaves.writeLocal=old;return{ok:result.ok,money:S.money===n,present:S.inv.some(i=>i.dropId===id)};},cash.result.id);assert.deepEqual(failed,{ok:false,money:true,present:true});

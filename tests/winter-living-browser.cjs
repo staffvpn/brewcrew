@@ -67,6 +67,11 @@ async function main(){
       z.w26PassRevision=4;z.claimed={f:[5,12],p:[4,10,14,28,38,42,48]};
       szState();
       if(z.claimed.f.join()!=='5,12'||z.claimed.p.join()!=='4,10,14,38,42')throw Error('Incorrect latest pass migration');
+      z.w26PassRevision=5;z.claimed.p=[14,48,50];
+      S.szStyles=['int_winter_grand'];
+      szState();
+      if(z.claimed.p.join()!=='14,48')throw Error('Existing Grand owner must be able to claim the ice machine');
+      if(szReward('p',48).finalStyle!=='int_winter_grand'||szReward('p',50).w!=='icemachine')throw Error('Wrong tier rewards');
       S.w26=S.w26||{own:{}};
       Object.assign(S.w26.own,{fireplace:true,deer:true,music:true,sglobe:true});
       const forbidden=['birds','tv','mand','snowman','sculpt','uniform','doodles','radiator','fireplace','deer','music','sglobe'];
