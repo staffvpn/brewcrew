@@ -23,12 +23,17 @@ async function main(){
       window.winterDraws={};
       const draw=CanvasRenderingContext2D.prototype.drawImage;
       CanvasRenderingContext2D.prototype.drawImage=function(image,...args){
+        if(window.drawingDedTable&&typeof image.src==='string'&&this.canvas.id==='cv'){
+          window.dedTableArt=new URL(image.src).pathname.split('/').pop();
+        }
         const key=image.src?.match(/\/img\/w26\/living\/([^/.]+)\.png(?:\?|$)/)?.[1];
         if(key&&this.canvas.id==='cv'){
           const entry=winterDraws[key]||(winterDraws[key]={frames:[],rows:[],h:0});
           if(!entry.frames.includes(args[0]))entry.frames.push(args[0]);
           if(!entry.rows.includes(args[1]))entry.rows.push(args[1]);
-          entry.h=args[7];entry.center=this.getTransform().e;
+          entry.h=args[7];
+          const transform=this.getTransform();
+          entry.center=transform.e;entry.base=transform.f;
         }
         return draw.call(this,image,...args);
       };
@@ -56,13 +61,16 @@ async function main(){
       z.w26PassRevision=2;z.claimed={f:[5,12,30,45],p:[4,10,14,35,38,42]};
       szState();
       if(z.claimed.f.join()!=='5'||z.claimed.p.join()!=='14')throw Error('Incorrect pass migration');
-      z.w26PassRevision=3;z.claimed={f:[5,12],p:[4,10,14,38,42]};
+      z.w26PassRevision=3;z.claimed={f:[5,12],p:[4,10,14,28,38,42,48]};
       szState();
       if(z.claimed.f.join()!=='5,12'||z.claimed.p.join()!=='4,14,38')throw Error('Incorrect current-pass migration');
+      z.w26PassRevision=4;z.claimed={f:[5,12],p:[4,10,14,28,38,42,48]};
+      szState();
+      if(z.claimed.f.join()!=='5,12'||z.claimed.p.join()!=='4,10,14,38,42')throw Error('Incorrect latest pass migration');
       S.w26=S.w26||{own:{}};
-      Object.assign(S.w26.own,{fireplace:true,deer:true});
-      if(['fireplace','deer'].some(key=>BrewCrewWinterLiving.has(S,key)))throw Error('Retired reward still equipped');
-      const forbidden=['birds','tv','mand','snowman','sculpt','uniform','doodles','radiator','fireplace','deer'];
+      Object.assign(S.w26.own,{fireplace:true,deer:true,music:true,sglobe:true});
+      const forbidden=['birds','tv','mand','snowman','sculpt','uniform','doodles','radiator','fireplace','deer','music','sglobe'];
+      if(forbidden.some(key=>BrewCrewWinterLiving.has(S,key)))throw Error('Retired reward still equipped');
       for(const track of ['f','p'])for(let n=1;n<=50;n++){
         const reward=szReward(track,n);
         if(forbidden.includes(reward.w)||reward.x==='staffhat')throw Error('Retired reward on '+track+n);
@@ -71,6 +79,18 @@ async function main(){
       S.ent.passes=[{id:'review-pass',season:sezId()}];S.passSeen=['review-pass'];
       rt('main').spawnT=100000;
       openSheet(null);syncScene('main');
+      const tick=BrewCrewWinterLiving.tick;
+      BrewCrewWinterLiving.tick=function(state,r,layout,...args){
+        if(layout.hall)window.winterHallFixture=layout.hall;
+        return tick.call(this,state,r,layout,...args);
+      };
+      const table=sceneTable;
+      sceneTable=function(st,x,y,L,i){
+        if(i!==-1)return table.apply(this,arguments);
+        window.drawingDedTable=true;
+        window.dedTableDrawn=true;
+        try{return table.apply(this,arguments);}finally{window.drawingDedTable=false;}
+      };
       const err=szClaim('f',1,true);
       if(err)throw Error(err);
     });
@@ -82,25 +102,64 @@ async function main(){
     if(process.env.BC_TEST_CAPTURE_DIR)await canvas.screenshot({path:process.env.BC_TEST_CAPTURE_DIR+'/tree.png',style:pictureStyle});
 
     await page.evaluate(()=>{
-      for(const [track,tiers] of [['f',[5,10,12,20,25,35,40,50]],['p',[2,6,10,14,20,30,42]]]){
+      for(const [track,tiers] of [['f',[5,10,12,20,25,35,40,50]],['p',[2,6,10,14,20,28,30,42,48]]]){
         for(const n of tiers){const err=szClaim(track,n,true);if(err)throw Error(err);}
       }
     });
-    await page.waitForFunction(()=>['tree','sled','garland','frost','ded-table','balls','bulbs','star','husky','yeti','penguin','ded-tea','cat','clock']
-      .every(name=>winterDraws[name]));
+    await page.waitForFunction(()=>{
+      return window.dedTableDrawn&&['tree','sled','garland','frost','balls','bulbs','star','husky','yeti','penguin','ded-tea','cat','clock']
+        .every(name=>winterDraws[name]);
+    },null,{timeout:12000}).catch(async error=>{
+      console.error(await page.evaluate(()=>({draws:Object.keys(winterDraws),ded:window.dedTableDrawn,
+        hall:window.winterHallFixture,positions:W26POS()})),errors);
+      throw error;
+    });
     await page.waitForFunction(()=>winterDraws.penguin.frames.length>=3&&winterDraws.yeti.frames.length>=3
       &&winterDraws.penguin.rows.length>=2&&winterDraws.yeti.rows.length>=2);
     const placement=await page.evaluate(()=>{
-      const live=BrewCrewWinterLiving,p=W26POS();
+      const live=BrewCrewWinterLiving,p=W26POS(),glass=W26Window();
       return {dog:p.husky.x-QUEUE_X,dogY:p.husky.y-QUEUE_Y,yeti:winterDraws.yeti.h,
         ownTable:p.ded.y===H-58, centered:Math.abs(winterDraws.tree.center-((W26Width()/2)-OX)*scale)<2,
         sledOffset:(winterDraws.sled.center-winterDraws.tree.center)/scale,
-        retiredPainted:!!(winterDraws.fireplace||winterDraws.deer),
+        retiredPainted:['fireplace','deer','gramophone','globe'].some(key=>winterDraws[key]),
+        treeHeight:winterDraws.tree.h,catBase:winterDraws.cat.base/scale-glass.oy-glass.oh,
         close:live.active(Date.parse('2027-02-01T00:00:00+03:00'),true)};
     });
     assert.equal(placement.dog,37);assert.equal(placement.dogY,-16);
     assert(placement.yeti>=89&&placement.ownTable&&placement.centered&&!placement.close,JSON.stringify(placement));
-    assert(Math.abs(placement.sledOffset-52)<2&&!placement.retiredPainted,JSON.stringify(placement));
+    assert(Math.abs(placement.sledOffset-66)<2&&!placement.retiredPainted,JSON.stringify(placement));
+    assert(placement.treeHeight>=140&&Math.abs(placement.catBase-5)<1,JSON.stringify(placement));
+
+    await page.evaluate(()=>{
+      (S.szStyles||=[]).push('int_lux_emerald','int_lux_onyx');
+      setInteriorStyle('int_lux_emerald','main');
+    });
+    await page.waitForFunction(()=>window.dedTableArt==='lux_emerald-table.png');
+    await page.evaluate(()=>setInteriorStyle('int_lux_onyx','main'));
+    await page.waitForFunction(()=>window.dedTableArt==='lux_onyx-table.png');
+    await page.evaluate(()=>setInteriorStyle(null,'main'));
+
+    const coverage=await page.evaluate(()=>{
+      const live=BrewCrewWinterLiving,r=rt('main'),hall=window.winterHallFixture;
+      const ded=W26POS().ded,dedBefore={...ded};
+      const width=W26Width(),height=H,layout={width,height,hall,open:true};
+      const areas={yeti:[Infinity,-Infinity,Infinity,-Infinity],pen:[Infinity,-Infinity,Infinity,-Infinity]};
+      for(let i=0;i<800;i++){
+        live.tick(S,r,layout,.1,()=>{});
+        for(const [key,area] of Object.entries(areas)){
+          const {x,y}=W26POS()[key];
+          if(hall.nav.blocked(x,y,hall.tables))throw Error(key+' crossed furniture');
+          area[0]=Math.min(area[0],x);area[1]=Math.max(area[1],x);
+          area[2]=Math.min(area[2],y);area[3]=Math.max(area[3],y);
+        }
+      }
+      Object.assign(ded,dedBefore);
+      return {areas,width,height};
+    });
+    for(const bounds of Object.values(coverage.areas)){
+      assert(bounds[0]<coverage.width*.2&&bounds[1]>coverage.width*.8&&
+        bounds[3]-bounds[2]>100,JSON.stringify(coverage));
+    }
 
     const events=await page.evaluate(()=>{
       const live=BrewCrewWinterLiving,r=rt('main'),p=W26POS();
@@ -161,7 +220,7 @@ async function main(){
     assert.deepEqual(end,{painted:['clock'],expired:true,owned:true});
     assert.deepEqual(badAssets,[]);
     assert.deepEqual(errors,[]);
-    console.log('PASS: retired rewards and claim migration, sled next to the fir, larger walking Yeti, husky greeting, recurring smoking, real-time clock and February expiration.');
+    console.log('PASS: retired rewards, enlarged tree, lower cat, themed Ded table, hall-wide routes without furniture collisions, chimes and seasonal expiry.');
   }finally{await browser.close();}
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

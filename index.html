@@ -8,7 +8,7 @@
 <script src="legal-gate.js"></script>
 <script src="save-manager.js"></script>
 <script src="cash-journal.js"></script>
-<script src="winter-living.js?v=4"></script>
+<script src="winter-living.js?v=5"></script>
 <script src="badge-art.js"></script>
 <script src="luxury-interiors.js"></script>
 <script src="luxury-decor.js"></script>
@@ -12107,7 +12107,7 @@ function seatProps(q){
 function flushSeats(tx,ty){
   for(var i=SEATQ.length-1;i>=0;i--){ var q=SEATQ[i]; if(Math.abs(q.t.x-tx)<2&&Math.abs(q.t.y-ty)<14){ SEATQ.splice(i,1); try{ seatProps(q); }catch(err){ if(!window.__spe){ window.__spe=1; console.error('seatProps '+err.message+' '+err.stack); } } } }
 }
-if(typeof sceneTable!=='undefined'){ var _stb=sceneTable; window.sceneTable=function(st,x,y,L,i){ var r=_stb.apply(this,arguments); if(!st.outdoor) VIS[x+','+(y-10)]={x:x,y:y-10,t:performance.now()}; flushSeats(x,y-10); return r; }; }
+if(typeof sceneTable!=='undefined'){ var _stb=sceneTable; window.sceneTable=function(st,x,y,L,i){ var r=_stb.apply(this,arguments); if(i!==-1){ if(!st.outdoor) VIS[x+','+(y-10)]={x:x,y:y-10,t:performance.now()}; flushSeats(x,y-10); } return r; }; }
 if(typeof sceneProp!=='undefined'){ window.sceneProp=function(g,now){}; }
 /* --- бариста --- */
 function barLift(e){ return e.y>170&&e.y<BAR_BOT ? Math.min(1,(e.y-170)/26)*7 : 0; }
@@ -14178,7 +14178,7 @@ var hmBackBar=backBar;backBar=function(u,now){if(!hmHome())return hmBackBar(u,no
 var hmWall=themeWall;themeWall=function(E,now){if(!hmHome()||E.pat!=='home')return hmWall(E,now);var top=54;rect(0,top,W,BACK_Y-top,E.wall2);for(var x=0;x<W;x+=24){rect(x,top,1,BACK_Y-top,'rgba(45,25,15,.4)');rect(x+3,top+5,18,BACK_Y-top-10,'rgba(255,220,170,.055)');}rect(0,top-3,W,3,E.trim);rect(0,top-3,W,.8,'rgba(255,228,181,.5)');for(var i=0;i<50;i++)rect((i*73)%W,24+(i*17)%24,.6,.6,'rgba(110,70,40,.09)');};
 var hmStreet=themeStreet;themeStreet=function(E,now){hmStreet(E,now);if(!hmHome())return;var y=WRECT.y+3,h=43;[WRECT.x+3,WRECT.x+WRECT.w-13].forEach(function(x){rect(x,y,10,h,'#f1dec4');for(var yy=y;yy<y+h;yy+=5){rect(x,yy,10,1.5,'#a65c55');for(var xx=x;xx<x+10;xx+=5)rect(xx,y,1.5,h,'rgba(157,73,64,.48)');}rect(x,y+h-7,10,2,'#9c4c43');});pimg('home_geranium',WRECT.x+WRECT.w*.55,WRECT.y+WRECT.h+1,18);};
 var hmThemeBack=themeBack;themeBack=function(E,now){hmThemeBack(E,now);if(!hmHome())return;pimg('home_tea',146,TOP+.5,14);rect(32,82,26,2,'#6b412a');pimg('home_jars',45,82,13);var art=window.ART_ON||{};if(!Object.keys(art).some(function(k){return art[k];})){rect(129,64,26,2,'#6b412a');pimg('home_radio',142,64,13);}};
-var hmTable=sceneTable;sceneTable=function(st,x,y,L,i){if(!hmHome()||st.outdoor||window.TABLE_SKIN&&window.TABLE_SKIN!=='light'||!DEC.home_table.naturalWidth)return hmTable(st,x,y,L,i);EL(x,y+7,17,3,'rgba(35,20,12,.25)');ctx.save();ctx.imageSmoothingEnabled=false;ctx.drawImage(DEC.home_table,x-25,y-29,50,36);ctx.restore();VIS[x+','+(y-10)]={x:x,y:y-10,t:performance.now()};flushSeats(x,y-10);};
+var hmTable=sceneTable;sceneTable=function(st,x,y,L,i){if(!hmHome()||st.outdoor||window.TABLE_SKIN&&window.TABLE_SKIN!=='light'||!DEC.home_table.naturalWidth)return hmTable(st,x,y,L,i);EL(x,y+7,17,3,'rgba(35,20,12,.25)');ctx.save();ctx.imageSmoothingEnabled=false;ctx.drawImage(DEC.home_table,x-25,y-29,50,36);ctx.restore();if(i!==-1){VIS[x+','+(y-10)]={x:x,y:y-10,t:performance.now()};flushSeats(x,y-10);}};
 var hmChair=drawSide;drawSide=function(x,y,d){if(!hmHome()||window.CHAIR_SKIN&&window.CHAIR_SKIN!=='walnut'||!DEC.home_chair.naturalWidth)return hmChair(x,y,d);var im=DEC.home_chair,h=42,w=im.naturalWidth*h/im.naturalHeight;ctx.save();ctx.translate(x,y+8);if(d===7)ctx.scale(-1,1);ctx.imageSmoothingEnabled=false;ctx.drawImage(im,-w/2,-h,w,h);ctx.restore();};
 var hmFloor=window.sceneFloor;window.sceneFloor=function(st,u){hmFloor(st,u);if(!hmHome()||st.outdoor||!st.rug||u.decor<5||!TABLES.length)return;var y0=TABLES[0].y-30,y1=Math.min(H-14,TABLES[TABLES.length-1].y+27),wide=204+(expanded()?EXT:0);ctx.save();ctx.beginPath();ctx.rect(31,y0+7,wide-14,y1-y0-14);ctx.clip();for(var y=y0+26;y<y1-12;y+=35)for(var x=46;x<24+wide-10;x+=35){ctx.strokeStyle='#c79266';ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(x,y-6);ctx.lineTo(x+5,y);ctx.lineTo(x,y+6);ctx.lineTo(x-5,y);ctx.closePath();ctx.stroke();}ctx.restore();};
 STYLES8.forEach(function(s){if(s[0]===''){s[3]='Городская кухня: орех, терракота, зелёная стойка и клетчатый текстиль';}});
@@ -14268,7 +14268,7 @@ sceneTable=function(st,x,y,L,i){
   if(!hmHome()||st.outdoor||window.TABLE_SKIN&&window.TABLE_SKIN!=='light')return bcSceneTable.apply(this,arguments);
   var E=EFF(),rx=L>=10?25:22;EL(x,y+2,20,3,'rgba(30,20,12,.18)');rect(x-1.5,y-14,3,14,E.tableLeg);EL(x,y,9,2.5,E.tableLeg);EL(x,y-15,rx,8,E.topEdge);EL(x,y-16,rx,8,E.table);
   ctx.save();ctx.beginPath();ctx.ellipse(x,y-16,rx-.7,7.4,0,0,Math.PI*2);ctx.clip();rect(x-4,y-24,8,16,'#d9c6a0');for(var yy=y-24;yy<y-8;yy+=2){rect(x-4,yy,8,.6,'#f6e7c8');rect(x-4.8,yy,.8,1,'#edddbb');rect(x+4,yy,.8,1,'#edddbb');}ctx.restore();
-  VIS[x+','+(y-10)]={x:x,y:y-10,t:performance.now()};flushSeats(x,y-10);
+  if(i!==-1){ VIS[x+','+(y-10)]={x:x,y:y-10,t:performance.now()};flushSeats(x,y-10); }
 };
 hmTableSetting=function(t,side,food,laptop){var cy=t.y-6;return {cx:t.x,topY:cy+.3,cupY:cy+(food?-1.5:.8),cupX:t.x-side*(laptop?10:food?12:6.5),foodX:t.x-side*(laptop?4:6.5)};};
 
@@ -15061,7 +15061,7 @@ function bcUpgradeCap(u,id){var cap=upgCap();if(u.id==='tables'&&id==='main')ret
 function bcUpgradeLock(u,id,L){if(u.id==='tables'&&id==='main'){if(L>=bcPlacesAreaCap())return expanded()?'Для уровней 25–28 нужно расширение вглубь':'Для уровней 21–24 нужно расширение вправо';if(L>=20&&upgCap()<20)return 'Нужен ур. 17 владельца';}return 'Нужен ур. '+(L-2);}
 var bcPlacesCost=upCost;
 upCost=function(u,L,id){if(u.id==='tables'&&id==='main'){if(bcAdminTest)return 0;return Math.round((L<20?40000*Math.pow(1.18,L):1200000+400000*(L-20))*roomMult(id)/100)*100;}return bcPlacesCost.apply(this,arguments);};
-window.BrewCrewQueueNavigation={route:function(sx,sy,tx,ty,tables){return bgFindPath(sx,sy,tx,ty,tables,[]);},free:function(x,y,tables){return bgFreeGoal(x,y,tables,[]);},blocked:function(x,y,tables){return bgBlocked(x,y,tables,[]);},clear:function(ax,ay,bx,by,tables){return bgClear(ax,ay,bx,by,tables,[]);},step:function(e,x,y,speed,dt){var oldX=e.x,oldY=e.y,result=_mt0(e,x,y,speed*.85,dt);if(!bgActorClear(oldX,oldY,e.x,e.y,bgSpecialActors(e))){e.x=oldX;e.y=oldY;e.walk=false;return false;}return result;}};
+window.BrewCrewQueueNavigation={tables:bgTables,route:function(sx,sy,tx,ty,tables){return bgFindPath(sx,sy,tx,ty,tables,[]);},free:function(x,y,tables){return bgFreeGoal(x,y,tables,[]);},blocked:function(x,y,tables){return bgBlocked(x,y,tables,[]);},clear:function(ax,ay,bx,by,tables){return bgClear(ax,ay,bx,by,tables,[]);},step:function(e,x,y,speed,dt){var oldX=e.x,oldY=e.y,result=_mt0(e,x,y,speed*.85,dt);if(!bgActorClear(oldX,oldY,e.x,e.y,bgSpecialActors(e))){e.x=oldX;e.y=oldY;e.walk=false;return false;}return result;}};
 var bcPlacesPatience=focusMul;
 focusMul=function(k){var m=bcPlacesPatience.apply(this,arguments);return k==='patience'&&S&&room('main')?m*(1+bcPlacesLevel(room('main').upg.tables)/100):m;};
 window.layoutSlots=function(){
@@ -15679,10 +15679,10 @@ sceneTable = function(st,x,y,L,i){
   if(!bcLuxuryImage(file)) return bcBaseLuxuryTable.apply(this,arguments);
   EL(x,y+7,17,3,'rgba(35,20,12,.25)');
   bcLuxurySprite(file,x,y+7,36,50);
-  VIS[x+','+(y-10)]={x,y:y-10,t:performance.now()};
-  flushSeats(x,y-10);
+  if(i!==-1){ VIS[x+','+(y-10)]={x,y:y-10,t:performance.now()}; flushSeats(x,y-10); }
   if(L>=5&&DEC.vase.naturalWidth) img('vase',x-3,y-17.5,11);
 };
+window.W26DedChair=(x,y)=>drawSide(x,y,7);
 const bcBaseLuxuryChair = drawSide;
 drawSide = function(x,y,d){
   if(window.CHAIR_SKIN==='high_five' && bcLuxuryDecorImage('skin_chair_high_five')){
@@ -16164,7 +16164,7 @@ function renderCafePerks(p){p.append(el('<div class="h">Бонусы кофей�
 function bcBadgeRemove(slot,expected){const slots=bcBadgeSlots();if(!Number.isInteger(slot)||slot<0||slot>2||expected&&slots[slot]!==expected)return false;slots[slot]=null;bcBadgeSlots();save();renderHud();structDirty=true;return true;}
 var bcRemovableBadgesInv=renderInv;renderInv=function(p){bcRemovableBadgesInv.apply(this,arguments);const slots=bcBadgeSlots(),card=el('<div class="card bc-badge-slots"><div class="t">Значки над полкой · '+slots.filter(Boolean).length+'/3</div></div>');for(let i=0;i<3;i++){const b=S.badgeList.find(b=>b.id===slots[i]),row=el('<div class="row wrap" style="margin-top:8px"><span></span></div>');row.querySelector('span').textContent='Место '+(i+1)+': '+(b?b.n:'пусто');if(b){const remove=el('<button class="btn ghost" aria-label="Снять значок из места '+(i+1)+'">Снять '+(i+1)+'</button>');remove.onclick=()=>{bcBadgeRemove(i,b.id);renderSheet();};row.append(remove);}card.append(row);}p.prepend(card);};
 function bcTapServiceGuest(id,r,x,y){const hit=g=>!g.hidden&&x>g.x-18&&x<g.x+18&&y>g.y-g.h-3&&y<g.y+5;const head=r.queue[0];if(head&&head.state==='queue'&&hit(head)&&Math.hypot(head.x-QUEUE_X,head.y-QUEUE_Y)<3){completeOrder(id,head,true);return true;}for(const g of r.guests){if((g.state==='wait'||g.state==='toPick')&&hit(g)){const job=r.jobs.find(j=>j.g===g);if(job){job.p+=.22;tapFx(g.x,g.y-g.h-8);sfx('tap');if(job.p>=1)finishJob(id,job);return true;}}}return false;}
-function bcStaffBlocksService(r,x,y){if(x>QUEUE_X-40&&x<QUEUE_X+40&&y>QUEUE_Y-18&&y<QUEUE_Y+70)return true;return r.guests.some(g=>!g.hidden&&['queue','wait','toPick'].includes(g.state)&&Math.abs(x-g.x)<30&&y>g.y-6&&y<g.y+60);}
+function bcStaffBlocksService(r,x,y){if(x>QUEUE_X-40&&x<QUEUE_X+40&&y>QUEUE_Y-18&&y<QUEUE_Y+70)return true;return !!r?.guests.some(g=>!g.hidden&&['queue','wait','toPick'].includes(g.state)&&Math.abs(x-g.x)<30&&y>g.y-6&&y<g.y+60);}
 function bcStaffIdleSpot(r,p){const width=Math.max(W,...TABLES.map(t=>t.x+42));const points=[];for(let y=Math.max(BAR_BOT+110,340);y<H-20;y+=36)for(const x of [width-24,40,132,224])points.push([x,y]);return points.find(([x,y])=>!bcStaffBlocksService(r,x,y)&&!TABLES.some(t=>Math.abs(x-t.x)<42&&y>t.y-30&&y<t.y+38)&&!Object.values(r.staff).some(other=>other!==p&&Math.hypot(other.x-x,other.y-y)<20))||[width-24,Math.min(H-22,342)];}
 var bcServiceStaffWalk=staffWalk;staffWalk=function(id,r,s,p,dt){if(id!=='main'||!(p.walker||s.role==='Официант'||s.role==='Мойщица'&&p.k===1)||p.job||p.goal)return bcServiceStaffWalk.apply(this,arguments);const badDestination=Number.isFinite(p.tx)&&bcStaffBlocksService(r,p.tx,p.ty),badStop=(!p.walk||s.distract)&&bcStaffBlocksService(r,p.x,p.y);if(badDestination||badStop||p._serviceIdle){const dest=p._serviceIdle||bcStaffIdleSpot(r,p);p._serviceIdle=dest;p.tx=dest[0];p.ty=dest[1];p.home=dest;if(moveTo(p,dest[0],dest[1],hallWalkSpeed(s),dt)){p.walk=false;p.idle=4;p._serviceIdle=null;}return;}const result=bcServiceStaffWalk.apply(this,arguments);if(!p.job&&!p.goal&&bcStaffBlocksService(r,p.tx,p.ty)){const dest=bcStaffIdleSpot(r,p);p.tx=dest[0];p.ty=dest[1];}return result;};window.staffWalk=staffWalk;
 
@@ -16183,8 +16183,29 @@ function w(){ S.w26=S.w26||{own:{}}; S.w26.own=S.w26.own||{}; return S.w26; }
 const living=window.BrewCrewWinterLiving;
 function has(k){ return living.has(S,k); }
 function winterLayout(){
-  return {width:window.W26Width?.()??300,height:H,doorX:DOOR[0],doorY:DOOR[1],
+  return {width:window.W26Width?.()??300,height:H,
     queueX:QUEUE_X,queueY:QUEUE_Y,window:window.W26Window?.(),open:isWorking(),gameMinute:absNow(),tables:TABLES.slice(0,Math.ceil(tableCount(room('main').upg.tables)/2))};
+}
+var winterHall;
+function winterHallRoute(layout){
+  const nav=window.BrewCrewQueueNavigation;
+  const seats=nav.tables();
+  const tables=seats.concat(living.hallObstacles(S,layout));
+  const key=layout.width+'x'+layout.height+'|'+tables.map(t=>t.x+','+t.y).join(';');
+  if(winterHall?.key===key)return winterHall;
+  const left=23,right=layout.width-21,top=BAR_BOT+35,bottom=layout.height-49;
+  const onLeft=seats.filter(t=>t.x<layout.width/2).sort((a,b)=>a.y-b.y);
+  const onRight=seats.filter(t=>t.x>=layout.width/2).sort((a,b)=>b.y-a.y);
+  const targets=[[left,top],...onLeft.map(t=>[t.x,t.y+25]),[left,bottom],
+    [right,bottom],...onRight.map(t=>[t.x,t.y+25]),[right,top]];
+  const stops=[];
+  for(const [x,y] of targets){
+    const point=nav.free(x,y,tables);
+    if(point&&!bcStaffBlocksService(null,point[0],point[1])&&
+       stops.every(p=>Math.hypot(p[0]-point[0],p[1]-point[1])>=12))stops.push(point);
+  }
+  winterHall={key,nav,tables,stops};
+  return winterHall;
 }
 window.W26Tap=(x,y)=>{
   if(!S||!living.tap(S,x,y,winterLayout(),toast,sfx,performance.now()/1000))return false;
@@ -16227,7 +16248,6 @@ var RP={5:['penguin','Пингвин-курьер','Носит доставку 
  46:['bean','На ёлку: золотое зерно','Верхушка вместо звезды'],
  48:['sculpt','Ледяная скульптура кофейни','Тает весь сезон. Пока стоит, средний чек +3%'],
  22:['signDrift','Вывеска «С сугробом»','Снег копится и иногда съезжает вниз'],
- 28:['music','На ёлку: огни в такт музыке','Ёлка мигает в ритм'],
  44:['signIce','Вывеска «Ледяная»','Буквы изо льда, переливаются, по краям иней'],
  50:['globe','Снежный шар и значок «Алмаз»','Шар с твоей кофейней на полке. Скульптура больше не тает. Средний чек +5%']};
 var _szR=szReward; szReward=function(track,n){ if(on()){ var d=(track==='p'?RP:RF)[n]; if(d){ var o={k:'w26', w:d[0], t:d[1], d:d[2], gold:(track==='p'&&n===50)}; if(track==='p'&&n===50){ try{ var fs=sezInfo().finalStyle; if(fs){ o.finalStyle=fs; o.t='Снежный шар, интерьер «'+((INTERIORS[fs]||{}).n||'Зимний гранд')+'» и значок «Алмаз»'; } }catch(e){} } return o; } } return _szR.apply(this,arguments); };
@@ -16281,7 +16301,10 @@ var _ss=sceneSign; sceneSign=function(st,u,now){ var r=_ss.apply(this,arguments)
 /* ---------- сцена ---------- */
 var _sup=sceneUpgradeProps; sceneUpgradeProps=function(st,u,items,now,r){ _sup.apply(this,arguments); try{
   if(!S?.w26||st.outdoor||S.active!=='main') return;
-  living.indoors(ctx,S,r||rt('main'),winterLayout(),items,now);
+  const layout=winterLayout();
+  layout.drawDedChair=window.W26DedChair;
+  layout.drawDedTable=(x,y)=>sceneTable(st,x,y,u.tables,-1);
+  living.indoors(ctx,S,r||rt('main'),layout,items,now);
   if(!winterNow())return;
   if(candlesOn()) items.push({y:9999,f:function(){ drawCandles(now); }});
 }catch(e){} };
@@ -16297,7 +16320,9 @@ var _bt=bubblesTick; bubblesTick=function(dt){ _bt.apply(this,arguments); try{
   const audible=!!AU&&actx?.state==='running'&&soundOn&&prefs.master>0&&prefs.fx>0&&!document.hidden&&!HOOK.quiet;
   if(living.clock(S,Date.now(),audible,sfx))save();
   if(S.active!=='main')return;
-  living.tick(S,rt('main'),winterLayout(),d,sfx);
+  const r=rt('main'),layout=winterLayout();
+  if(layout.open&&(has('yeti')||has('penguin')))layout.hall=winterHallRoute(layout);
+  living.tick(S,r,layout,d,sfx);
   if(!winterNow())return;
   chkT-=d; if(chkT>0) return; chkT=5; var s=w(), td=today();
   if(has('gifts')&&s.giftDay!==td&&!modals.length&&!sheet&&isWorking()){ queueModal({kind:'w26gift'},false); }
@@ -16479,14 +16504,12 @@ var NP={2:['lights','На ёлку: бегущие огни','Разноцвет
  20:['yeti','Йети-стажёр','Ходит по залу с подносом. Новые гости пугаются, постоянные обожают. Гостей +3%'],
  22:['signDrift','Вывеска «С сугробом»','Снег копится и иногда съезжает вниз'],
  25:['cocoa','Какао с зефиром','Открывает сезонный напиток в меню'],
- 28:['music','Граммофон с новогодними пластинками','Огни ёлки мигают в такт'],
  30:['husky','Хаски у кассы','Виляет хвостом и лает, когда подходят гости. Гостей +2%'],
  32:['aurora','Северное сияние за окном','Вечером вместо города сияние. Вечером гостей +5%'],
  35:['frostDeep','Заледеневшее стекло','Более плотный серебристый морозец на стекле'],
  40:['candles','Свечи на столиках','Раз в неделю на час: гостей меньше, средний чек вдвое выше'],
  44:['signIce','Вывеска «Ледяная»','Обычная вывеска с тонким слоем инея по краю'],
  46:['bean','На ёлку: золотое зерно','Верхушка вместо звезды'],
- 48:['sglobe','Снежный шар с твоей кофейней','Снежная миниатюра кофейни на полке'],
  50:['icemachine','Ледяная кофемашина, зимний интерьер и значок «Алмаз»','Вместо обычной кофемашины. Напитки на 10% быстрее, средний чек +5%']};
 /* пустые ступени — мелкие награды */
 var GF=[['money','Премия от поставщика','Деньги в кассу',30000],['traffic','Прогноз: снегопад','Сутки гостей на 10% больше',[1.1,24]],['mood','Горячий чай команде','Настроение всем +8',8],['check','Праздничные цены','Сутки средний чек +8%',[1.08,24]],['money','Чаевые из банки','Деньги в кассу',20000]];
@@ -16501,13 +16524,15 @@ function filler(track,n){
 const currentWinterState=szState;
 szState=function(){
   const z=currentWinterState.apply(this,arguments);
-  if(z.id!=='2026-12'||z.w26PassRevision>=4)return z;
-  if(!(z.w26PassRevision>=3)){
+  if(z.id!=='2026-12'||z.w26PassRevision>=5)return z;
+  const revision=Number(z.w26PassRevision)||0;
+  if(revision<3){
     z.claimed.f=z.claimed.f.filter(n=>![12,30,45].includes(n));
     z.claimed.p=z.claimed.p.filter(n=>![4,35,38].includes(n));
   }
-  z.claimed.p=z.claimed.p.filter(n=>n!==10&&n!==42);
-  z.w26PassRevision=4;
+  if(revision<4)z.claimed.p=z.claimed.p.filter(n=>n!==10&&n!==42);
+  z.claimed.p=z.claimed.p.filter(n=>n!==28&&n!==48);
+  z.w26PassRevision=5;
   return z;
 };
 window.W26N={F:NF,P:NP};
@@ -16523,7 +16548,7 @@ var _a=szApplyUnlock; szApplyUnlock=function(rw,info,silent){ var r=_a.apply(thi
   if(rw.w==='icemachine'){ var inf=info||sezInfo(); badgeAdd('gemАлмаз_'+inf.id,'Алмаз сезона «'+inf.n+'»','Пропуск сезона: ступень 50'); }
   structDirty=true; } }catch(e){} return r; };
 window.szApplyUnlock=szApplyUnlock;
-try{ var _art=bcRewardArt; bcRewardArt=function(rw){ if(rw&&rw.k==='w26'){ var m={penguin:'pet',husky:'pet',cat:'pet',yeti:'staff',ded:'staff',snowball:'boost',candles:'boost',gifts:'cash',mand:'supplies',samovar:'supplies',cocoa:'drink',icemachine:'machine',signDrift:'badge',signIce:'badge',star:'badge',clock:'badge',sglobe:'badge'}[rw.w]||'style';
+try{ var _art=bcRewardArt; bcRewardArt=function(rw){ if(rw&&rw.k==='w26'){ var m={penguin:'pet',husky:'pet',cat:'pet',yeti:'staff',ded:'staff',snowball:'boost',candles:'boost',gifts:'cash',mand:'supplies',samovar:'supplies',cocoa:'drink',icemachine:'machine',signDrift:'badge',signIce:'badge',star:'badge',clock:'badge'}[rw.w]||'style';
   return '<img class="bc-reward-art" src="img/pass-rewards/'+m+'.png" alt="" width="48" height="48" loading="lazy">'; } return _art.apply(this,arguments); }; window.bcRewardArt=bcRewardArt; }catch(e){}
 
 /* ---------- новый напиток ---------- */

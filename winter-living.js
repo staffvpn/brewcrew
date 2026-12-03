@@ -4,9 +4,9 @@ window.BrewCrewWinterLiving = (() => {
   const chimeDay = Date.parse('2026-12-31T00:00:00+03:00');
   const hourMs = 3600000;
   const temporary = new Set(['penguin','yeti','cat','tree','husky','ded']);
-  const retired = new Set(['birds','tv','mand','snowman','sculpt','uniform','doodles','radiator','icicles','fireplace','deer']);
+  const retired = new Set(['birds','tv','mand','snowman','sculpt','uniform','doodles','radiator','icicles','fireplace','deer','music','sglobe']);
   const thumbnails = {penguin:'penguin-thumb',yeti:'yeti-thumb',cat:'cat-thumb',
-    tree:'tree',frost:'frost',frostDeep:'frost',wgarland:'garland',sglobe:'globe',icemachine:'ice-machine',samovar:'samovar',sled:'sled',music:'gramophone',aurora:'aurora',candles:'candles',husky:'husky-thumb',ded:'ded-thumb',clock:'clock-thumb'};
+    tree:'tree',frost:'frost',frostDeep:'frost',wgarland:'garland',icemachine:'ice-machine',samovar:'samovar',sled:'sled',aurora:'aurora',candles:'candles',husky:'husky-thumb',ded:'ded-thumb',clock:'clock-thumb'};
   const root = 'img/w26/living/';
   const atlases = Object.create(null);
   const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -21,8 +21,8 @@ window.BrewCrewWinterLiving = (() => {
   function world(state){
     if(cafe!==state){
       cafe=state;
-      actors={husky:{greet:0,cooldown:0,seen:new WeakSet()}, penguin:{wait:2,leg:0,dist:0},
-        yeti:{wait:2,leg:0,dist:0}, ded:{time:0,smoke:0,next:24}, tree:{fall:0,seen:new WeakSet()}};
+      actors={husky:{greet:0,cooldown:0,seen:new WeakSet()}, penguin:{dist:0},
+        yeti:{dist:0}, ded:{time:0,smoke:0,next:24}, tree:{fall:0,seen:new WeakSet()}};
     }
     return actors;
   }
@@ -61,17 +61,38 @@ window.BrewCrewWinterLiving = (() => {
     dog.x=Math.min(layout.width-24,layout.queueX+37);
     dog.y=layout.queueY-16;
   }
-  function traverse(actor,path,dt,speed,rest){
-    if(actor.x==null){[actor.x,actor.y]=path[0];actor.leg=1;}
-    if(actor.wait>0){actor.wait-=dt;actor.moving=false;return;}
-    const [x,y]=path[actor.leg%path.length],dx=x-actor.x,dy=y-actor.y;
-    const d=Math.hypot(dx,dy),step=Math.min(d,speed*dt);
-    if(d>.5)actor.direction=(Math.round(Math.atan2(dx,dy)*4/Math.PI)+8)%8;
-    actor.moving=step>.01;
-    if(step>0){actor.x+=dx*step/d;actor.y+=dy*step/d;actor.dist+=step;}
-    if(step===d){
-      actor.leg=(actor.leg+1)%path.length;
-      actor.wait=rest(actor.leg);
+  function hallWalk(actor,hall,dt,speed,returnTrip){
+    if(!hall||hall.stops.length<2)return;
+    const {stops,tables,key,nav}=hall;
+    const stride=returnTrip?-1:1;
+    if(actor.hallKey!==key){
+      actor.hallKey=key;
+      actor.leg=returnTrip?stops.length-2:1;
+      actor.route=[];
+      actor.wait=.4;
+      const start=stops[returnTrip?stops.length-1:0];
+      if(actor.x==null||nav.blocked(actor.x,actor.y,tables))[actor.x,actor.y]=start;
+    }
+    actor.moving=false;
+    if(actor.wait>0){actor.wait-=dt;return;}
+    if(!actor.route.length){
+      const [x,y]=stops[actor.leg];
+      actor.leg=(actor.leg+stride+stops.length)%stops.length;
+      actor.route=nav.route(actor.x,actor.y,x,y,tables)||[];
+      if(!actor.route.length){actor.wait=.35;return;}
+    }
+    const [x,y]=actor.route[0],dx=x-actor.x,dy=y-actor.y;
+    const distance=Math.hypot(dx,dy),step=Math.min(distance,speed*dt);
+    if(distance>.01){
+      actor.direction=(Math.round(Math.atan2(dx,dy)*4/Math.PI)+8)%8;
+      actor.x+=dx*step/distance;
+      actor.y+=dy*step/distance;
+      actor.dist+=step;
+      actor.moving=step>.01;
+    }
+    if(step===distance){
+      actor.route.shift();
+      if(!actor.route.length)actor.wait=1.1;
     }
   }
   function tick(state,r,layout,dt,play){
@@ -87,16 +108,8 @@ window.BrewCrewWinterLiving = (() => {
       if(closest&&Math.abs(closest.x-dog.x)>3)dog.flip=closest.x>dog.x;
       if(incoming&&dog.cooldown===0){dog.seen.add(incoming);greet(dog,play);}
     }
-    if(has(state,'penguin')){
-      const x=layout.width-20,door=Math.min(layout.height-21,layout.doorY-6);
-      const aisle=Math.min(door-22,344);
-      traverse(w.penguin,[[x,door],[x-2,aisle],[x-12,layout.queueY+16],[layout.queueX-45,layout.queueY+16],
-        [x-12,layout.queueY+16],[x-2,aisle]],dt,37,leg=>leg===0?2:leg===1?25:leg===4?2:0);
-    }
-    if(has(state,'yeti')){
-      const y=Math.min(layout.height-55,398);
-      traverse(w.yeti,[[132,layout.queueY+23],[132,y],[157,y],[157,layout.queueY+24]],dt,30,()=>1.1);
-    }
+    if(has(state,'penguin'))hallWalk(w.penguin,layout.hall,dt,43,true);
+    if(has(state,'yeti'))hallWalk(w.yeti,layout.hall,dt,46,false);
     if(has(state,'ded')){
       const d=w.ded;
       d.time+=dt;
@@ -111,14 +124,26 @@ window.BrewCrewWinterLiving = (() => {
     }
   }
   function treeSpot(layout){return {x:layout.width/2,y:layout.height-21};}
+  function dedSpot(layout){return {x:Math.round(layout.width*.23),y:layout.height-58};}
+  function sledSpot(tree){return {x:tree.x+66,y:tree.y-1};}
+  function hallObstacles(state,layout){
+    const obstacles=[];
+    const tree=treeSpot(layout);
+    if(has(state,'tree'))obstacles.push({x:tree.x,y:tree.y-13});
+    if(has(state,'sled'))obstacles.push(sledSpot(tree));
+    if(has(state,'ded')){
+      const ded=dedSpot(layout);
+      obstacles.push({x:ded.x-14,y:ded.y});
+    }
+    return obstacles;
+  }
   function indoors(ctx,state,r,layout,items,now){
     const w=world(state);
     const tree=treeSpot(layout);
+    const sled=sledSpot(tree);
     const props=[
       ['samovar','samovar',147,102,24,34],
-      ['music','gramophone',48,53,28,30],
-      ['sglobe','globe',85,53,22,25],
-      ['sled','sled',tree.x+52,tree.y-1,49,32],
+      ['sled','sled',sled.x,sled.y,49,32],
     ];
     if(active()){
       for(const [key,file,x,y,width,height] of props){
@@ -155,15 +180,14 @@ window.BrewCrewWinterLiving = (() => {
     }
     if(layout.open&&has(state,'ded')){
       const d=w.ded;
-      d.x=Math.round(layout.width*.23);d.y=layout.height-58;
+      Object.assign(d,dedSpot(layout));
       items.push({y:d.y-9,f:()=>{
-        shadow(ctx,d.x-18,d.y,19);
-        pose(ctx,'ded-chair',d.x+3,d.y+3,35,41);
+        layout.drawDedChair(d.x+3,d.y-5);
         const smoking=d.smoke>0;
         const frame=smoking?Math.floor((12-d.smoke)*5):Math.min(8,Math.floor((d.time%10)*5));
         pose(ctx,smoking?'ded-smoke':'ded-tea',d.x,d.y,57,58,
           {count:9,frame:smoking?frame:frame===8?0:frame,flip:true,animated:true});
-        pose(ctx,'ded-table',d.x-24,d.y+5,48,29);
+        layout.drawDedTable(d.x-24,d.y-2);
       }});
     }
   }
@@ -173,25 +197,27 @@ window.BrewCrewWinterLiving = (() => {
   }
   function drawTree(ctx,state,x,y,fall,now){
     const o=state.w26.own;
-    shadow(ctx,x,y,18);
-    pose(ctx,'tree',x,y,90,111);
-    if(o.garland||o.lights||o.music){
+    const size=1.28;
+    const ornament=(name,dx,dy,w,h,opts)=>pose(ctx,name,x+dx*size,y+dy*size,w*size,h*size,opts);
+    shadow(ctx,x,y,23);
+    ornament('tree',0,0,90,111);
+    if(o.garland||o.lights){
       const step=motionPreference.matches?0:Math.floor(now*6);
       for(const [row,span] of [[-.73,16],[-.61,28],[-.49,36],[-.37,47]]){
         for(let i=0;i<6;i++){
           const a=i/5;
-          pose(ctx,'bulbs',x+(a-.5)*span,y+row*108+Math.sin(a*Math.PI)*3,4,6,
-            {count:5,frame:o.lights||o.music?(i+step)%5:1,alpha:(i+step)%3===0?1:.64});
+          ornament('bulbs',(a-.5)*span,row*108+Math.sin(a*Math.PI)*3,4,6,
+            {count:5,frame:o.lights?(i+step)%5:1,alpha:(i+step)%3===0?1:.64});
         }
       }
     }
     if(o.balls)[[-10,-49],[4,-72],[14,-56],[-17,-36],[18,-38]].forEach(([dx,dy],i)=>{
-      pose(ctx,'balls',x+dx,y+dy,7,10,{count:3,frame:i%3});
+      ornament('balls',dx,dy,7,10,{count:3,frame:i%3});
     });
     if(o.cuptoys)[[1,-65],[-9,-46],[9,-34]].forEach(([dx,dy],i)=>{
-      pose(ctx,'ornaments',x+dx,y+dy,10,13,{count:3,frame:i});
+      ornament('ornaments',dx,dy,10,13,{count:3,frame:i});
     });
-    if(o.bean||o.star)pose(ctx,o.bean?'bean':'star',x,y-106,16,19);
+    if(o.bean||o.star)ornament(o.bean?'bean':'star',0,-106,16,19);
     if(o.gifts){
       const opened=o.gifts&&state.w26.giftDay===new Date(Date.now()+3*hourMs).toISOString().slice(0,10);
       pose(ctx,opened?'gifts-open':'gifts',x-24,y-1,33,24);
@@ -235,9 +261,11 @@ window.BrewCrewWinterLiving = (() => {
     }
     ctx.restore();
   }
+  function catSpot(g){return {x:g.ox+g.ow*.51,y:g.oy+g.oh+5};}
   function cat(ctx,state,geo){
     if(!active()||!state||state.active!=='main'||!has(state,'cat'))return;
-    pose(ctx,'cat',geo.ox+geo.ow*.51,geo.oy+geo.oh+1,23,14,
+    const {x,y}=catSpot(geo);
+    pose(ctx,'cat',x,y,23,14,
       {frame:0,animated:true});
   }
   function tap(state,x,y,layout,message,play){
@@ -253,7 +281,9 @@ window.BrewCrewWinterLiving = (() => {
       else message('Дед: «Чай хороший. Дай допить».');
       return true;
     }
-    if(g&&has(state,'cat')&&Math.abs(x-(g.ox+g.ow*.51))<20&&y>g.oy+g.oh-15&&y<g.oy+g.oh+4){
+    if(g&&has(state,'cat')){
+      const cat=catSpot(g);
+      if(Math.abs(x-cat.x)>=20||y<=cat.y-16||y>=cat.y+3)return false;
       message('Кот на подоконнике довольно мурчит');
       play('w26purr');
       const day=new Date(Date.now()+3*hourMs).toISOString().slice(0,10);
@@ -285,7 +315,7 @@ window.BrewCrewWinterLiving = (() => {
     return {husky:has(state,'husky')?w.husky:null,yeti:has(state,'yeti')?w.yeti:null,
       pen:has(state,'penguin')?w.penguin:null,ded:has(state,'ded')?w.ded:null};
   }
-  return {active,has,garland,frost,pose,tick,indoors,windowObjects,cat,tap,chimeCue,clock,positions,
+  return {active,has,garland,frost,pose,tick,indoors,windowObjects,cat,tap,chimeCue,clock,positions,hallObstacles,
     thumbnail:key=>thumbnails[key]?root+thumbnails[key]+'.png?v=3':null,
     isTemporary:key=>temporary.has(key)};
 })();
