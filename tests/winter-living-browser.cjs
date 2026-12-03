@@ -53,10 +53,16 @@ async function main(){
       while(modals.length)closeModal();
       S.hours={open:0,close:24};S.gm=12*60;S.isOpen=true;S.closedUntil=0;
       const z=szState();
-      z.w26PassRevision=2;z.claimed={f:[5,12,30,45],p:[4,14,35,38]};
+      z.w26PassRevision=2;z.claimed={f:[5,12,30,45],p:[4,10,14,35,38,42]};
       szState();
       if(z.claimed.f.join()!=='5'||z.claimed.p.join()!=='14')throw Error('Incorrect pass migration');
-      const forbidden=['birds','tv','mand','snowman','sculpt','uniform','doodles','radiator'];
+      z.w26PassRevision=3;z.claimed={f:[5,12],p:[4,10,14,38,42]};
+      szState();
+      if(z.claimed.f.join()!=='5,12'||z.claimed.p.join()!=='4,14,38')throw Error('Incorrect current-pass migration');
+      S.w26=S.w26||{own:{}};
+      Object.assign(S.w26.own,{fireplace:true,deer:true});
+      if(['fireplace','deer'].some(key=>BrewCrewWinterLiving.has(S,key)))throw Error('Retired reward still equipped');
+      const forbidden=['birds','tv','mand','snowman','sculpt','uniform','doodles','radiator','fireplace','deer'];
       for(const track of ['f','p'])for(let n=1;n<=50;n++){
         const reward=szReward(track,n);
         if(forbidden.includes(reward.w)||reward.x==='staffhat')throw Error('Retired reward on '+track+n);
@@ -76,11 +82,11 @@ async function main(){
     if(process.env.BC_TEST_CAPTURE_DIR)await canvas.screenshot({path:process.env.BC_TEST_CAPTURE_DIR+'/tree.png',style:pictureStyle});
 
     await page.evaluate(()=>{
-      for(const [track,tiers] of [['f',[5,10,12,20,25,40,50]],['p',[2,6,14,20,30,42]]]){
+      for(const [track,tiers] of [['f',[5,10,12,20,25,35,40,50]],['p',[2,6,10,14,20,30,42]]]){
         for(const n of tiers){const err=szClaim(track,n,true);if(err)throw Error(err);}
       }
     });
-    await page.waitForFunction(()=>['tree','garland','frost','ded-table','balls','bulbs','star','husky','yeti','penguin','ded-tea','cat','deer','clock']
+    await page.waitForFunction(()=>['tree','sled','garland','frost','ded-table','balls','bulbs','star','husky','yeti','penguin','ded-tea','cat','clock']
       .every(name=>winterDraws[name]));
     await page.waitForFunction(()=>winterDraws.penguin.frames.length>=3&&winterDraws.yeti.frames.length>=3
       &&winterDraws.penguin.rows.length>=2&&winterDraws.yeti.rows.length>=2);
@@ -88,10 +94,13 @@ async function main(){
       const live=BrewCrewWinterLiving,p=W26POS();
       return {dog:p.husky.x-QUEUE_X,dogY:p.husky.y-QUEUE_Y,yeti:winterDraws.yeti.h,
         ownTable:p.ded.y===H-58, centered:Math.abs(winterDraws.tree.center-((W26Width()/2)-OX)*scale)<2,
+        sledOffset:(winterDraws.sled.center-winterDraws.tree.center)/scale,
+        retiredPainted:!!(winterDraws.fireplace||winterDraws.deer),
         close:live.active(Date.parse('2027-02-01T00:00:00+03:00'),true)};
     });
     assert.equal(placement.dog,37);assert.equal(placement.dogY,-16);
-    assert(placement.yeti>=65&&placement.ownTable&&placement.centered&&!placement.close,JSON.stringify(placement));
+    assert(placement.yeti>=89&&placement.ownTable&&placement.centered&&!placement.close,JSON.stringify(placement));
+    assert(Math.abs(placement.sledOffset-52)<2&&!placement.retiredPainted,JSON.stringify(placement));
 
     const events=await page.evaluate(()=>{
       const live=BrewCrewWinterLiving,r=rt('main'),p=W26POS();
@@ -145,14 +154,14 @@ async function main(){
     });
     await page.waitForFunction(()=>winterDraws.clock);
     const end=await page.evaluate(()=>{
-      const keys=['tree','yeti','penguin','husky','cat','ded','deer'];
+      const keys=['tree','yeti','penguin','husky','cat','ded'];
       return {painted:Object.keys(winterDraws),expired:keys.every(k=>!BrewCrewWinterLiving.has(S,k)),
         owned:keys.every(k=>S.w26.own[k])};
     });
     assert.deepEqual(end,{painted:['clock'],expired:true,owned:true});
     assert.deepEqual(badAssets,[]);
     assert.deepEqual(errors,[]);
-    console.log('PASS: new bare fir, layered decorations, walking penguin and taller Yeti, register-side husky greeting, reserved seat with recurring smoking, real-time clock and February expiration.');
+    console.log('PASS: retired rewards and claim migration, sled next to the fir, larger walking Yeti, husky greeting, recurring smoking, real-time clock and February expiration.');
   }finally{await browser.close();}
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

@@ -8,7 +8,7 @@
 <script src="legal-gate.js"></script>
 <script src="save-manager.js"></script>
 <script src="cash-journal.js"></script>
-<script src="winter-living.js?v=3"></script>
+<script src="winter-living.js?v=4"></script>
 <script src="badge-art.js"></script>
 <script src="luxury-interiors.js"></script>
 <script src="luxury-decor.js"></script>
@@ -5797,7 +5797,6 @@ function simRoom(id, dt){
     if(j.by){ const b = S.staff.find(s=>s.id===j.by); sp = staffSpeed(b) * (j.cook ? 1 + 0.2*((S.kitchen||{}).tier||0) : 1); if(r.staff[j.by]) r.staff[j.by].prog = j.p; }
     else if(!baristas.length && r.jobs.indexOf(j)===0) sp = 0.25; else continue;
     if(rm.broken.machine && j.coffee) sp = 0;
-    if(j.courier&&window.BrewCrewWinterLiving.has(S,'deer'))sp*=1.1;
     j.p += dt * sp * (j.cook ? 1 : (1+0.15*rm.upg.machine)) / 5;
     if(j.p >= 1){ if(j.cook){ j.ready = true; if(r.staff[j.by]) r.staff[j.by].prog = 0; j.by = null; j.hand = 0; } else finishJob(id, j); }
   }
@@ -12349,7 +12348,7 @@ window.sceneWall=function(st,id,u,now){
   street(now); themeStreet(E,now);
   const winter=window.BrewCrewWinterLiving;
   const glass=winGeom();
-  winter.windowObjects(ctx,S,glass,now);
+  winter.windowObjects(ctx,S,glass);
   wallDecor(now); themeWallProps(E,now); bcDrawLuxuryDecorProps(now);
   backBar(u,now); themeBack(E,now);
   winter.cat(ctx,S,glass,now);
@@ -16469,13 +16468,12 @@ var NF={1:['tree','Ёлка у входа','Пышная ель на низко�
  15:['samovar','Самовар «Чай для своих»','На задней стойке, с паром. Каждый день настроение команды +3'],
  20:['cuptoys','На ёлку: кофейные игрушки','Чашка, турка и кофейное зерно'],
  25:['ded','Дед в тулупе','Пьёт чай за отдельным столиком под столами зала и иногда закуривает. Тапни, чтобы сделать замечание. Средний чек +3%'],
- 35:['sled','Санки у двери','Кто-то приехал на них и ушёл пешком. Дети тянут родителей зайти: гостей +2%'],
+ 35:['sled','Санки у ёлки','Кто-то приехал на них и ушёл пешком. Гостей +2%'],
  40:['star','На ёлку: звезда','Звезда на верхушку'],
  50:['clock','Часы с курантами и значок «Пережил зиму»','На стене. 31 декабря бьют в начале каждого реального часа и в 00:00. В этот день гостей +10%']};
 var NP={2:['lights','На ёлку: бегущие огни','Разноцветные огни бегут по кругу'],
  6:['penguin','Пингвин-курьер','Ходит по залу с коробкой доставки. Рейтинг доставки не падает'],
  8:['snowball','Снежки','Раз в день кидай снежок в кофейню из своей лиги'],
- 10:['fireplace','Камин','У стены, живой огонь и искры. Гости ждут на 8% дольше'],
  14:['cat','Кот на подоконнике','Спит на подоконнике. Тапни по коту. Первое мурлыканье за день даёт +2 к настроению'],
  16:['gifts','Подарки под ёлкой','Раз в день открываешь подарок со случайным бонусом'],
  20:['yeti','Йети-стажёр','Ходит по залу с подносом. Новые гости пугаются, постоянные обожают. Гостей +3%'],
@@ -16486,7 +16484,6 @@ var NP={2:['lights','На ёлку: бегущие огни','Разноцвет
  32:['aurora','Северное сияние за окном','Вечером вместо города сияние. Вечером гостей +5%'],
  35:['frostDeep','Заледеневшее стекло','Более плотный серебристый морозец на стекле'],
  40:['candles','Свечи на столиках','Раз в неделю на час: гостей меньше, средний чек вдвое выше'],
- 42:['deer','Олень с санями за окном','Стоит на улице и заглядывает в окно. Заказы с доставкой готовятся на 10% быстрее'],
  44:['signIce','Вывеска «Ледяная»','Обычная вывеска с тонким слоем инея по краю'],
  46:['bean','На ёлку: золотое зерно','Верхушка вместо звезды'],
  48:['sglobe','Снежный шар с твоей кофейней','Снежная миниатюра кофейни на полке'],
@@ -16504,11 +16501,13 @@ function filler(track,n){
 const currentWinterState=szState;
 szState=function(){
   const z=currentWinterState.apply(this,arguments);
-  if(z.id!=='2026-12'||z.w26PassRevision===3)return z;
-  // Reopen only levels whose rewards were replaced. All other claims keep their place.
-  z.claimed.f=z.claimed.f.filter(n=>![12,30,45].includes(n));
-  z.claimed.p=z.claimed.p.filter(n=>![4,35,38].includes(n));
-  z.w26PassRevision=3;
+  if(z.id!=='2026-12'||z.w26PassRevision>=4)return z;
+  if(!(z.w26PassRevision>=3)){
+    z.claimed.f=z.claimed.f.filter(n=>![12,30,45].includes(n));
+    z.claimed.p=z.claimed.p.filter(n=>![4,35,38].includes(n));
+  }
+  z.claimed.p=z.claimed.p.filter(n=>n!==10&&n!==42);
+  z.w26PassRevision=4;
   return z;
 };
 window.W26N={F:NF,P:NP};
@@ -16524,7 +16523,7 @@ var _a=szApplyUnlock; szApplyUnlock=function(rw,info,silent){ var r=_a.apply(thi
   if(rw.w==='icemachine'){ var inf=info||sezInfo(); badgeAdd('gemАлмаз_'+inf.id,'Алмаз сезона «'+inf.n+'»','Пропуск сезона: ступень 50'); }
   structDirty=true; } }catch(e){} return r; };
 window.szApplyUnlock=szApplyUnlock;
-try{ var _art=bcRewardArt; bcRewardArt=function(rw){ if(rw&&rw.k==='w26'){ var m={penguin:'pet',husky:'pet',cat:'pet',deer:'pet',yeti:'staff',ded:'staff',snowball:'boost',candles:'boost',gifts:'cash',mand:'supplies',samovar:'supplies',cocoa:'drink',icemachine:'machine',signDrift:'badge',signIce:'badge',star:'badge',clock:'badge',sglobe:'badge'}[rw.w]||'style';
+try{ var _art=bcRewardArt; bcRewardArt=function(rw){ if(rw&&rw.k==='w26'){ var m={penguin:'pet',husky:'pet',cat:'pet',yeti:'staff',ded:'staff',snowball:'boost',candles:'boost',gifts:'cash',mand:'supplies',samovar:'supplies',cocoa:'drink',icemachine:'machine',signDrift:'badge',signIce:'badge',star:'badge',clock:'badge',sglobe:'badge'}[rw.w]||'style';
   return '<img class="bc-reward-art" src="img/pass-rewards/'+m+'.png" alt="" width="48" height="48" loading="lazy">'; } return _art.apply(this,arguments); }; window.bcRewardArt=bcRewardArt; }catch(e){}
 
 /* ---------- новый напиток ---------- */
@@ -16535,7 +16534,7 @@ var _mm=modMul; modMul=function(k){ var m=_mm.apply(this,arguments); try{ if(!S|
   if(k==='traffic'){ if(has('sled')) m*=1.02; if(has('aurora')&&evening()) m*=1.05; if(has('clock')){ var d=new Date(Date.now()+3*3600000); if(d.getUTCMonth()===11&&d.getUTCDate()===31) m*=1.1; } }
   if(k==='check'&&has('icemachine'))m*=1.05; }catch(e){} return m; };
 var _ss=staffSpeed; staffSpeed=function(s){ var v=_ss.apply(this,arguments); try{ if(s&&s.role==='Бариста'&&has('icemachine')) v*=1.1; }catch(e){} return v; };
-var _sg=spawnGuest; spawnGuest=function(id){ var r=_sg.apply(this,arguments); try{ if(S.w26&&winterNow()){ var gs=rt(id).guests, g=gs[gs.length-1]; if(g&&!g._w26&&g.patience<900){ g._w26=1; var f=1; if(has('fireplace')) f*=1.08; if(has('wgarland')&&evening()) f*=1.03; g.patience*=f; } } }catch(e){} return r; };
+var _sg=spawnGuest; spawnGuest=function(id){ var r=_sg.apply(this,arguments); try{ if(S.w26&&winterNow()){ var gs=rt(id).guests, g=gs[gs.length-1]; if(g&&!g._w26&&g.patience<900){ g._w26=1; if(has('wgarland')&&evening()) g.patience*=1.03; } } }catch(e){} return r; };
 var _cd=closeDay; closeDay=function(){ var r=_cd.apply(this,arguments); try{ if(S.w26&&winterNow()){ var cs=S.staff.filter(function(x){ return !x.isYou; }), add=(has('samovar')?3:0);
   if(add) cs.forEach(function(x){ x.mood=Math.min(100,(x.mood||60)+add); });
   } }catch(e){} return r; };

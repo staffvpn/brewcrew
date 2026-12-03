@@ -3,10 +3,10 @@ window.BrewCrewWinterLiving = (() => {
   const ends = Date.parse('2027-02-01T00:00:00+03:00');
   const chimeDay = Date.parse('2026-12-31T00:00:00+03:00');
   const hourMs = 3600000;
-  const temporary = new Set(['penguin','yeti','cat','deer','tree','husky','ded']);
-  const retired = new Set(['birds','tv','mand','snowman','sculpt','uniform','doodles','radiator','icicles']);
-  const thumbnails = {penguin:'penguin-thumb',yeti:'yeti-thumb',cat:'cat-thumb',deer:'deer-thumb',
-    tree:'tree',frost:'frost',frostDeep:'frost',wgarland:'garland',sglobe:'globe',fireplace:'fireplace',icemachine:'ice-machine',samovar:'samovar',sled:'sled',music:'gramophone',aurora:'aurora',candles:'candles',husky:'husky-thumb',ded:'ded-thumb',clock:'clock-thumb'};
+  const temporary = new Set(['penguin','yeti','cat','tree','husky','ded']);
+  const retired = new Set(['birds','tv','mand','snowman','sculpt','uniform','doodles','radiator','icicles','fireplace','deer']);
+  const thumbnails = {penguin:'penguin-thumb',yeti:'yeti-thumb',cat:'cat-thumb',
+    tree:'tree',frost:'frost',frostDeep:'frost',wgarland:'garland',sglobe:'globe',icemachine:'ice-machine',samovar:'samovar',sled:'sled',music:'gramophone',aurora:'aurora',candles:'candles',husky:'husky-thumb',ded:'ded-thumb',clock:'clock-thumb'};
   const root = 'img/w26/living/';
   const atlases = Object.create(null);
   const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -113,12 +113,12 @@ window.BrewCrewWinterLiving = (() => {
   function treeSpot(layout){return {x:layout.width/2,y:layout.height-21};}
   function indoors(ctx,state,r,layout,items,now){
     const w=world(state);
+    const tree=treeSpot(layout);
     const props=[
       ['samovar','samovar',147,102,24,34],
       ['music','gramophone',48,53,28,30],
       ['sglobe','globe',85,53,22,25],
-      ['sled','sled',layout.width-43,layout.height-52,49,32],
-      ['fireplace','fireplace',layout.width-28,263,51,55],
+      ['sled','sled',tree.x+52,tree.y-1,49,32],
     ];
     if(active()){
       for(const [key,file,x,y,width,height] of props){
@@ -134,7 +134,7 @@ window.BrewCrewWinterLiving = (() => {
     }
     if(!active())return;
     if(has(state,'tree')){
-      const {x,y}=treeSpot(layout);
+      const {x,y}=tree;
       items.push({y:y-32,f:()=>drawTree(ctx,state,x,y,w.tree.fall,now)});
     }
     if(has(state,'husky')){
@@ -151,7 +151,7 @@ window.BrewCrewWinterLiving = (() => {
     }
     if(layout.open&&has(state,'yeti')&&w.yeti.x!=null){
       const y=w.yeti;
-      items.push({y:y.y,f:()=>drawWalker(ctx,'yeti',y,83,82,7,4.2)});
+      items.push({y:y.y,f:()=>drawWalker(ctx,'yeti',y,105,104,7,5.3)});
     }
     if(layout.open&&has(state,'ded')){
       const d=w.ded;
@@ -168,7 +168,7 @@ window.BrewCrewWinterLiving = (() => {
     }
   }
   function drawWalker(ctx,name,p,width,height,count,stride){
-    shadow(ctx,p.x,p.y,name==='yeti'?17:8);
+    shadow(ctx,p.x,p.y,name==='yeti'?21:8);
     pose(ctx,name,p.x,p.y,width,height,{count,rows:8,row:p.direction||0,frame:p.moving?Math.floor(p.dist/stride):0,animated:true});
   }
   function drawTree(ctx,state,x,y,fall,now){
@@ -198,7 +198,7 @@ window.BrewCrewWinterLiving = (() => {
     }
     if(fall>0&&!motionPreference.matches)pose(ctx,'needles',x-16,y-20*fall,16,15,{alpha:Math.min(1,fall*2)});
   }
-  function windowObjects(ctx,state,geo,now){
+  function windowObjects(ctx,state,geo){
     if(!active()||!state||state.active!=='main')return;
     const {ox,oy,ow,oh}=geo;
     if(has(state,'aurora')&&state.gm>=18*60){
@@ -206,11 +206,6 @@ window.BrewCrewWinterLiving = (() => {
       if(sky)ctx.drawImage(sky,ox,oy,ow,oh);
     }
     if(has(state,'frost')||has(state,'frostDeep'))frost(ctx,ox,oy,ow,oh,has(state,'frostDeep')?.84:.68);
-    if(has(state,'deer')){
-      ctx.save();ctx.beginPath();ctx.rect(ox,oy,ow,oh);ctx.clip();
-      pose(ctx,'deer',ox+ow*.63,oy+oh*.92,ow*.91,oh*.72,{count:7,frame:Math.floor(now*3),animated:true});
-      ctx.restore();
-    }
   }
   function frost(ctx,x,y,w,h,alpha=.72){
     const art=image('frost');
