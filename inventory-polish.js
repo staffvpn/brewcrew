@@ -1,20 +1,200 @@
-/* One inventory for season rewards, supplier deliveries and badge placement. Preview only. */
-(function(){'use strict';if(!window.BrewCrewLab)return;let filter='all';
+/* Inventory categories, supplier deliveries and badge placement in the Admin preview. */
+(function(){
+'use strict';
+if(!window.BrewCrewLab)return;
+let filter='rewards', choosingBadge=null;
+const categories=[['items','Предметы'],['rewards','Награды'],['badges','Значки']];
 const n=(tag,cls,text)=>{const e=document.createElement(tag);e.className=cls||'';if(text!==undefined)e.textContent=text;return e;};
 function button(text,fn,cls=''){const b=n('button','btn '+cls,text);b.type='button';b.onclick=fn;return b;}
 function img(path,alt){const im=n('img');im.src=path;im.alt=alt;im.loading='lazy';return im;}
 function refresh(){save();renderHud();renderSheet();}
-const oldAttention=attention;attention=function(){const rows=oldAttention.apply(this,arguments).filter(r=>r[0]!=='inv'),count=(S?.inv||[]).filter(it=>it.k!=='supplier').length;if(count)rows.push(['inv','В инвентаре наград: '+count,false]);return rows;};
-const oldUse=invUse;invUse=function(uid){const item=(S.inv||[]).find(i=>i.uid===uid);if(item?.source==='supplier'&&['money','xp'].includes(item.k)){const r=BrewCrewSupplier.useReward(uid);return r.ok?null:r.error;}return oldUse.apply(this,arguments);};
-const oldInventory=renderInv;renderInv=function(p){BrewCrewSupplier.state();const legacy=n('div');oldInventory(legacy);const root=n('section','bc-inventory');root.append(n('p','d','Награды поставщиков и пропуска, предметы и значки. Всё сохраняется здесь — выбирай, когда применить.'));const tabs=n('nav','bc-inv-tabs');for(const [id,label]of [['all','Всё'],['items','Предметы'],['rewards','Награды'],['badges','Значки']]){const b=button(label,()=>{filter=id;renderSheet();},filter===id?'on':'ghost');b.dataset.inventoryTab=id;b.setAttribute('aria-pressed',String(filter===id));tabs.append(b);}root.append(tabs);
- const itemSection=n('section','bc-inv-section');itemSection.dataset.inventorySection='items';itemSection.append(n('h3','','Предметы'));const rewardSection=n('section','bc-inv-section');rewardSection.dataset.inventorySection='rewards';rewardSection.append(n('h3','','Награды для применения'));
- for(const it of S.inv||[]){const permanent=it.k==='supplier',item=permanent?BrewCrewSupplier.rules.items.find(i=>i.id===it.item):null,card=n('article','card bc-inv-card');card.dataset.inventoryUid=String(it.uid);if(permanent)card.dataset.supplierInventory=it.item;else card.dataset.inventoryKind=it.k;const text=n('div','bc-inv-copy');text.append(n('span','bc-inv-source',it.source==='supplier'?'Поставки':it.track==='p'||/сезон|пропуск/i.test(it.src||'')?'Сезонный пропуск':it.src||'Награда'),n('b','',permanent?item?.name||it.t:it.source==='supplier'&&it.k==='money'?'Валюта · +'+Number(it.v).toLocaleString('ru-RU')+' ₽':it.source==='supplier'&&it.k==='xp'?'Опыт · +'+it.v:invText(it)));if(it.d)text.append(n('p','d',it.d));
- if(permanent&&item){card.append(img(item.image,item.name),text,button('Разместить',()=>BrewCrewSupplier.inspect(it.item)));itemSection.append(card);}else{const icon=it.k==='money'?'img/supplier/cash.png':it.k==='xp'?'img/supplier/xp.png':null;if(icon)card.append(img(icon,it.k==='money'?'Игровые рубли':'Опыт'));card.append(text,button('Применить',()=>{const err=invUse(it.uid);if(err)toast(err);else toast('Награда применена');refresh();}));(it.k==='item'?itemSection:rewardSection).append(card);}}
- const seasonal=decorOwned().filter(it=>['pled','garland','tree','plaque','mug30'].includes(it.id));for(const it of seasonal){const d=decorDef(it.id),card=n('article','card bc-inv-card bc-season-inventory');card.dataset.seasonItem=it.id;const text=n('div','bc-inv-copy');text.append(n('span','bc-inv-source','Сезонный пропуск'),n('b','',it.id==='plaque'?'Табличка «Ветеран сезона»':d.n),n('p','d',it.id==='plaque'?'Награда за 50-ю ступень пропуска. Размещается на стене.':d.d));const hidden=!!S.c?.hiddenSeason?.[it.id];card.append(text,button(hidden?'Показать':'Убрать из зала',()=>{S.c.hiddenSeason=S.c.hiddenSeason||{};S.c.hiddenSeason[it.id]=!hidden;structDirty=true;refresh();},'ghost'));itemSection.append(card);}if(S.goldMachine){const card=n('article','card bc-inv-card bc-inv-gold');card.append(img('img/season-gold-machine.png','Золотая кофемашина'),n('b','','Золотая кофемашина · пропуск'),button('Поставить',()=>{S.skinOwned=S.skinOwned||{};S.skinOwned['mach:m_season_gold']=1;S.skin=S.skin||{};S.skin.mach='m_season_gold';applySkins();refresh();}));itemSection.append(card);}
- const seals=n('div','card bc-inv-seals','Печати поставщика: '+BrewCrewSupplier.state().seals);seals.append(button('Выбрать предмет за печати',()=>BrewCrewSupplier.open(),'ghost'));rewardSection.append(seals);
- if(itemSection.children.length===1)itemSection.append(n('p','empty','Пока нет предметов. Они появятся из мешков и пропуска.'));if(rewardSection.children.length===2)rewardSection.insertBefore(n('p','empty','Все полученные награды уже применены.'),seals);
- const badges=n('section','bc-inv-section bc-inv-badges');badges.dataset.inventorySection='badges';badges.append(n('h3','','Значки · '+(S.badgeList||[]).length));const manager=n('section','card bc-inv-slots');manager.append(n('b','','Значки над полкой · '+bcBadgeSlots().filter(Boolean).length+'/3'),n('p','d','Выбери значок для каждого места. Если он уже надет, значки поменяются местами.'));const slots=n('div','bc-inv-slot-grid');for(let slot=0;slot<3;slot++){const cell=n('div','bc-inv-slot');cell.dataset.badgeSlot=String(slot);const id=bcBadgeSlots()[slot],badge=(S.badgeList||[]).find(b=>b.id===id);cell.append(n('span','','Место '+(slot+1)));if(badge){const art=n('div','bc-inv-slot-art');art.innerHTML=BrewCrewBadgeArt.art(badge);cell.append(art);}else cell.append(n('div','bc-inv-slot-empty','—'));const select=n('select');select.setAttribute('aria-label','Значок на месте '+(slot+1));const empty=n('option','','Не показывать');empty.value='';select.append(empty);for(const b of S.badgeList||[]){const o=n('option','',b.n);o.value=b.id;select.append(o);}select.value=id||'';select.onchange=()=>{if(select.value)bcBadgeChoose(select.value,slot);else bcBadgeRemove(slot);refresh();};cell.append(select);if(badge)cell.append(button('О значке',()=>bcBadgeOpen(badge.id),'ghost'));slots.append(cell);}manager.append(slots);badges.append(manager);const list=legacy.querySelector('.badges');if(list)badges.append(list);if(!S.badgeList?.length)badges.append(n('p','empty','Значки появляются из пропуска, достижений и наград.'));
- for(const [id,section]of [['items',itemSection],['rewards',rewardSection],['badges',badges]]){section.hidden=filter!=='all'&&filter!==id;root.append(section);}p.append(root);};
+function showCategory(id){
+  filter=id;
+  choosingBadge=null;
+  renderSheet();
+  const panel=document.querySelector('#panel');
+  panel.scrollTop=0;
+  panel.querySelector('[aria-pressed="true"][data-inventory-tab]')?.focus({preventScroll:true});
+}
+function card(title,source,description,art){
+  const root=n('article','card bc-inv-card'),copy=n('div','bc-inv-copy');
+  copy.append(n('span','bc-inv-source',source),n('b','',title));
+  if(description)copy.append(n('p','d',description));
+  if(art)root.append(art);
+  root.append(copy);
+  return root;
+}
+const oldAttention=attention;
+attention=function(){const rows=oldAttention.apply(this,arguments).filter(r=>r[0]!=='inv'),count=(S?.inv||[]).filter(it=>it.k!=='supplier').length;if(count)rows.push(['inv','В инвентаре наград: '+count,false]);return rows;};
+const oldUse=invUse;
+invUse=function(uid){const item=(S.inv||[]).find(i=>i.uid===uid);if(item?.source==='supplier'&&['money','xp'].includes(item.k)){const r=BrewCrewSupplier.useReward(uid);return r.ok?null:r.error;}return oldUse.apply(this,arguments);};
+
+function renderStoredRewards(items,rewards){
+  for(const it of S.inv||[]){
+    const permanent=it.k==='supplier';
+    const item=permanent?BrewCrewSupplier.rules.items.find(i=>i.id===it.item):null;
+    const source=it.source==='supplier'?'Поставки':it.track==='p'||/сезон|пропуск/i.test(it.src||'')?'Сезонный пропуск':it.src||'Награда';
+    const icon=it.k==='money'?'cash':it.k==='xp'?'xp':null;
+    const title=item?.name||(it.source==='supplier'&&it.k==='money'?'Валюта · +'+fmt(it.v)+' ₽':invText(it));
+    const row=card(title,source,it.d,item?img(item.image,''):icon?img('img/supplier/'+icon+'.png',''):null);
+    row.dataset.inventoryUid=String(it.uid);
+    if(item){
+      row.dataset.supplierInventory=it.item;
+      row.append(button('Разместить',()=>BrewCrewSupplier.inspect(it.item)));
+      items.append(row);
+      continue;
+    }
+    row.dataset.inventoryKind=it.k;
+    row.append(button('Применить',()=>{const err=invUse(it.uid);if(err)toast(err);else toast('Награда применена');refresh();}));
+    (it.k==='item'?items:rewards).append(row);
+  }
+}
+
+function renderDecoration(items){
+  const seasonal=decorOwned().filter(it=>['pled','garland','tree','plaque','mug30'].includes(it.id));
+  for(const it of seasonal){
+    const d=decorDef(it.id),hidden=!!S.c?.hiddenSeason?.[it.id];
+    const row=card(it.id==='plaque'?'Табличка «Ветеран сезона»':d.n,'Сезонный пропуск',d.d);
+    row.dataset.seasonItem=it.id;
+    row.append(button(hidden?'Показать':'Убрать из зала',()=>{
+      S.c.hiddenSeason=S.c.hiddenSeason||{};
+      S.c.hiddenSeason[it.id]=!hidden;
+      structDirty=true;
+      refresh();
+    },'ghost'));
+    items.append(row);
+  }
+  if(S.goldMachine){
+    const row=card('Золотая кофемашина','Сезонный пропуск','',img('img/season-gold-machine.png',''));
+    row.append(button('Поставить',()=>{S.skinOwned['mach:m_season_gold']=1;S.skin=S.skin||{};S.skin.mach='m_season_gold';applySkins();refresh();}));
+    items.append(row);
+  }
+}
+
+function renderWinterCollection(items,rewards){
+  const winter=window.W26N;
+  if(!winter)return;
+  const season='2026-12';
+  const claims=(S.sz?.id===season?S.sz:S.szHist?.find(z=>z.id===season))?.claimed;
+  const live=window.BrewCrewWinterLiving;
+  const applied=new Map();
+  for(const track of ['f','p']){
+    const claimed=new Set(claims?.[track]);
+    for(let tier=1;tier<=SZ_TIERS;tier++){
+      const rw=winter.reward(track,tier);
+      if(rw.k==='w26x'){
+        if(!claimed.has(tier))continue;
+        const key=JSON.stringify([rw.x,rw.t,rw.d,rw.v]);
+        if(!applied.has(key))applied.set(key,{reward:rw,count:0});
+        applied.get(key).count++;
+        continue;
+      }
+      if(rw.finalStyle){
+        const style=BrewCrewLuxuryInteriors.styles[rw.finalStyle];
+        const ownsStyle=()=>!S.c?.adminBlocks?.[rw.finalStyle] &&
+          (hasInterior(rw.finalStyle)||S.szStyles?.includes(rw.finalStyle));
+        if(!style||!ownsStyle())continue;
+        const row=card(style.name,'Зимний пропуск · '+tier+'-я ступень',style.description,img(style.image,''));
+        row.dataset.winterReward=rw.finalStyle;
+        if(interiorOf('main')===rw.finalStyle)row.append(n('span','bc-inv-status','Применён'));
+        else row.append(button('Применить',()=>{if(!ownsStyle())return;setInteriorStyle(rw.finalStyle,'main');refresh();}));
+        items.append(row);
+        continue;
+      }
+      if(!S.w26?.own?.[rw.w])continue;
+      const art=live.thumbnail(rw.w);
+      const row=card(rw.t,'Зимний пропуск · '+tier+'-я ступень',rw.d,art?img(art,''):null);
+      row.dataset.winterReward=rw.w;
+      const isUnlock=['snowball','gifts','cocoa','candles'].includes(rw.w);
+      const expired=live.isTemporary(rw.w)&&!live.active();
+      row.append(n('span','bc-inv-status',expired?'Сезон завершён':isUnlock?'Открыто':'Получено'));
+      (isUnlock?rewards:items).append(row);
+    }
+  }
+  if(applied.size)rewards.append(n('h3','','Уже начислено'));
+  for(const {reward:rw,count} of applied.values()){
+    const description=rw.x==='money'?'+'+fmt(rw.v)+' ₽':rw.d;
+    const row=card(rw.t,'Зимний пропуск',description,rw.x==='money'?img('img/supplier/cash.png',''):null);
+    row.dataset.winterApplied=rw.x;
+    row.append(n('span','bc-inv-status',count>1?'×'+count:'Начислено'));
+    rewards.append(row);
+  }
+}
+
+function renderBadges(section){
+  const list=S.badgeList||[], slots=bcBadgeSlots();
+  section.append(n('h3','','На полке '+slots.filter(Boolean).length+' из '+slots.length));
+  if(!list.length){section.append(n('p','empty','Здесь появятся значки за достижения и сезонные награды.'));return;}
+  const rows=n('ul','bc-inv-badge-list');
+  for(const badge of list){
+    const slot=slots.indexOf(badge.id),expanded=choosingBadge===badge.id;
+    const item=n('li','bc-inv-badge');
+    item.dataset.inventoryBadge=badge.id;
+    const detail=n('button','bc-inv-badge-detail');
+    detail.type='button';
+    const art=n('span','bc-inv-badge-art');art.innerHTML=BrewCrewBadgeArt.art(badge);
+    const label=n('span','bc-inv-copy');label.append(n('b','',badge.n));
+    if(slot>=0)label.append(n('small','bc-inv-status','На полке · место '+(slot+1)));
+    detail.append(art,label);
+    detail.onclick=()=>bcBadgeOpen(badge.id);
+    const place=button(slot>=0?'Переставить':'Выставить',()=>{
+      choosingBadge=expanded?null:badge.id;
+      renderSheet();
+      document.querySelectorAll('[data-inventory-badge]').forEach(row=>{
+        if(row.dataset.inventoryBadge===badge.id)row.querySelector('button[aria-expanded]')?.focus({preventScroll:true});
+      });
+    },'ghost');
+    place.setAttribute('aria-expanded',String(expanded));
+    item.append(detail,place);
+    if(expanded){
+      const controls=n('div','bc-inv-badge-places');
+      controls.append(n('span','','Место на полке'));
+      for(const [index,id] of slots.entries()){
+        const occupant=list.find(item=>item.id===id);
+        const option=button(String(index+1),()=>{bcBadgeChoose(badge.id,index);choosingBadge=null;renderSheet();},'ghost');
+        option.setAttribute('aria-label','Место '+(index+1)+(occupant?' · '+occupant.n:' · свободно'));
+        option.title=option.getAttribute('aria-label');
+        option.setAttribute('aria-pressed',String(index===slot));
+        controls.append(option);
+      }
+      if(slot>=0)controls.append(button('Снять',()=>{bcBadgeRemove(slot,badge.id);choosingBadge=null;renderSheet();},'ghost'));
+      item.append(controls);
+    }
+    rows.append(item);
+  }
+  section.append(rows);
+}
+
+renderInv=function(p){
+  const supplier=BrewCrewSupplier.state();
+  const root=n('section','bc-inventory'),tabs=n('nav','bc-inv-tabs');
+  tabs.setAttribute('aria-label','Категории инвентаря');
+  const sections=new Map();
+  for(const [id,label] of categories){
+    const tab=button(label,()=>showCategory(id),filter===id?'on':'ghost');
+    tab.dataset.inventoryTab=id;
+    tab.setAttribute('aria-pressed',String(filter===id));
+    tab.setAttribute('aria-controls','bc-inv-'+id);
+    tabs.append(tab);
+    const section=n('section','bc-inv-section');
+    section.id='bc-inv-'+id;
+    section.dataset.inventorySection=id;
+    section.hidden=filter!==id;
+    sections.set(id,section);
+  }
+  const items=sections.get('items'),rewards=sections.get('rewards');
+  renderStoredRewards(items,rewards);
+  renderDecoration(items);
+  renderWinterCollection(items,rewards);
+  if(!items.children.length)items.append(n('p','empty','Полученные предметы появятся здесь.'));
+  if(!rewards.children.length)rewards.append(n('p','empty','Полученные награды появятся здесь.'));
+  const seals=n('div','card bc-inv-seals','Печати поставщика: '+supplier.seals);
+  seals.append(button('Выбрать предмет за печати',()=>BrewCrewSupplier.open(),'ghost'));
+  rewards.append(seals);
+  renderBadges(sections.get('badges'));
+  root.append(tabs,...sections.values());
+  p.append(root);
+};
 const oldStaff=staffModal;staffModal=function(box,m,btn){oldStaff.apply(this,arguments);box.classList.add('bc-staff-compact');const hit=[...box.querySelectorAll('.acts>button')].find(b=>/^Дать пиздюлей/.test(b.textContent)),close=[...box.children].find(b=>b.tagName==='BUTTON'&&b.textContent.trim()==='Закрыть');if(hit){hit.classList.add('bc-staff-punish');hit.title=hit.textContent;const push=[...box.querySelectorAll('.acts>button')].find(b=>/^Подогнать/.test(b.textContent));if(push)push.before(hit);}if(close){close.remove();close.classList.add('bc-staff-close','bc-staff-close-floating');}const body=n('div','bc-staff-content');for(const child of [...box.childNodes])body.append(child);box.append(body);if(close)box.append(close);};window.staffModal=staffModal;
 function adminBadge(){const badge=document.getElementById('bc-lab-label'),hud=document.querySelector('header.top');if(!badge)return;badge.hidden=!S||!hud||!!sheet||modals.length>0||!!document.querySelector('.sup-overlay');if(hud){badge.style.left='auto';badge.style.bottom='auto';badge.style.width='max-content';badge.style.zIndex='21';badge.style.top=(hud.getBoundingClientRect().bottom+3)+'px';badge.style.right=Math.max(8,innerWidth-hud.getBoundingClientRect().right+4)+'px';}}
 setInterval(adminBadge,500);window.addEventListener('resize',adminBadge);

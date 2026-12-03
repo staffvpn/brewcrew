@@ -3182,7 +3182,11 @@ function sezInfo(id){ id = id || sezId(); if(SEZ_INFO[id]) return Object.assign(
   return {id, n:'Сезон «'+SEZ_MONTHS[m-1][0].toUpperCase()+SEZ_MONTHS[m-1].slice(1)+' смена»', d:'Новый месяц — новый сезон: свой рейтинг, свои награды.', drink:'Сезонный раф', item:'garland', style: winter ? 'int_winter' : 'int_autumn', leg:{name:'Сезонная легенда', sex:'m', bio:'Пришёл по объявлению «нужен бариста с душой». Душа на месте, остальное тоже.'}}; }
 const SZ_TIER = 160, SZ_TIERS = 50;
 function szState(){ const id = sezId(); if(!S.sz || S.sz.id !== id){ if(S.sz) szArchive(S.sz); S.sz = {id, sp:0, acc:0, claimed:{f:[], p:[]}, login:null, profit:0, v50:true}; HOOK.struct(); } return S.sz; }
-function szArchive(z){ S.szHist = (S.szHist||[]).concat([{id:z.id, sp:z.sp, tier:szTier(z)}]).slice(-12); }
+function szArchive(z){
+  const entry={id:z.id,sp:z.sp,tier:szTier(z)};
+  if(z.id==='2026-12')entry.claimed={f:[...(z.claimed?.f||[])],p:[...(z.claimed?.p||[])]};
+  S.szHist=(S.szHist||[]).concat(entry).slice(-12);
+}
 function szTier(z){ z = z || S.sz; return z ? Math.min(SZ_TIERS, Math.floor(z.sp / SZ_TIER)) : 0; }
 function szAdd(v, why){ if(!S) return; const z = szState(); const t0 = szTier(z); z.sp += v; const t1 = szTier(z); if(t1 > t0){ HOOK.toast('Сезон: ступень '+t1+'. Забери награду во вкладке «Сезон»'); HOOK.sfx('level'); HOOK.struct(); } }
 function passOwned(id){ id = id || sezId(); return ((S.ent && S.ent.passes) || []).some(p=>p.season===id); }
@@ -16554,12 +16558,17 @@ szState=function(){
   z.w26PassRevision=5;
   return z;
 };
-window.W26N={F:NF,P:NP};
-var _r=szReward; szReward=function(track,n){ if(!on()) return _r.apply(this,arguments); var key=track==='p'?'p':'f', d=(key==='p'?NP:NF)[n];
-  if(key==='p'&&n===50){ const finalStyle=sezInfo().finalStyle; if(finalStyle)return {k:'style',finalStyle,t:INTERIORS[finalStyle].n}; }
-  if(!d) return filler(key,n);
+function winterReward(track,n){
+  const d=(track==='p'?NP:NF)[n];
+  if(track==='p'&&n===50){ const finalStyle=sezInfo('2026-12').finalStyle; if(finalStyle)return {k:'style',finalStyle,t:INTERIORS[finalStyle].n,d:INTERIORS[finalStyle].d}; }
+  if(!d)return filler(track,n);
   const duration=window.BrewCrewWinterLiving.isTemporary(d[0])?' В зале до 1 февраля.':'';
-  return {k:'w26', w:d[0], t:d[1], d:d[2]+duration}; };
+  return {k:'w26',w:d[0],t:d[1],d:d[2]+duration};
+}
+window.W26N={F:NF,P:NP,reward:winterReward};
+var _r=szReward; szReward=function(track,n){
+  return on()?winterReward(track==='p'?'p':'f',n):_r.apply(this,arguments);
+};
 window.szReward=szReward;
 
 /* ---------- новый напиток ---------- */
@@ -16678,8 +16687,8 @@ Promise.resolve(window.BrewCrewLab?.ready).then(function(){return BrewCrewFreeze
 <script src="supplier-lab.js?v=7"></script>
 <link rel="stylesheet" href="supplier-additions.css?v=4">
 <script src="supplier-additions.js?v=4"></script>
-<link rel="stylesheet" href="inventory-polish.css?v=7">
-<script src="inventory-polish.js?v=7"></script>
+<link rel="stylesheet" href="inventory-polish.css?v=8">
+<script src="inventory-polish.js?v=8"></script>
 <link rel="stylesheet" href="invitations-polish.css?v=5">
 <script src="invitations-polish.js?v=5"></script>
 <script src="expanded-queue.js?v=1"></script>
