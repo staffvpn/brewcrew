@@ -9,6 +9,7 @@
 <script src="save-manager.js"></script>
 <script src="cash-journal.js"></script>
 <script src="winter-living.js?v=5"></script>
+<link rel="stylesheet" href="winter-pass.css">
 <script src="badge-art.js"></script>
 <script src="luxury-interiors.js"></script>
 <script src="luxury-decor.js"></script>
@@ -8116,28 +8117,35 @@ function rwText(rw){ if(rw.k==='w26') return rw.t; if(rw.finalStyle) return INTE
 const SZ_SNAP = (()=>{ try{ const t = JSON.parse(localStorage.getItem('bc_sz')||'null'); if(t && t.season) return Object.assign({tried:0}, t); }catch(e){} return {at:0, top:[], sps:[], total:0, season:null, tried:0}; })();
 function loadSzTop(){ if(SZ_SNAP.season===sezId() && Date.now() - SZ_SNAP.at < TOUR_MS) return; if(Date.now() - SZ_SNAP.tried < 60000) return; SZ_SNAP.tried = Date.now();
   fetch('/api/season').then(r=>r.json()).then(r=>{ if(r && r.ok){ Object.assign(SZ_SNAP, {at:r.at||Date.now(), top:r.top||[], sps:r.sps||[], total:r.total||0, season:r.season}); try{ localStorage.setItem('bc_sz', JSON.stringify({at:SZ_SNAP.at, top:SZ_SNAP.top, sps:SZ_SNAP.sps, total:SZ_SNAP.total, season:SZ_SNAP.season})); }catch(e){} structDirty = true; } }).catch(()=>{}); }
+function winterPassSeason(id){ return ['12','01','02'].includes(id.slice(5,7)); }
 function renderSeason(p){
   const z = szState(), info = sezInfo(), tier = szTier(z), own = passOwned();
+  const winter = winterPassSeason(info.id);
+  const winterClass = winter ? ' winter-pass' : '';
   const end = new Date(Date.parse(sezId().slice(0,7)+'-01T00:00:00+03:00')); end.setUTCMonth(end.getUTCMonth()+1); const left = Math.max(0, Math.ceil((end - Date.now())/86400000));
   const into = tier >= SZ_TIERS ? 100 : (z.sp % SZ_TIER) / SZ_TIER * 100;
-  p.appendChild(el(`<div class="card chalkboard sz-head"><div class="eyebrow">Сезон · осталось ${left} дн.</div><div class="t chalk">${esc(info.n)}</div><div class="d">${esc(info.d)}</div><div class="mood">Ступень <b class="num">${tier}</b> из ${SZ_TIERS} ${bar(into,'var(--caramel)')}<span class="num">${tier>=SZ_TIERS?'всё':Math.floor(z.sp%SZ_TIER)+'/'+SZ_TIER}</span></div><div class="d">Очки сезона: заход в игру за день +25, все задания дня +20, день без злых гостей +15, решённое событие +5, каждые 40 гостей +1, разборка на ковре +10.</div></div>`));
-  const pc = el(`<div class="card sz-pass ${own?'own':''}"><div class="row"><span class="t">Пропуск сезона</span><span class="sp"></span>${own?'<span class="tag g">Активен</span>':''}</div><div class="d">${own?'Платные награды открыты, каждый день капают дивиденды инвестора.':'Открывает платную ветку: всё, что уже пройдено, забирается сразу.'}</div>
+  p.appendChild(el(`<div class="card chalkboard sz-head${winterClass}"><div class="eyebrow">Сезон · осталось ${left} дн.</div><div class="t chalk">${esc(info.n)}</div><div class="d">${esc(info.d)}</div><div class="mood">Ступень <b class="num">${tier}</b> из ${SZ_TIERS} ${bar(into,winter?'#8ce2d0':'var(--caramel)')}<span class="num">${tier>=SZ_TIERS?'всё':Math.floor(z.sp%SZ_TIER)+'/'+SZ_TIER}</span></div><div class="d">Очки сезона: заход в игру за день +25, все задания дня +20, день без злых гостей +15, решённое событие +5, каждые 40 гостей +1, разборка на ковре +10.</div></div>`));
+  const pc = el(`<div class="card sz-pass${own?' own':''}${winterClass}"><div class="row"><span class="t">${winter?'Зимний пропуск':'Пропуск сезона'}</span><span class="sp"></span>${own?'<span class="tag g">Активен</span>':''}</div><div class="d">${own?'Платные награды открыты, каждый день капают дивиденды инвестора.':'Открывает платную ветку: всё, что уже пройдено, забирается сразу.'}</div>
     <div class="sz-best">${[1,5,10,20,30,50].map(n=>{ const rw = szReward('p', n); return `<div><b>${n}</b><span>${esc(rw.finalStyle ? INTERIORS[rw.finalStyle].n : rw.t)}</span></div>`; }).join('')}</div><div class="row wrap"></div></div>`);
   if(!own){const row=pc.querySelector('.row.wrap');row.appendChild(el('<div class="d">Пропуск можно купить в магазине, в разделе «Пропуск».</div>'));const b=el('<button class="btn">Перейти в магазин</button>');b.onclick=function(){openShop('pass');};row.appendChild(b);}
   p.appendChild(pc);
   const unF = []; const unP = []; for(let i=1;i<=tier;i++){ if(!z.claimed.f.includes(i)) unF.push(i); if(own && !z.claimed.p.includes(i)) unP.push(i); }
-  if(unF.length || unP.length){ const c = el(`<div class="card"><div class="row"><span class="t">Ждут тебя: ${unF.length + unP.length}</span><span class="sp"></span><button class="btn red">Забрать всё</button></div></div>`); c.querySelector('button').onclick = () => { const n = szClaimAll('f') + (own ? szClaimAll('p') : 0); toast('Забрано наград: '+n+'. Деньги, опыт и бонусы — в «Инвентаре»'); sfx('level'); save(); renderSheet(); renderHud(); }; p.appendChild(c); }
-  const list = el(`<div class="sz-list"></div>`);
+  if(unF.length || unP.length){ const c = el(`<div class="card${winter ? ' winter-pass winter-claim-all' : ''}"><div class="row"><span class="t">Ждут тебя: ${unF.length + unP.length}</span><span class="sp"></span><button class="btn red">Забрать всё</button></div></div>`); c.querySelector('button').onclick = () => { const n = szClaimAll('f') + (own ? szClaimAll('p') : 0); toast('Забрано наград: '+n+'. Деньги, опыт и бонусы — в «Инвентаре»'); sfx('level'); save(); renderSheet(); renderHud(); }; p.appendChild(c); }
+  const list = el(`<div class="sz-list${winterClass}"></div>`);
+  if(winter) list.appendChild(el('<div class="winter-tracks"><b aria-label="Ступень">№</b><span>Бесплатно</span><span>По пропуску</span></div>'));
   for(let i=1;i<=SZ_TIERS;i++){
     const fr = szReward('f', i), pr = szReward('p', i), open = i <= tier;
     const cell = (track, rw) => { const got = z.claimed[track].includes(i); const lock = track==='p' && !own; const cls = got ? 'got' : !open ? 'closed' : lock ? 'locked' : 'ready';
       const lbl = got ? 'Забрано' : !open ? '' : lock ? 'Нужен пропуск' : 'Забрать';
-      return `<div class="sz-cell ${track} ${cls}"><span>${esc(rwText(rw))}</span>${lbl?`<button class="btn ${cls==='ready'?'':'ghost'}" ${cls==='ready'?'':'disabled'} data-t="${track}" data-n="${i}">${lbl}</button>`:''}</div>`; };
+      const state = winter && cls!=='ready' && !lbl ? '<small class="winter-reward-state">Ступень закрыта</small>' :
+        lbl ? `<button class="btn ${cls==='ready'?'':'ghost'}" ${cls==='ready'?'':'disabled'} data-t="${track}" data-n="${i}">${lbl}</button>` : '';
+      return `<div class="sz-cell ${track} ${cls}"><span>${esc(rwText(rw))}</span>${state}</div>`; };
     const row = el(`<div class="sz-row ${open?'open':''} ${i%5===0||i===1?'big':''}"><b class="num">${i}</b>${cell('f', fr)}${cell('p', pr)}</div>`);
     row.querySelectorAll('button[data-n]').forEach(b=>b.onclick = () => { const err = szClaim(b.dataset.t, +b.dataset.n); if(err) toast(err); else { const rw = szReward(b.dataset.t, +b.dataset.n); toast(rw.finalStyle ? 'Интерьер «'+rwText(rw)+'» в коллекции. Сейф — в инвентаре.' : 'В инвентаре: '+rwText(rw)); save(); renderSheet(); renderHud(); } });
     list.appendChild(row);
   }
-  p.appendChild(el(`<div class="h chalk">Награды · бесплатно и по пропуску</div>`)); p.appendChild(list);
+  if(!winter) p.appendChild(el(`<div class="h chalk">Награды · бесплатно и по пропуску</div>`));
+  p.appendChild(list);
   loadSzTop();
   const cur = SZ_SNAP.season === sezId(); const rank = cur && SZ_SNAP.sps.length ? SZ_SNAP.sps.filter(x=>x > z.sp).length + 1 : 0;
   const tc = el(`<div class="card chalkboard"><div class="t chalk">Рейтинг сезона · топ-10</div><div class="d">По очкам сезона. В конце месяца тройка лидеров попадает в канал и получает значок «Кофейня сезона» навсегда. Таблица обновляется раз в 5 часов.</div><div class="tour"></div><div class="d">Твои очки: <b class="num">${fmt(z.sp)}</b>${rank?' · примерно '+rank+' место из '+Math.max(SZ_SNAP.total, rank):''}</div></div>`);
@@ -10705,7 +10713,9 @@ function rel10On(){ if(REL10.off) return false; if(window.__rel10 === true || re
 const _renderSeason32 = renderSeason;
 renderSeason = function(p){ _renderSeason32.apply(this, arguments); if(!rel10On()) return;
   try{ /* Лига показывается рядом с сезоном. */
-    const lc = leagueCard(); if(lc){ const first = p.querySelector('.card'); if(first && first.nextSibling) p.insertBefore(lc, first.nextSibling); else p.appendChild(lc); }
+    const lc = leagueCard(); if(lc){
+      const first = p.querySelector('.winter-claim-all') || p.querySelector('.sz-pass.winter-pass') || p.querySelector('.card');
+      if(first) first.after(lc); else p.appendChild(lc); }
   }catch(e){ console.error(e); } };
 
 /* ---------- лига кофеен (клиент) ---------- */
@@ -12807,7 +12817,7 @@ function heroFor(k){
     if(k==='stock'){ var l=lowStock();
       return HERO('склад', l.length?('Заканчивается: '+l.length):'Всё в порядке', l.length?l.join(', '):'Запасов хватает на смену'); }
     if(k==='owner'){ return HERO('уровень владельца', String(S.level), 'опыт владельца: '+(S.ox||0)); }
-    if(k==='season'){ var z=szState(); return HERO(sezInfo().n, 'Ступень '+szTier(z)+' из '+SZ_TIERS, z.sp+' очков'); }
+    if(k==='season'){ var z=szState(); return winterPassSeason(z.id) ? '' : HERO(sezInfo().n, 'Ступень '+szTier(z)+' из '+SZ_TIERS, z.sp+' очков'); }
   }catch(e){}
   return '';
 }
@@ -16348,7 +16358,8 @@ var _rs=renderSeason; renderSeason=function(p){ _rs.apply(this,arguments); try{ 
   var cur=S.w26.sign||''; var names={signLamp:'Тёплая лампа',signDrift:'С сугробом',signIce:'Ледяная'};
   var c=el('<div class="card"><div class="t">Зимняя вывеска</div><div class="subnav">'+[['','Без зимней']].concat(own.map(function(k){ return [k,names[k]]; })).map(function(a){ return '<button class="chipbtn" data-w="'+a[0]+'" aria-pressed="'+(a[0]===cur)+'">'+a[1]+'</button>'; }).join('')+'</div><div class="d">Награды зимнего пропуска. Остаются навсегда.</div></div>');
   c.querySelectorAll('[data-w]').forEach(function(b){ b.onclick=function(){ S.w26.sign=b.dataset.w||null; save(); structDirty=true; renderSheet(); }; });
-  var first=p.querySelector('.card'); if(first&&first.nextSibling) p.insertBefore(c,first.nextSibling); else p.appendChild(c); }catch(e){} };
+  var first=p.querySelector('.lg32') || p.querySelector('.winter-claim-all') || p.querySelector('.sz-pass.winter-pass') || p.querySelector('.card');
+  if(first) first.after(c); else p.appendChild(c); }catch(e){} };
 var _lc=leagueCard; leagueCard=function(){ var c=_lc.apply(this,arguments); try{ var d=LG.d; if(!d||!d.top) return c; var rows=c.querySelectorAll('.lgr');
   d.top.forEach(function(r,i){ var row=rows[i]; if(!row) return; if(r.snow) row.querySelector('span').insertAdjacentHTML('beforeend',' <i class="w26-sn">в снегу</i>');
     if(has('snowball')&&!r.me&&!d.thrown){ var b=el('<button class="w26-sb" title="Кинуть снежок">Снежок</button>'); b.onclick=function(ev){ ev.stopPropagation(); b.disabled=true;
