@@ -71,8 +71,12 @@ async function main() {
     const luxTab = page.locator('[data-shop-group="lux"]');
     const luxStar = luxTab.locator('img');
     assert.equal(await luxStar.count(),1);
-    const [tabBox,starBox] = await Promise.all([luxTab.boundingBox(),luxStar.boundingBox()]);
-    assert(Math.abs(tabBox.y+tabBox.height/2-starBox.y-starBox.height/2)<1,'Lux star is vertically centered');
+    await page.waitForFunction(()=>{
+      const tab=document.querySelector('[data-shop-group="lux"]'),star=tab?.querySelector('img');
+      if(!star)return false;
+      const t=tab.getBoundingClientRect(),s=star.getBoundingClientRect();
+      return Math.abs(t.y+t.height/2-s.y-s.height/2)<1;
+    });
     const groups=page.locator('[data-shop-cat="lux-interiors"], [data-shop-cat="lux"]');
     assert.deepEqual(await groups.allTextContents(),['Интерьеры','Предметы декора']);
     await page.locator('[data-shop-cat="lux"]').click();
@@ -122,7 +126,9 @@ async function main() {
       openSheet('hall','season');
     });
     const finale = page.locator('.sz-row').last().locator('.sz-cell.p');
-    assert.match(await finale.innerText(),/Зимний гранд/);
+    const styleTier = page.locator('.sz-row').nth(47).locator('.sz-cell.p');
+    assert.match(await finale.innerText(),/Ледяная кофемашина/);
+    assert.match(await styleTier.innerText(),/Зимний гранд/);
     assert.equal(await finale.getByRole('button',{name:/Посмотреть зал|Примерить/}).count(),0);
     assert.equal(await page.evaluate(() => szClaim('p',50,true)),'Ещё не открыто');
     assert.equal(await page.evaluate(() => {S.sz.sp=50*SZ_TIER;return szClaim('p',50,true);}), 'Нужен пропуск сезона');
@@ -131,10 +137,13 @@ async function main() {
       S.ent.passes=[{id:'fixture-pass',season:sezId()}];renderSheet();
     });
     await finale.getByRole('button',{name:'Забрать',exact:true}).click();
+    assert.equal(await page.evaluate(() => !!S.w26.own.icemachine),true);
+    assert.equal(await page.evaluate(id => S.szStyles.includes(id),grand),false);
+    await styleTier.getByRole('button',{name:'Забрать',exact:true}).click();
     assert.equal(await page.evaluate(id => S.szStyles.filter(k => k===id).length,grand),1);
-    assert.equal(await page.evaluate(() => S.inv.filter(i => i.n===50 && i.track==='p' && i.k==='money').length),1);
+    assert.equal(await page.evaluate(() => (S.inv||[]).filter(i => i.n===50 && i.track==='p' && i.k==='money').length),0);
     assert.equal(await page.evaluate(() => szClaim('p',50,true)),'Уже забрано');
-    await finale.getByRole('button',{name:'К стилям зала'}).click();
+    await styleTier.getByRole('button',{name:'К стилям зала'}).click();
     const reward = page.locator(`[data-bc-sku="${grand}"]`);
     const files = ['winter_machine.png','winter_grinder.png','winter_garland.png','winter_tree.png','winter_shelf.png','winter_window.png'];
     const sceneAssets = Promise.all(files.filter(file=>!art.has(file)).map(file=>
@@ -147,7 +156,7 @@ async function main() {
     assert.deepEqual(await page.evaluate(() => [skinS().floor,skinS().table,skinS().mach]),
       ['oak','light','std']);
 
-    await page.evaluate(() => {window.__shopCat='mach';openSheet('hall','shop');});
+    await page.evaluate(() => {while(modals.length)closeModal();window.__shopCat='mach';openSheet('hall','shop');});
     await page.locator('.bc-season-machine').getByRole('button',{name:'Применить',exact:true}).click();
     assert.deepEqual(await page.evaluate(() => [interiorOf('main'),window.MACH_SKIN,window.GRIND_SKIN]),
       [grand,'m_season_gold','std']);
@@ -165,7 +174,7 @@ async function main() {
     await page.waitForFunction(id => !!S && interiorOf('main')===id,grand);
     assert.equal(await page.evaluate(id => S.szStyles.filter(k => k===id).length,grand),1);
     assert.deepEqual(errors,[]);
-    console.log('PASS: full styles, reapplying owned items, restoring a style, December tier 50, rollover and reload.');
+    console.log('PASS: full styles, reapplying owned items, restoring a style, December tiers 48 and 50, rollover and reload.');
   } finally {
     await browser.close();
   }
