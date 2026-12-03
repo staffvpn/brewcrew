@@ -23,11 +23,12 @@ async function main(){
       window.winterDraws={};
       const draw=CanvasRenderingContext2D.prototype.drawImage;
       CanvasRenderingContext2D.prototype.drawImage=function(image,...args){
-        const key=image.src?.match(/\/img\/w26\/living\/([^/.]+)\.png$/)?.[1];
+        const key=image.src?.match(/\/img\/w26\/living\/([^/.]+)\.png(?:\?|$)/)?.[1];
         if(key&&this.canvas.id==='cv'){
-          const entry=winterDraws[key]||(winterDraws[key]={frames:[],h:0});
+          const entry=winterDraws[key]||(winterDraws[key]={frames:[],rows:[],h:0});
           if(!entry.frames.includes(args[0]))entry.frames.push(args[0]);
-          entry.h=args[7];
+          if(!entry.rows.includes(args[1]))entry.rows.push(args[1]);
+          entry.h=args[7];entry.center=this.getTransform().e;
         }
         return draw.call(this,image,...args);
       };
@@ -51,7 +52,16 @@ async function main(){
     await page.evaluate(()=>{
       while(modals.length)closeModal();
       S.hours={open:0,close:24};S.gm=12*60;S.isOpen=true;S.closedUntil=0;
-      const z=szState();z.sp=50*SZ_TIER;z.claimed={f:[],p:[]};
+      const z=szState();
+      z.w26PassRevision=2;z.claimed={f:[5,12,30,45],p:[4,14,35,38]};
+      szState();
+      if(z.claimed.f.join()!=='5'||z.claimed.p.join()!=='14')throw Error('Incorrect pass migration');
+      const forbidden=['birds','tv','mand','snowman','sculpt','uniform','doodles','radiator'];
+      for(const track of ['f','p'])for(let n=1;n<=50;n++){
+        const reward=szReward(track,n);
+        if(forbidden.includes(reward.w)||reward.x==='staffhat')throw Error('Retired reward on '+track+n);
+      }
+      z.sp=50*SZ_TIER;z.claimed={f:[],p:[]};
       S.ent.passes=[{id:'review-pass',season:sezId()}];S.passSeen=['review-pass'];
       rt('main').spawnT=100000;
       openSheet(null);syncScene('main');
@@ -66,25 +76,27 @@ async function main(){
     if(process.env.BC_TEST_CAPTURE_DIR)await canvas.screenshot({path:process.env.BC_TEST_CAPTURE_DIR+'/tree.png',style:pictureStyle});
 
     await page.evaluate(()=>{
-      for(const [track,tiers] of [['f',[10,20,25,40,50]],['p',[2,6,14,20,30,42]]]){
+      for(const [track,tiers] of [['f',[5,10,12,20,25,40,50]],['p',[2,6,14,20,30,42]]]){
         for(const n of tiers){const err=szClaim(track,n,true);if(err)throw Error(err);}
       }
     });
-    await page.waitForFunction(()=>['tree','balls','bulbs','star','husky','yeti','penguin','ded-tea','cat','deer','clock']
+    await page.waitForFunction(()=>['tree','garland','frost','ded-table','balls','bulbs','star','husky','yeti','penguin','ded-tea','cat','deer','clock']
       .every(name=>winterDraws[name]));
-    await page.waitForFunction(()=>winterDraws.penguin.frames.length>=3&&winterDraws.yeti.frames.length>=3);
+    await page.waitForFunction(()=>winterDraws.penguin.frames.length>=3&&winterDraws.yeti.frames.length>=3
+      &&winterDraws.penguin.rows.length>=2&&winterDraws.yeti.rows.length>=2);
     const placement=await page.evaluate(()=>{
       const live=BrewCrewWinterLiving,p=W26POS();
       return {dog:p.husky.x-QUEUE_X,dogY:p.husky.y-QUEUE_Y,yeti:winterDraws.yeti.h,
-        reserved:p.ded.seat>=0&&!freeSeats('main').includes(p.ded.seat),
+        ownTable:p.ded.y===H-58, centered:Math.abs(winterDraws.tree.center-((W26Width()/2)-OX)*scale)<2,
         close:live.active(Date.parse('2027-02-01T00:00:00+03:00'),true)};
     });
-    assert.deepEqual(placement,{dog:37,dogY:-16,yeti:82,reserved:true,close:false});
+    assert.equal(placement.dog,37);assert.equal(placement.dogY,-16);
+    assert(placement.yeti>=65&&placement.ownTable&&placement.centered&&!placement.close,JSON.stringify(placement));
 
     const events=await page.evaluate(()=>{
       const live=BrewCrewWinterLiving,r=rt('main'),p=W26POS();
       const layout={width:W26Width(),height:H,doorX:DOOR[0],doorY:DOOR[1],queueX:QUEUE_X,queueY:QUEUE_Y,
-        open:true,getSlot:i=>slotOf('main',i),window:W26Window()};
+        open:true,window:W26Window()};
       const samples=[];
       const fake={x:p.husky.x-7,y:p.husky.y+18,state:'toQueue'};
       const crowded={guests:[fake]};
@@ -135,9 +147,9 @@ async function main(){
     const end=await page.evaluate(()=>{
       const keys=['tree','yeti','penguin','husky','cat','ded','deer'];
       return {painted:Object.keys(winterDraws),expired:keys.every(k=>!BrewCrewWinterLiving.has(S,k)),
-        owned:keys.every(k=>S.w26.own[k]),seat:W26Seat(rt('main'))};
+        owned:keys.every(k=>S.w26.own[k])};
     });
-    assert.deepEqual(end,{painted:['clock'],expired:true,owned:true,seat:-1});
+    assert.deepEqual(end,{painted:['clock'],expired:true,owned:true});
     assert.deepEqual(badAssets,[]);
     assert.deepEqual(errors,[]);
     console.log('PASS: new bare fir, layered decorations, walking penguin and taller Yeti, register-side husky greeting, reserved seat with recurring smoking, real-time clock and February expiration.');

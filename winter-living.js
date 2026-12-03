@@ -4,8 +4,9 @@ window.BrewCrewWinterLiving = (() => {
   const chimeDay = Date.parse('2026-12-31T00:00:00+03:00');
   const hourMs = 3600000;
   const temporary = new Set(['penguin','yeti','cat','deer','tree','husky','ded']);
+  const retired = new Set(['birds','tv','mand','snowman','sculpt','uniform','doodles','radiator','icicles']);
   const thumbnails = {penguin:'penguin-thumb',yeti:'yeti-thumb',cat:'cat-thumb',deer:'deer-thumb',
-    tree:'tree',husky:'husky-thumb',ded:'ded-thumb',clock:'clock-thumb'};
+    tree:'tree',frost:'frost',frostDeep:'frost',wgarland:'garland',sglobe:'globe',fireplace:'fireplace',icemachine:'ice-machine',samovar:'samovar',sled:'sled',music:'gramophone',aurora:'aurora',candles:'candles',husky:'husky-thumb',ded:'ded-thumb',clock:'clock-thumb'};
   const root = 'img/w26/living/';
   const atlases = Object.create(null);
   const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -15,32 +16,32 @@ window.BrewCrewWinterLiving = (() => {
     return now<ends && (preview||now>=starts);
   }
   function has(state,key){
-    return !!state?.w26?.own?.[key] && (!temporary.has(key)||active());
+    return !retired.has(key) && !!state?.w26?.own?.[key] && (!temporary.has(key)||active());
   }
   function world(state){
     if(cafe!==state){
       cafe=state;
       actors={husky:{greet:0,cooldown:0,seen:new WeakSet()}, penguin:{wait:2,leg:0,dist:0},
-        yeti:{wait:2,leg:0,dist:0}, ded:{seat:-1,time:0,smoke:0,next:24}, tree:{fall:0,seen:new WeakSet()}};
+        yeti:{wait:2,leg:0,dist:0}, ded:{time:0,smoke:0,next:24}, tree:{fall:0,seen:new WeakSet()}};
     }
     return actors;
   }
   function image(name){
     let img=atlases[name];
-    if(!img){img=new Image();img.src=root+name+'.png';atlases[name]=img;}
+    if(!img){img=new Image();img.src=root+name+'.png?v=3';atlases[name]=img;}
     return img.naturalWidth?img:null;
   }
-  function pose(ctx,name,x,y,width,height,{frame=0,count=1,flip=false,alpha=1,animated=false}={}){
+  function pose(ctx,name,x,y,width,height,{frame=0,count=1,flip=false,alpha=1,animated=false,row=0,rows=1}={}){
     const img=image(name);
     if(!img) return false;
-    const fw=img.naturalWidth/count,fh=img.naturalHeight;
+    const fw=img.naturalWidth/count,fh=img.naturalHeight/rows;
     const scale=Math.min(width/fw,height/fh),dw=Math.round(fw*scale),dh=Math.round(fh*scale);
     ctx.save();
     ctx.translate(Math.round(x),Math.round(y));
     if(flip)ctx.scale(-1,1);
     ctx.globalAlpha*=alpha;
     ctx.imageSmoothingEnabled=false;
-    ctx.drawImage(img,(animated&&motionPreference.matches?0:frame%count)*fw,0,fw,fh,-Math.round(dw/2),-dh,dw,dh);
+    ctx.drawImage(img,(animated&&motionPreference.matches?0:frame%count)*fw,row*fh,fw,fh,-Math.round(dw/2),-dh,dw,dh);
     ctx.restore();
     return true;
   }
@@ -65,7 +66,7 @@ window.BrewCrewWinterLiving = (() => {
     if(actor.wait>0){actor.wait-=dt;actor.moving=false;return;}
     const [x,y]=path[actor.leg%path.length],dx=x-actor.x,dy=y-actor.y;
     const d=Math.hypot(dx,dy),step=Math.min(d,speed*dt);
-    if(Math.abs(dx)>1)actor.flip=dx<0;
+    if(d>.5)actor.direction=(Math.round(Math.atan2(dx,dy)*4/Math.PI)+8)%8;
     actor.moving=step>.01;
     if(step>0){actor.x+=dx*step/d;actor.y+=dy*step/d;actor.dist+=step;}
     if(step===d){
@@ -82,6 +83,8 @@ window.BrewCrewWinterLiving = (() => {
       dog.greet=Math.max(0,dog.greet-dt);
       dog.cooldown=Math.max(0,dog.cooldown-dt);
       const incoming=r.guests.find(g=>approaching(g)&&!dog.seen.has(g)&&near(dog,g,62));
+      const closest=incoming||r.guests.find(g=>approaching(g)&&near(dog,g,62));
+      if(closest&&Math.abs(closest.x-dog.x)>3)dog.flip=closest.x>dog.x;
       if(incoming&&dog.cooldown===0){dog.seen.add(incoming);greet(dog,play);}
     }
     if(has(state,'penguin')){
@@ -107,23 +110,25 @@ window.BrewCrewWinterLiving = (() => {
       if(guest){tree.seen.add(guest);tree.fall=1.2;}
     }
   }
-  function reserveSeat(state,r,getSlot){
-    const d=world(state).ded;
-    if(!has(state,'ded'))return -1;
-    if(d.seat>=0 && !r.seats[d.seat] && getSlot(d.seat)?.[2]==='table')return d.seat;
-    let best=-1,score=Infinity;
-    for(let i=0;i<r.seats.length;i++){
-      const [x,y,kind]=getSlot(i)||[];
-      if(r.seats[i]||kind!=='table')continue;
-      const distance=y*1.6+Math.abs(x-196);
-      if(distance<score){score=distance;best=i;}
-    }
-    d.seat=best;
-    return best;
-  }
-  function treeSpot(layout){return {x:Math.min(layout.width-55,layout.doorX-61),y:Math.min(layout.height-13,layout.doorY+22)};}
+  function treeSpot(layout){return {x:layout.width/2,y:layout.height-21};}
   function indoors(ctx,state,r,layout,items,now){
     const w=world(state);
+    const props=[
+      ['samovar','samovar',147,102,24,34],
+      ['music','gramophone',48,53,28,30],
+      ['sglobe','globe',85,53,22,25],
+      ['sled','sled',layout.width-43,layout.height-52,49,32],
+      ['fireplace','fireplace',layout.width-28,263,51,55],
+    ];
+    if(active()){
+      for(const [key,file,x,y,width,height] of props){
+        if(!has(state,key))continue;
+        items.push({y,f:()=>pose(ctx,file,x,y,width,height)});
+      }
+      if(state.w26?.candleUntil>layout.gameMinute){
+        for(const t of layout.tables)items.push({y:t.y+.2,f:()=>pose(ctx,'candles',t.x,t.y-7,13,16)});
+      }
+    }
     if(has(state,'clock')){
       items.push({y:1,f:()=>pose(ctx,'clock',137,86,24,49,{count:7,frame:Math.floor(now*4),animated:true})});
     }
@@ -137,35 +142,34 @@ window.BrewCrewWinterLiving = (() => {
       placeHusky(dog,layout);
       items.push({y:dog.y,f:()=>{
         shadow(ctx,dog.x,dog.y,12);
-        pose(ctx,'husky',dog.x,dog.y,47,37,{count:11,frame:dog.greet>0?Math.floor((1.6-dog.greet)*6.5):0,animated:true});
+        pose(ctx,'husky',dog.x,dog.y,47,37,{count:11,flip:dog.flip,frame:dog.greet>0?Math.floor((1.6-dog.greet)*6.5):0,animated:true});
       }});
     }
     if(layout.open&&has(state,'penguin')&&w.penguin.x!=null){
       const p=w.penguin;
-      items.push({y:p.y,f:()=>drawWalker(ctx,'penguin',p,39,41,11,3.8)});
+      items.push({y:p.y,f:()=>drawWalker(ctx,'penguin',p,39,41,7,3.8)});
     }
     if(layout.open&&has(state,'yeti')&&w.yeti.x!=null){
       const y=w.yeti;
-      items.push({y:y.y,f:()=>drawWalker(ctx,'yeti',y,83,82,9,4.2)});
+      items.push({y:y.y,f:()=>drawWalker(ctx,'yeti',y,83,82,7,4.2)});
     }
     if(layout.open&&has(state,'ded')){
-      const d=w.ded,i=reserveSeat(state,r,layout.getSlot);
-      if(i>=0){
-        const [x,y,,,side]=layout.getSlot(i);
-        d.x=x;d.y=y+4;d.flip=side===1;
-        items.push({y:d.y+.1,f:()=>{
-          const smoking=d.smoke>0;
-          const frame=smoking?Math.floor((12-d.smoke)*5):Math.min(8,Math.floor((d.time%10)*5));
-          pose(ctx,smoking?'ded-smoke':'ded-tea',d.x,d.y,57,58,
-            {count:9,frame:smoking?frame:frame===8?0:frame,flip:d.flip,animated:true});
-        }});
-      }else delete d.x;
+      const d=w.ded;
+      d.x=Math.round(layout.width*.23);d.y=layout.height-58;
+      items.push({y:d.y-9,f:()=>{
+        shadow(ctx,d.x-18,d.y,19);
+        pose(ctx,'ded-chair',d.x+3,d.y+3,35,41);
+        const smoking=d.smoke>0;
+        const frame=smoking?Math.floor((12-d.smoke)*5):Math.min(8,Math.floor((d.time%10)*5));
+        pose(ctx,smoking?'ded-smoke':'ded-tea',d.x,d.y,57,58,
+          {count:9,frame:smoking?frame:frame===8?0:frame,flip:true,animated:true});
+        pose(ctx,'ded-table',d.x-24,d.y+5,48,29);
+      }});
     }
   }
   function drawWalker(ctx,name,p,width,height,count,stride){
     shadow(ctx,p.x,p.y,name==='yeti'?17:8);
-    const reverse = !!p.flip !== (name==='yeti');
-    pose(ctx,name,p.x,p.y,width,height,{count,frame:p.moving?Math.floor(p.dist/stride):0,flip:reverse,animated:true});
+    pose(ctx,name,p.x,p.y,width,height,{count,rows:8,row:p.direction||0,frame:p.moving?Math.floor(p.dist/stride):0,animated:true});
   }
   function drawTree(ctx,state,x,y,fall,now){
     const o=state.w26.own;
@@ -197,19 +201,51 @@ window.BrewCrewWinterLiving = (() => {
   function windowObjects(ctx,state,geo,now){
     if(!active()||!state||state.active!=='main')return;
     const {ox,oy,ow,oh}=geo;
+    if(has(state,'aurora')&&state.gm>=18*60){
+      const sky=image('aurora');
+      if(sky)ctx.drawImage(sky,ox,oy,ow,oh);
+    }
+    if(has(state,'frost')||has(state,'frostDeep'))frost(ctx,ox,oy,ow,oh,has(state,'frostDeep')?.84:.68);
     if(has(state,'deer')){
       ctx.save();ctx.beginPath();ctx.rect(ox,oy,ow,oh);ctx.clip();
       pose(ctx,'deer',ox+ow*.63,oy+oh*.92,ow*.91,oh*.72,{count:7,frame:Math.floor(now*3),animated:true});
       ctx.restore();
     }
   }
-  function cat(ctx,state,geo,now){
-    if(!active()||!state||state.active!=='main'||!has(state,'cat'))return;
-    const purr=world(state).catAt;
-    pose(ctx,'cat',geo.ox+geo.ow*.51,geo.oy+geo.oh+27,43,32,
-      {count:7,frame:purr&&now-purr<2?Math.max(0,Math.floor((now-purr)*5)):Math.floor(now*2),animated:true});
+  function frost(ctx,x,y,w,h,alpha=.72){
+    const art=image('frost');
+    if(!art)return;
+    ctx.save();ctx.globalAlpha*=alpha;ctx.drawImage(art,x,y,w,h);ctx.restore();
   }
-  function tap(state,x,y,layout,message,play,now){
+  function garland(ctx,state,width,now){
+    if(!has(state,'wgarland')||!active())return;
+    const art=image('garland');if(!art)return;
+    const panels=Math.ceil(width/98),piece=width/panels;
+    ctx.save();
+    for(let i=0;i<panels;i++){
+      const left=i*piece;
+      ctx.save();
+      if(i%2){ctx.translate(left+piece,0);ctx.scale(-1,1);}
+      else ctx.translate(left,0);
+      ctx.drawImage(art,-1,22,piece+2,20);
+      ctx.restore();
+      for(let j=0;j<5;j++){
+        const x=left+(j+.5)*piece/5,y=28+Math.sin(j*.83)*4;
+        const power=motionPreference.matches?.26:.18+.15*Math.sin(now*2+j+i)**2;
+        const light=ctx.createRadialGradient(x,y,0,x,y,6);
+        light.addColorStop(0,'rgba(255,221,147,'+power+')');
+        light.addColorStop(1,'rgba(255,221,147,0)');
+        ctx.fillStyle=light;ctx.fillRect(x-6,y-6,12,12);
+      }
+    }
+    ctx.restore();
+  }
+  function cat(ctx,state,geo){
+    if(!active()||!state||state.active!=='main'||!has(state,'cat'))return;
+    pose(ctx,'cat',geo.ox+geo.ow*.51,geo.oy+geo.oh+1,23,14,
+      {frame:0,animated:true});
+  }
+  function tap(state,x,y,layout,message,play){
     if(!state||state.active!=='main')return false;
     if(window.BrewCrewLab&&has(state,'clock')&&Math.abs(x-137)<14&&y>37&&y<88){
       play('w26chime',3);message('Куранты бьют каждый час 31 декабря');return true;
@@ -222,10 +258,8 @@ window.BrewCrewWinterLiving = (() => {
       else message('Дед: «Чай хороший. Дай допить».');
       return true;
     }
-    if(g&&has(state,'cat')&&Math.abs(x-(g.ox+g.ow*.51))<20&&y>g.oy+g.oh-5&&y<g.oy+g.oh+28){
-      const w=world(state);
-      w.catAt=now;
-      message('Кот на батарее довольно мурчит');
+    if(g&&has(state,'cat')&&Math.abs(x-(g.ox+g.ow*.51))<20&&y>g.oy+g.oh-15&&y<g.oy+g.oh+4){
+      message('Кот на подоконнике довольно мурчит');
       play('w26purr');
       const day=new Date(Date.now()+3*hourMs).toISOString().slice(0,10);
       if(state.w26.catDay!==day){
@@ -256,7 +290,7 @@ window.BrewCrewWinterLiving = (() => {
     return {husky:has(state,'husky')?w.husky:null,yeti:has(state,'yeti')?w.yeti:null,
       pen:has(state,'penguin')?w.penguin:null,ded:has(state,'ded')?w.ded:null};
   }
-  return {active,has,reserveSeat,tick,indoors,windowObjects,cat,tap,chimeCue,clock,positions,
-    thumbnail:key=>thumbnails[key]?root+thumbnails[key]+'.png':null,
+  return {active,has,garland,frost,pose,tick,indoors,windowObjects,cat,tap,chimeCue,clock,positions,
+    thumbnail:key=>thumbnails[key]?root+thumbnails[key]+'.png?v=3':null,
     isTemporary:key=>temporary.has(key)};
 })();
