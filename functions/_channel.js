@@ -61,6 +61,7 @@ let LASTPOST = null;
 async function mark(env, key, ok, info) { const lp = key === 'record' ? null : LASTPOST; await env.DB.prepare('INSERT OR REPLACE INTO posts (key, at, ok, info, msg_id, caption) VALUES (?1, ?2, ?3, ?4, ?5, ?6)').bind(key, Date.now(), ok ? 1 : 0, info ?? null, lp ? lp.id : null, lp ? lp.caption : null).run(); if (key !== 'record') LASTPOST = null; }
 
 export async function post(env, origin, img, html, src = 'channel') {
+  { const m = new Date(Date.now() + 3 * 3600000).getUTCMonth(); if (m === 11 || m <= 1) img = ({ 'events.jpg': 'events_winter.jpg', 'updates.jpg': 'updates_winter.jpg' })[img] || img; } // зимой — зимние баннеры
   if (html.replace(/<[^>]+>/g, '').length > 1020) html = html.slice(0, 1000).replace(/\n[^\n]*$/, '');
   const bot = await getBot(env);
   const url = bot ? `https://t.me/${bot.username}${env.APP_SHORT ? '/' + env.APP_SHORT : ''}?${env.APP_SHORT ? 'startapp' : 'start'}=${src}` : origin;
