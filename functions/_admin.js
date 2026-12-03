@@ -340,7 +340,7 @@ export async function adminCallback(env, cq) {
     await edit({ text: `<b>Что нового · ${G.v}</b> (${G.date})\n\nНажми на пункт, чтобы увидеть, как это работает и где найти в игре.`, kb: [...rows, vers, HOME] }); return answer('');
   }
   if (act && act.startsWith('pr')) {
-    if (act === 'prp') { const pr = await env.DB.prepare('SELECT * FROM promos WHERE code = ?1').bind(parts[2]).first(); if (!pr) return answer('Нет такого'); const ok = await channelPost(env, ORIGIN, 'events.jpg', promoPostText(pr)); return answer(ok ? 'Опубликовано в канале' : 'Не получилось опубликовать', !ok); }
+    if (act === 'prp') { const pr = await env.DB.prepare('SELECT * FROM promos WHERE code = ?1').bind(parts[2]).first(); if (!pr) return answer('Нет такого'); const ok = await channelPost(env, ORIGIN, 'promo.jpg', promoPostText(pr)); return answer(ok ? 'Опубликовано в канале' : 'Не получилось опубликовать', !ok); }
     const r = await promoCallback(env, act, parts, from, edit, wait, ask, answer); if (r !== null) return r;
   }
   if (act === 'lg') { const dr = await env.DB.prepare('SELECT val FROM cache WHERE key = ?1').bind('legdraft_' + from).first(); const d = dr ? JSON.parse(dr.val) : null; if (!d) { await edit(await vHome(env)); return answer('Черновик потерян'); } const leg = parts[2] === 'r' ? null : MONEY_LEGS[Number(parts[2])] || null; await addOp(env, d.id, 'give', d.amount, leg, from); await edit(await vCard(env, d.id, `Начислено: ${fmt(d.amount)} ₽ · ${leg || 'случайная легенда'}`)); return answer('Готово'); }
