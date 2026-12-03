@@ -48,10 +48,24 @@ const {acceptLegal}=require('./legal-fixture.cjs');
  assert.equal(await p.evaluate(()=>BrewCrewWinterLiving.has(S,'tree')),false);
  await winterItem('lights').getByRole('button',{name:'Поставить',exact:true}).click();
  assert.deepEqual(await p.evaluate(()=>['tree','lights'].map(k=>BrewCrewWinterLiving.has(S,k))),[true,true]);
+ await p.evaluate(()=>{
+   window.originalRegisterSignLevel=room('main').upg.sign;
+   room('main').upg.sign=0;
+   const live=BrewCrewWinterLiving,drawSign=live.drawSign;
+   live.drawSign=function(ctx,state,now){
+     const drawn=drawSign(ctx,state,now);
+     if(ctx.canvas.id==='cv')window.drawnWinterSign=drawn?state.w26.sign:null;
+     return drawn;
+   };
+ });
+ await p.waitForFunction(()=>window.drawnWinterSign==='signDrift');
  await winterItem('signIce').getByRole('button',{name:'Поставить',exact:true}).click();
- assert.equal(await p.evaluate(()=>S.w26.sign),'signIce');
+ await p.waitForFunction(()=>window.drawnWinterSign==='signIce');
  await winterItem('signIce').getByRole('button',{name:'Убрать',exact:true}).click();
- assert.equal(await p.evaluate(()=>S.w26.sign),null);
+ await p.waitForFunction(()=>window.drawnWinterSign===null&&S.w26.sign===null);
+ await winterItem('signDrift').getByRole('button',{name:'Поставить',exact:true}).click();
+ await p.waitForFunction(()=>window.drawnWinterSign==='signDrift');
+ await p.evaluate(()=>{room('main').upg.sign=window.originalRegisterSignLevel;});
  await p.evaluate(()=>{while(modals.length)closeModal();});
  const husky=winterItem('husky');
  await husky.getByRole('button',{name:'Убрать',exact:true}).click();

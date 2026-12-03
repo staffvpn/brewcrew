@@ -273,6 +273,53 @@ window.BrewCrewWinterLiving = (() => {
     if(!art)return;
     ctx.save();ctx.globalAlpha*=alpha;ctx.drawImage(art,x,y,w,h);ctx.restore();
   }
+  function drawSign(ctx,state,now){
+    const key=state?.w26?.sign;
+    if(state?.active!=='main'||(key!=='signDrift'&&key!=='signIce')||!has(state,key))return false;
+    const name=String(state.name||'').toUpperCase();
+    const center=150,y=3,height=15;
+    ctx.save();
+    let size=9;
+    do{ctx.font='800 '+size+'px "Golos Text",sans-serif';size-=.5;}
+    while(size>=5&&ctx.measureText(name).width>132);
+    const width=Math.max(64,Math.ceil(ctx.measureText(name).width)+18),x=Math.round(center-width/2);
+    ctx.fillStyle='#58402e';
+    ctx.fillRect(x+8,0,1.3,4);
+    ctx.fillRect(x+width-9,0,1.3,4);
+    ctx.fillRect(x,y,width,height);
+    ctx.fillStyle='#9e794e';
+    ctx.fillRect(x+1.5,y+1.5,width-3,height-3);
+    ctx.fillStyle='#261c17';
+    ctx.textAlign='center';
+    ctx.textBaseline='middle';
+    ctx.fillText(name,center,y+height/2+.5,width-8);
+    if(key==='signIce'){
+      ctx.fillStyle='#b9e5ed';
+      ctx.fillRect(x+1,y,width-2,1.5);
+      ctx.fillRect(x+1,y+height-1,width-2,1);
+      ctx.fillRect(x,y+1,1,height-2);
+      ctx.fillRect(x+width-1,y+1,1,height-2);
+      for(let offset=4;offset<width-3;offset+=9)ctx.fillRect(x+offset,y+1,2,1+(offset%3)*.65);
+    }else{
+      const reduced=motionPreference.matches;
+      const cycle=reduced?10:now%23;
+      const slide=cycle>19?(cycle-19)/4:0;
+      const depth=Math.round(2+Math.min(5,cycle*.38)*(1-slide));
+      for(let offset=0;offset<width;offset+=3){
+        const h=depth+(offset%7)*.4,strip=Math.min(3,width-offset);
+        ctx.fillStyle='#c8e3ee';
+        ctx.fillRect(x+offset,y-h+1,strip,h+1);
+        ctx.fillStyle='#f7fcff';
+        ctx.fillRect(x+offset,y-h,strip,Math.max(1,h-1));
+      }
+      if(slide){
+        ctx.fillStyle='#edf9fe';
+        for(let i=0;i<5;i++)ctx.fillRect(x+width-18+i*3+slide*8,y+slide*31+i,2,2);
+      }
+    }
+    ctx.restore();
+    return true;
+  }
   function garland(ctx,state,width,now){
     if(!has(state,'wgarland')||!active())return;
     const art=image('garland');if(!art)return;
@@ -350,7 +397,7 @@ window.BrewCrewWinterLiving = (() => {
     return {husky:has(state,'husky')?w.husky:null,yeti:has(state,'yeti')?w.yeti:null,
       pen:has(state,'penguin')?w.penguin:null,ded:has(state,'ded')?w.ded:null};
   }
-  return {active,has,placement,setPlaced,garland,frost,pose,tick,indoors,windowObjects,cat,tap,chimeCue,clock,positions,hallObstacles,
+  return {active,has,placement,setPlaced,garland,frost,drawSign,pose,tick,indoors,windowObjects,cat,tap,chimeCue,clock,positions,hallObstacles,
     thumbnail:key=>thumbnails[key]?root+thumbnails[key]+'.png?v=3':null,
     isTemporary:key=>temporary.has(key)};
 })();

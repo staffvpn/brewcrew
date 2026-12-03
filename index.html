@@ -8,7 +8,7 @@
 <script src="legal-gate.js"></script>
 <script src="save-manager.js"></script>
 <script src="cash-journal.js"></script>
-<script src="winter-living.js?v=7"></script>
+<script src="winter-living.js?v=8"></script>
 <link rel="stylesheet" href="winter-pass.css?v=2">
 <script src="badge-art.js"></script>
 <script src="luxury-interiors.js"></script>
@@ -16302,21 +16302,18 @@ function drawCandles(now){ var t=now/1000; ctx.save(); ctx.fillStyle='rgba(12,10
   spots.forEach(function(s,i){ var fl=0.85+0.15*Math.sin(t*9+i*1.7); ctx.save(); var g=ctx.createRadialGradient(s[0],s[1]-4,0,s[0],s[1]-4,26*fl); g.addColorStop(0,'rgba(255,190,90,.45)'); g.addColorStop(1,'rgba(255,190,90,0)'); ctx.fillStyle=g; ctx.fillRect(s[0]-30,s[1]-34,60,60); ctx.restore();
     px(s[0]-1,s[1]-6,2,5,'#f3efe4'); ctx.fillStyle='#ffd27a'; ctx.beginPath(); ctx.ellipse(s[0],s[1]-8,0.9,1.8*fl,0,0,7); ctx.fill(); }); }
 /* ---------- вывески ---------- */
-try{ Object.assign(SIGN_FRAMES,{ w26lamp:{n:'Тёплая лампа', bg:'#2a1a14', edge:'#c9772a', ink:'#ffcf7a', glow:'#ffb04a'}, w26drift:{n:'С сугробом', bg:'#a07a52', edge:'#6e4a2c', ink:'#2a1a10'} }); }catch(e){}
-var SIGNK={signLamp:'w26lamp', signDrift:'w26drift'};
+try{ Object.assign(SIGN_FRAMES,{ w26lamp:{n:'Тёплая лампа', bg:'#2a1a14', edge:'#c9772a', ink:'#ffcf7a', glow:'#ffb04a'} }); }catch(e){}
+var SIGNK={signLamp:'w26lamp'};
 var _sfi=signFrameId; signFrameId=function(u){ try{ var k=S&&S.w26&&S.w26.sign; if(k&&has(k)&&SIGNK[k]) return SIGNK[k]; }catch(e){} return _sfi.apply(this,arguments); };
 var SB={x0:100,x1:200,y0:3.5,y1:18}; function signBox(){ try{ var name=String(S.name||'').toUpperCase(), fs=8.5; ctx.save(); ctx.font='800 '+fs+'px "Golos Text",sans-serif'; while(ctx.measureText(name).width>132&&fs>5){ fs-=0.5; ctx.font='800 '+fs+'px "Golos Text",sans-serif'; } var tw=Math.max(64,ctx.measureText(name).width+22); ctx.restore(); SB.x0=Math.round(151-tw/2); SB.x1=Math.round(151+tw/2); }catch(e){} }
-var DRIFT={h:0,slide:-1};
-var _ss=sceneSign; sceneSign=function(st,u,now){ var r=_ss.apply(this,arguments); try{ if(!S||!u||u.sign<1) return r; signBox(); var t=(now||performance.now())/1000, k=S.w26&&S.w26.sign&&has(S.w26.sign)?S.w26.sign:null;
+var _ss=sceneSign; sceneSign=function(st,u,now){
+  const t=now??performance.now()/1000;
+  const winterDrawn=!st.outdoor&&living.drawSign(ctx,S,t);
+  const r=winterDrawn?undefined:_ss.apply(this,arguments);
+  try{ if(!S||!u||(!winterDrawn&&u.sign<1)) return r; signBox(); var k=S.w26&&S.w26.sign&&has(S.w26.sign)?S.w26.sign:null;
   if(k==='signLamp'){ var fl=Math.sin(t*13)>0.85||(t%7)<0.12; if(fl){ ctx.save(); ctx.globalAlpha=0.45; ctx.fillStyle='#2a1a14'; ctx.fillRect(SB.x0+30+((Math.floor(t)%5)*9),SB.y0+6,9,14); ctx.restore(); }
     var bx=SB.x1-12, byy=SB.y0-1, hop=(t%6)<0.3?-2:0; px(bx-3,byy-4+hop,6,4,'#8a6a4a'); px(bx+2,byy-6+hop,3,3,'#8a6a4a'); px(bx+3,byy-5+hop,1,1,'#111'); px(bx+5,byy-5+hop,2,1,'#e8a02a'); px(bx-5,byy-3+hop,2,2,'#6a4a3a');
     if((t%20)>12){ var b2=SB.x0+14; px(b2-3,byy-4,6,4,'#8a6a4a'); px(b2-5,byy-6,3,3,'#8a6a4a'); px(b2-5,byy-5,1,1,'#111'); px(b2-7,byy-5,2,1,'#e8a02a'); } }
-  if(k==='signIce'){
-    living.frost(ctx,SB.x0,SB.y0-1,SB.x1-SB.x0,4,.63);
-    living.frost(ctx,SB.x0,SB.y1-2,SB.x1-SB.x0,3,.34);
-  }
-  if(k==='signDrift'){ var cyc=t%24, h=Math.min(6,cyc/2.5); var slid=cyc>18; if(slid){ var f=(cyc-18)/6; h=6*(1-f); for(var i=0;i<6;i++) px(SB.x1-14+i*2,SB.y1+f*60+i*3,2,2,'#f4f7fb'); }
-    for(var x=SB.x0+2;x<SB.x1-2;x+=3){ var hh=h*(0.7+0.3*Math.sin(x*0.7)); px(x,SB.y0-hh,3,hh+1,'#f4f7fb'); } }
   if(has('icicles')||(S.w26&&S.w26.hitUntil>Date.now())){ for(var x2=SB.x0+3;x2<SB.x1-3;x2+=4){ var hh2=2+((x2*7)%5); px(x2,SB.y0-2-((x2*3)%2),4,3,'#f4f7fb'); } if(has('icicles')) for(var x3=SB.x0+5;x3<SB.x1-5;x3+=7){ var L=3+((x3*13)%6); ctx.fillStyle='#d6eef8'; ctx.beginPath(); ctx.moveTo(x3,SB.y1); ctx.lineTo(x3+2,SB.y1); ctx.lineTo(x3+1,SB.y1+L); ctx.fill(); if(((t*0.6+x3*0.13)%1)<0.08) px(x3+0.6,SB.y1+L+((t*30)%6),0.8,1,'#bfe6f4'); } }
   if(S.w26&&S.w26.hitUntil>Date.now()){ ctx.save(); ctx.globalAlpha=0.85; for(var i2=0;i2<14;i2++) circ(SB.x0+10+((i2*29)%80),SB.y0+6+((i2*17)%14),1.4+(i2%3)*0.6,'#f4f7fb'); ctx.restore(); }
 }catch(e){} return r; };
