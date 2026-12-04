@@ -3172,11 +3172,12 @@ def('bb15', {cat:'result', t:'Билборд у метро', x:'На билбо�
 def('charity15', {cat:'result', t:'Пиар на бедных', x:'Блогер-разоблачитель снял ролик «Кофейня кормит бездомных ради лайков». Комментарии разделились пополам.', auto:{rep:-1, pathos:2}});
 
 /* ---------- сезоны ---------- */
-function sezId(ts){ const id = new Date((ts||Date.now()) + 3*3600000).toISOString().slice(0, 7); return id === '2026-10' ? '2026-11' : id; }
+function sezId(ts){ const t = (ts||Date.now()), id = new Date(t + 3*3600000).toISOString().slice(0, 7); if(id === '2026-10') return '2026-11'; if(id === '2026-12' && t < Date.parse('2026-12-05T15:00:00+03:00')) return '2026-11'; if(t >= Date.parse('2026-12-05T15:00:00+03:00') && t < Date.parse('2027-01-11T00:00:00+03:00')) return '2026-12'; return id; } // 05.12: зимний сезон с 5 декабря 15:00 до 10 января включительно
+function sezEnd(id){ id = id || sezId(); if(id === '2026-11') return Date.parse('2026-12-05T15:00:00+03:00') - 1; if(id === '2026-12') return Date.parse('2027-01-11T00:00:00+03:00') - 1; return Date.UTC(+id.slice(0,4), +id.slice(5,7), 1) - 3*3600000 - 1; }
 const SEZ_MONTHS = ['январская','февральская','мартовская','апрельская','майская','июньская','июльская','августовская','сентябрьская','октябрьская','ноябрьская','декабрьская'];
 const SEZ_INFO = {
   '2026-11':{n:'Осенняя хандра', d:'Темнеет в 16:00, все хотят тыквенный раф и обнять кота. Сезон до конца ноября.', drink:'Тыквенный раф с пледом', item:'pled', style:'int_autumn', leg:{name:'Шеф Ноябрина', sex:'f', bio:'Бывший шеф ресторана со звездой. Уволена за то, что сказала гостю правду о его вине.'}},
-  '2026-12':{n:'Новогодняя запара', d:'Корпоративы, мандарины, очередь до метро и гирлянда, которая моргает не в такт. Сезон до конца декабря.', drink:'Глинтвейн-латте', item:'tree', style:'int_winter', leg:{name:'Дед Бариста', sex:'m', bio:'Тридцать лет за стойкой, борода в пенке. Говорит, что варил кофе ещё при старом меню.'}}
+  '2026-12':{n:'Новогодняя запара', d:'Корпоративы, мандарины, очередь до метро и гирлянда, которая моргает не в такт. Сезон до 10 января.', drink:'Глинтвейн-латте', item:'tree', style:'int_winter', leg:{name:'Дед Бариста', sex:'m', bio:'Тридцать лет за стойкой, борода в пенке. Говорит, что варил кофе ещё при старом меню.'}}
 };
 function sezInfo(id){ id = id || sezId(); if(SEZ_INFO[id]) return Object.assign({id}, SEZ_INFO[id]); const m = +id.slice(5,7); const winter = m===12 || m<=2;
   return {id, n:'Сезон «'+SEZ_MONTHS[m-1][0].toUpperCase()+SEZ_MONTHS[m-1].slice(1)+' смена»', d:'Новый месяц — новый сезон: свой рейтинг, свои награды.', drink:'Сезонный раф', item:'garland', style: winter ? 'int_winter' : 'int_autumn', leg:{name:'Сезонная легенда', sex:'m', bio:'Пришёл по объявлению «нужен бариста с душой». Душа на месте, остальное тоже.'}}; }
@@ -8141,7 +8142,7 @@ function renderSeason(p){
   const z = szState(), info = sezInfo(), tier = szTier(z), own = passOwned();
   const winter = winterPassSeason(info.id);
   const winterClass = winter ? ' winter-pass' : '';
-  const end = new Date(Date.parse(sezId().slice(0,7)+'-01T00:00:00+03:00')); end.setUTCMonth(end.getUTCMonth()+1); const left = Math.max(0, Math.ceil((end - Date.now())/86400000));
+  const end = new Date(sezEnd()+1); const left = Math.max(0, Math.ceil((end - Date.now())/86400000));
   const into = tier >= SZ_TIERS ? 100 : (z.sp % SZ_TIER) / SZ_TIER * 100;
   p.appendChild(el(`<div class="card chalkboard sz-head${winterClass}"><div class="eyebrow">Сезон · осталось ${left} дн.</div><div class="t chalk">${esc(info.n)}</div><div class="d">${esc(info.d)}</div><div class="mood">Ступень <b class="num">${tier}</b> из ${SZ_TIERS} ${bar(into,winter?'#8ce2d0':'var(--caramel)')}<span class="num">${tier>=SZ_TIERS?'всё':Math.floor(z.sp%SZ_TIER)+'/'+SZ_TIER}</span></div><div class="d">Очки сезона: заход в игру за день +25, все задания дня +20, день без злых гостей +15, решённое событие +5, каждые 40 гостей +1, разборка на ковре +10.</div></div>`));
   const pc = el(`<div class="card sz-pass${own?' own':''}${winterClass}"><div class="row"><span class="t">${winter?'Зимний пропуск':'Пропуск сезона'}</span><span class="sp"></span>${own?'<span class="tag g">Активен</span>':''}</div><div class="d">${own?'Платные награды открыты, каждый день капают дивиденды инвестора.':'Открывает платную ветку: всё, что уже пройдено, забирается сразу.'}</div>
@@ -16201,7 +16202,7 @@ var bcCashOffline=simulateOffline;simulateOffline=function(){BrewCrewCash.beginO
 var bcPriorityTasks=renderTasks;renderTasks=function(p){bcPriorityTasks.apply(this,arguments);const events=p.querySelector('.bc-task-events');if(events)p.prepend(events);};
 function bcSeasonButton(){
  const b=document.querySelector('#hallnav [data-t="season"]');if(!b)return;
- const info=sezInfo(),id=sezId(),end=new Date(Date.UTC(+id.slice(0,4),+id.slice(5,7),1)-3*3600000-1);
+ const info=sezInfo(),id=sezId(),end=new Date(sezEnd(id));
  const date=end.toLocaleDateString('ru-RU',{day:'numeric',month:'long',timeZone:'Europe/Moscow'});
  if(!b.querySelector('.bc-season-copy')){const badge=b.querySelector('.tb'),icon=b.querySelector('svg');b.innerHTML='<span class="bc-season-copy"><span>Сезон</span><small></small></span>';if(icon)b.prepend(icon);if(badge)b.appendChild(badge);}
  b.querySelector('small').textContent='До '+date;b.title=info.n+' · до '+date;b.setAttribute('aria-label','Сезон: '+info.n+', до '+date);
