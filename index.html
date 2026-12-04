@@ -3323,11 +3323,12 @@ def('bb15', {cat:'result', t:'Билборд у метро', x:'На билбо�
 def('charity15', {cat:'result', t:'Пиар на бедных', x:'Блогер-разоблачитель снял ролик «Кофейня кормит бездомных ради лайков». Комментарии разделились пополам.', auto:{rep:-1, pathos:2}});
 
 /* ---------- сезоны ---------- */
-function sezId(ts){ const t = (ts||Date.now()), id = new Date(t + 3*3600000).toISOString().slice(0, 7); if(id === '2026-10') return '2026-11'; if(id === '2026-12' && t < Date.parse('2026-12-05T00:00:00+03:00')) return '2026-11'; return id; } // 29.11: зимний пропуск с 5 декабря, ноябрьский сезон продлён
+function sezId(ts){ const t = (ts||Date.now()), id = new Date(t + 3*3600000).toISOString().slice(0, 7); if(id === '2026-10') return '2026-11'; if(id === '2026-12' && t < Date.parse('2026-12-05T15:00:00+03:00')) return '2026-11'; if(t >= Date.parse('2026-12-05T15:00:00+03:00') && t < Date.parse('2027-01-11T00:00:00+03:00')) return '2026-12'; return id; } // 05.12: зимний сезон с 5 декабря 15:00 до 10 января включительно
+function sezEnd(id){ id = id || sezId(); if(id === '2026-11') return Date.parse('2026-12-05T15:00:00+03:00') - 1; if(id === '2026-12') return Date.parse('2027-01-11T00:00:00+03:00') - 1; return Date.UTC(+id.slice(0,4), +id.slice(5,7), 1) - 3*3600000 - 1; } // 29.11: зимний пропуск с 5 декабря, ноябрьский сезон продлён
 const SEZ_MONTHS = ['январская','февральская','мартовская','апрельская','майская','июньская','июльская','августовская','сентябрьская','октябрьская','ноябрьская','декабрьская'];
 const SEZ_INFO = {
   '2026-11':{n:'Осенняя хандра', d:'Темнеет в 16:00, все хотят тыквенный раф и обнять кота. Сезон до конца ноября.', drink:'Тыквенный раф с пледом', item:'pled', style:'int_autumn', leg:{name:'Шеф Ноябрина', sex:'f', bio:'Бывший шеф ресторана со звездой. Уволена за то, что сказала гостю правду о его вине.'}},
-  '2026-12':{n:'Новогодняя запара', d:'Корпоративы, мандарины, очередь до метро и гирлянда, которая моргает не в такт. Сезон до конца декабря.', drink:'Глинтвейн-латте', item:'tree', style:'int_winter', leg:{name:'Дед Бариста', sex:'m', bio:'Тридцать лет за стойкой, борода в пенке. Говорит, что варил кофе ещё при старом меню.'}}
+  '2026-12':{n:'Новогодняя запара', d:'Корпоративы, мандарины, очередь до метро и гирлянда, которая моргает не в такт. Сезон до 10 января.', drink:'Глинтвейн-латте', item:'tree', style:'int_winter', leg:{name:'Дед Бариста', sex:'m', bio:'Тридцать лет за стойкой, борода в пенке. Говорит, что варил кофе ещё при старом меню.'}}
 };
 function sezInfo(id){ id = id || sezId(); if(SEZ_INFO[id]) return Object.assign({id}, SEZ_INFO[id]); const m = +id.slice(5,7); const winter = m===12 || m<=2;
   return {id, n:'Сезон «'+SEZ_MONTHS[m-1][0].toUpperCase()+SEZ_MONTHS[m-1].slice(1)+' смена»', d:'Новый месяц — новый сезон: свой рейтинг, свои награды.', drink:'Сезонный раф', item:'garland', style: winter ? 'int_winter' : 'int_autumn', leg:{name:'Сезонная легенда', sex:'m', bio:'Пришёл по объявлению «нужен бариста с душой». Душа на месте, остальное тоже.'}}; }
@@ -16072,7 +16073,7 @@ var bcCashOffline=simulateOffline;simulateOffline=function(){BrewCrewCash.beginO
 var bcPriorityTasks=renderTasks;renderTasks=function(p){bcPriorityTasks.apply(this,arguments);const events=p.querySelector('.bc-task-events');if(events)p.prepend(events);};
 function bcSeasonButton(){
  const b=document.querySelector('#hallnav [data-t="season"]');if(!b)return;
- const info=sezInfo(),id=sezId(),end=new Date(Date.UTC(+id.slice(0,4),+id.slice(5,7),1)-3*3600000-1);
+ const info=sezInfo(),id=sezId(),end=new Date(sezEnd(id));
  const date=end.toLocaleDateString('ru-RU',{day:'numeric',month:'long',timeZone:'Europe/Moscow'});
  if(!b.querySelector('.bc-season-copy')){const badge=b.querySelector('.tb'),icon=b.querySelector('svg');b.innerHTML='<span class="bc-season-copy"><span>Сезон</span><small></small></span>';if(icon)b.prepend(icon);if(badge)b.appendChild(badge);}
  b.querySelector('small').textContent='До '+date;b.title=info.n+' · до '+date;b.setAttribute('aria-label','Сезон: '+info.n+', до '+date);
@@ -18386,6 +18387,98 @@ try{ REV_TXT[1].push('Пришла за латте, ушла за валерья
  REV_TXT[4].push('Пришла поработать с ноутбуком. Десять минут работала, остальное время смотрела на кота.','Латте такой красивый, что жалко было пить. Выпила, конечно.');
  REV_TXT[5].push('Зашла погреться, ушла влюблённая в раф.','Бариста нарисовала на пенке сердечко. Муж ревнует.','Пришла грустная, ушла с круассаном и планами на жизнь.','Лучшая кофейня района. Проверила все, у меня было много свободного времени.'); }catch(e){}
 setInterval(fix,700); setTimeout(fix,300);
+})();
+/* ================= 02.12: зимний пропуск 2.0 — новые награды, только отдельные предметы (модели подключаются из img/w26/) ================= */
+(function(){
+function on(){ return !!window.__w26 || sezInfo().id==='2026-12'; }
+function own(){ S.w26=S.w26||{own:{}}; S.w26.own=S.w26.own||{}; return S.w26.own; }
+function has(k){ return !!(S&&S.w26&&S.w26.own&&S.w26.own[k]); }
+function M(b){ var l=Math.max(1,(S&&S.level)||1); return Math.round(b*(1+0.25*(l-1))/100)*100; }
+function winterNow(){ if(window.__w26) return true; var m=new Date(Date.now()+3*3600000).getUTCMonth(); return m===11||m<=1; }
+function evening(){ return S&&S.gm>=18*60; }
+var NF={1:['tree','Ёлка в ведре','Стоит у входа, голая и кривая. Когда мимо проходит гость, с неё сыплются иголки. Украшения — на следующих ступенях'],
+ 5:['wgarland','Гирлянда на окно','Огоньки по раме, вечером мигают. Вечером гости ждут на 3% дольше'],
+ 10:['balls','На ёлку: шары','Стеклянные шары, красные, синие и золотые'],
+ 12:['birds','Кормушка со снегирями','За окном прилетают снегири. Раз в день роняют монетку в кассу'],
+ 15:['samovar','Самовар «Чай для своих»','На задней стойке, с паром. Каждый день настроение команды +3'],
+ 20:['cuptoys','На ёлку: кофейные игрушки','Чашка, турка и кофейное зерно'],
+ 25:['ded','Дед в тулупе','Сидит у окна с чаем в подстаканнике весь день. Пока он в зале, средний чек +3%'],
+ 30:['mand','Ящик мандаринов','У стойки. Раз в день команда берёт по мандарину: настроение +3. Кожура копится на полу'],
+ 35:['sled','Санки у двери','Кто-то приехал на них и ушёл пешком. Дети тянут родителей зайти: гостей +2%'],
+ 40:['star','На ёлку: звезда','Звезда на верхушку'],
+ 45:['tv','Телевизор на полке','Круглые сутки «Ирония судьбы». Гости засиживаются: средний чек +2%'],
+ 50:['clock','Часы с курантами и значок «Пережил зиму»','На стене. В конце каждого игрового дня бьют полночь. 31 декабря гостей +10%']};
+var NP={2:['lights','На ёлку: бегущие огни','Разноцветные огни бегут по кругу'],
+ 4:['snowman','Снеговик за окном','Каждый день другой: украли морковку, надели ведро, появился второй. Гостей +2%'],
+ 6:['penguin','Пингвин-курьер','Ходит по залу с коробкой доставки. Рейтинг доставки не падает'],
+ 8:['snowball','Снежки','Раз в день кидай снежок в кофейню из своей лиги'],
+ 10:['fireplace','Камин','У стены, живой огонь и искры. Гости ждут на 8% дольше'],
+ 14:['cat','Кот на батарее','Спит под окном. Раз в день мурлычет: настроение команды +2'],
+ 16:['gifts','Подарки под ёлкой','Раз в день открываешь подарок со случайным бонусом'],
+ 20:['yeti','Йети-стажёр','Ходит по залу с подносом. Новые гости пугаются, постоянные обожают. Гостей +3%'],
+ 22:['signDrift','Вывеска «С сугробом»','Снег копится и иногда съезжает вниз'],
+ 25:['cocoa','Котёл какао с зефиром','Булькает на задней стойке. В меню появляется «Какао с зефиром»'],
+ 28:['music','Граммофон с новогодними пластинками','Огни ёлки мигают в такт'],
+ 30:['husky','Хаски у входа','Встречает гостей и отряхивает снег. Гостей +2%'],
+ 32:['aurora','Северное сияние за окном','Вечером вместо города сияние. Вечером гостей +5%'],
+ 35:['doodles','Рисунки на окне','Каждый день новый рисунок на запотевшем стекле'],
+ 38:['sculpt','Ледяная скульптура кофейни','Тает весь сезон, под ней лужа. Пока стоит, средний чек +3%'],
+ 40:['candles','Свечи на столиках','Раз в неделю на час: гостей меньше, средний чек вдвое выше'],
+ 42:['deer','Олень с санями за окном','Стоит на улице и заглядывает в окно. Прохожие останавливаются: гостей +2%'],
+ 44:['signIce','Вывеска «Ледяная»','Буквы изо льда, переливаются, по краям иней'],
+ 46:['bean','На ёлку: золотое зерно','Верхушка вместо звезды'],
+ 48:['sglobe','Снежный шар с твоей кофейней','На полке. Скульптура перестаёт таять'],
+ 50:['icemachine','Ледяная кофемашина, зимний интерьер и значок «Алмаз»','Вместо обычной кофемашины. Напитки на 10% быстрее, средний чек +5%']};
+/* пустые ступени — мелкие награды */
+var GF=[['money','Премия от поставщика','Деньги в кассу',30000],['traffic','Прогноз: снегопад','Сутки гостей на 10% больше',[1.1,24]],['mood','Горячий чай команде','Настроение всем +8',8],['check','Праздничные цены','Сутки средний чек +8%',[1.08,24]],['money','Чаевые из банки','Деньги в кассу',20000]];
+function filler(track,n){ var X=window.W26X&&window.W26X[track==='p'?'P':'F']; var d=X&&X[n];
+  if(!d||/^letter/.test(d[0])||d[0]==='badge'){ d=GF[(n+(track==='p'?2:0))%GF.length]; }
+  return {k:'w26x', x:d[0], t:d[1], d:d[2], v:d[3], track:track, n:n}; }
+window.W26N={F:NF,P:NP};
+var _r=szReward; szReward=function(track,n){ if(!on()) return _r.apply(this,arguments); var key=track==='p'?'p':'f', d=(key==='p'?NP:NF)[n];
+  if(!d) return filler(key,n);
+  var o={k:'w26', w:d[0], t:d[1], d:d[2], gold:(key==='p'&&n===50)};
+  if(key==='p'&&n===50){ try{ var fs=sezInfo().finalStyle; if(fs) o.finalStyle=fs; }catch(e){} }
+  return o; };
+window.szReward=szReward;
+var _a=szApplyUnlock; szApplyUnlock=function(rw,info,silent){ var r=_a.apply(this,arguments); try{ if(rw&&rw.k==='w26'){
+  if(rw.w==='clock') badgeAdd('w26_winter','Пережил зиму','Дошёл до 50 ступени зимнего сезона');
+  if(rw.w==='icemachine'){ var inf=info||sezInfo(); badgeAdd('gemАлмаз_'+inf.id,'Алмаз сезона «'+inf.n+'»','Пропуск сезона: ступень 50'); }
+  if(rw.w==='sglobe') own().globe=1; /* старый флаг: скульптура не тает */
+  structDirty=true; } }catch(e){} return r; };
+window.szApplyUnlock=szApplyUnlock;
+try{ var _art=bcRewardArt; bcRewardArt=function(rw){ if(rw&&rw.k==='w26'){ var m={penguin:'pet',husky:'pet',cat:'pet',deer:'pet',yeti:'staff',ded:'staff',snowball:'boost',candles:'boost',gifts:'cash',mand:'supplies',samovar:'supplies',cocoa:'drink',icemachine:'machine',signDrift:'badge',signIce:'badge',star:'badge',clock:'badge',sglobe:'badge'}[rw.w]||'style';
+  return '<img class="bc-reward-art" src="img/pass-rewards/'+m+'.png" alt="" width="48" height="48" loading="lazy">'; } return _art.apply(this,arguments); }; window.bcRewardArt=bcRewardArt; }catch(e){}
+
+/* ---------- новый напиток ---------- */
+try{ MENU.push({id:'w26cocoa', n:'Какао с зефиром', price:450, w:1.4, need:{milk:200, syrup:20, cups:1}, unlock:{t:'Зимний пропуск, 25 ступень', f:function(S){ return !!(S.w26&&S.w26.own&&S.w26.own.cocoa); }}}); }catch(e){}
+
+/* ---------- эффекты ---------- */
+var _mm=modMul; modMul=function(k){ var m=_mm.apply(this,arguments); try{ if(!S||!S.w26||!winterNow()) return m;
+  if(k==='traffic'){ if(has('sled')) m*=1.02; if(has('deer')) m*=1.02; if(has('aurora')&&evening()) m*=1.05; if(has('clock')){ var d=new Date(Date.now()+3*3600000); if(d.getUTCMonth()===11&&d.getUTCDate()===31) m*=1.1; } }
+  if(k==='check'){ if(has('tv')) m*=1.02; if(has('globe')){ if(!has('icemachine')) m/=1.05; } else if(has('icemachine')) m*=1.05; } }catch(e){} return m; };
+var _ss=staffSpeed; staffSpeed=function(s){ var v=_ss.apply(this,arguments); try{ if(s&&s.role==='Бариста'&&has('icemachine')) v*=1.1; }catch(e){} return v; };
+var _sg=spawnGuest; spawnGuest=function(id){ var r=_sg.apply(this,arguments); try{ if(S.w26&&winterNow()){ var gs=rt(id).guests, g=gs[gs.length-1]; if(g&&!g._w26&&g.patience<900){ g._w26=1; var f=1; if(has('fireplace')) f*=1.08; if(has('wgarland')&&evening()) f*=1.03; g.patience*=f; } } }catch(e){} return r; };
+var _cd=closeDay; closeDay=function(){ var r=_cd.apply(this,arguments); try{ if(S.w26&&winterNow()){ var cs=S.staff.filter(function(x){ return !x.isYou; }), add=(has('samovar')?3:0)+(has('mand')?3:0)+(has('cat')?2:0);
+  if(add) cs.forEach(function(x){ x.mood=Math.min(100,(x.mood||60)+add); });
+  if(has('mand')) S.w26.peel=Math.min(12,(S.w26.peel||0)+1);
+  if(has('birds')){ var v=M(2000); income(v,'events','Снегири уронили монетку'); } } }catch(e){} return r; };
+/* мойщица убирает кожуру */
+setInterval(function(){ try{ if(S&&S.w26&&S.w26.peel>0&&workingStaff('main').some(function(x){ return x.role==='Мойщица'; })&&chance(0.2)) S.w26.peel--; }catch(e){} },30000);
+
+/* ---------- модели: рисуются, когда появятся файлы img/w26/<ключ>.png ---------- */
+var WI={}, MISS={};
+function wi(n){ if(MISS[n]) return null; var i=WI[n]; if(!i){ i=new Image(); i.onerror=function(){ MISS[n]=1; }; i.src='img/w26/'+n+'.png'; WI[n]=i; } return i.complete&&i.naturalWidth?i:null; }
+window.W26_SPRITE=wi;
+})();
+/* 05.12: смена сезона туда-обратно не теряет прогресс — сохраняем состояние каждого сезона и возвращаем его */
+(function(){
+var _szs=szState;
+szState=function(){ try{ var id=sezId(); if(S&&S.sz&&S.sz.id!==id){ S.szBak=S.szBak||{}; S.szBak[S.sz.id]=JSON.parse(JSON.stringify(S.sz));
+  if(S.szBak[id]){ var z=S.szBak[id]; delete S.szBak[id]; S.sz=z; HOOK.struct(); return S.sz; }
+  var h=(S.szHist||[]).filter(function(x){ return x.id===id; }).pop();
+  if(h){ var arr=[]; for(var i=1;i<=h.tier;i++) arr.push(i); S.sz={id:id, sp:h.sp, acc:0, claimed:{f:arr.slice(), p:arr.slice()}, login:null, profit:0, v50:true}; S.szHist=S.szHist.filter(function(x){ return x!==h; }); HOOK.struct(); return S.sz; } } }catch(e){}
+  return _szs.apply(this,arguments); };
 })();
 // Resolve storage before exposing a new-cafe form. Existing saves pass through the legal gate in place.
 BrewCrewLegal.install();
