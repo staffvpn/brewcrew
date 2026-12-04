@@ -41,6 +41,12 @@ const { acceptLegal } = require('./legal-fixture.cjs');
     S.w26={own:{candles:true},candleUntil:absNow()+60};
     S.skinOwned['terminal:self_service']=1;
     const candles=BrewCrewLongTables.candlePositions();
+    const fill=CanvasRenderingContext2D.prototype.fillRect;
+    window.candleBodies=new Set();
+    CanvasRenderingContext2D.prototype.fillRect=function(x,y,w,h){
+      if(this.canvas.id==='cv'&&this.fillStyle==='#f3efe4'&&w===2&&h===5)candleBodies.add(x+','+y);
+      return fill.apply(this,arguments);
+    };
     assertLongTable(candles.length===2&&candles.every(([x,y])=>x>52&&x<216&&y>451&&y<470),'Candles sit outside the long tabletop');
     assertLongTable(!candles.some(([x])=>[84,134,184].includes(x)),'Candles align with the seats');
     function assertLongTable(ok,message){if(!ok)throw Error(message);}
@@ -60,7 +66,8 @@ const { acceptLegal } = require('./legal-fixture.cjs');
     r.queue=[];return {count:indices.length,points:indices.map(i=>slotOf('main',i).slice(0,2).join(',')),money:S.money,level:room('main').upg.tables};
   });
   assert.equal(scene.count,6);assert.equal(new Set(scene.points).size,6);assert.equal(scene.money,before.money);assert.equal(scene.level,before.level);
-  await p.waitForTimeout(600);await p.screenshot({path:process.env.BC_HALL_SCREENSHOT||'/tmp/bc-long-table-admin-room.png'});
+  await p.waitForFunction(()=>candleBodies.has('108,458')&&candleBodies.has('158,458'),null,{timeout:5000});
+  await p.screenshot({path:process.env.BC_HALL_SCREENSHOT||'/tmp/bc-long-table-admin-room.png'});
   const routes=await p.evaluate(()=>rt('main').guests.map(g=>{const q=slotOf('main',g.seat);g.x=300;g.y=540;g.state='toSeat';g._nav=null;let arrived=false;for(let n=0;n<1400&&!arrived;n++)arrived=moveTo(g,q[0],q[1],46,.04);g.state='sit';return arrived;}));
   assert(routes.every(Boolean),'Some large-table seats cannot be reached');
 
