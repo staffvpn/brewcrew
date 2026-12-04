@@ -8258,7 +8258,7 @@ function loadSzTop(){ if(SZ_SNAP.season===sezId() && Date.now() - SZ_SNAP.at < T
   fetch('/api/season').then(r=>r.json()).then(r=>{ if(r && r.ok){ Object.assign(SZ_SNAP, {at:r.at||Date.now(), top:r.top||[], sps:r.sps||[], total:r.total||0, season:r.season}); try{ localStorage.setItem('bc_sz', JSON.stringify({at:SZ_SNAP.at, top:SZ_SNAP.top, sps:SZ_SNAP.sps, total:SZ_SNAP.total, season:SZ_SNAP.season})); }catch(e){} structDirty = true; } }).catch(()=>{}); }
 function renderSeason(p){
   const z = szState(), info = sezInfo(), tier = szTier(z), own = passOwned();
-  const end = new Date(Date.parse(sezId().slice(0,7)+'-01T00:00:00+03:00')); end.setUTCMonth(end.getUTCMonth()+1); if(sezId()==='2026-11') end.setTime(Date.parse('2026-12-05T00:00:00+03:00')); const left = Math.max(0, Math.ceil((end - Date.now())/86400000));
+  const end = new Date(sezEnd()+1); const left = Math.max(0, Math.ceil((end - Date.now())/86400000));
   const into = tier >= SZ_TIERS ? 100 : (z.sp % SZ_TIER) / SZ_TIER * 100;
   p.appendChild(el(`<div class="card chalkboard sz-head"><div class="eyebrow">Сезон · осталось ${left} дн.</div><div class="t chalk">${esc(info.n)}</div><div class="d">${esc(info.d)}</div><div class="mood">Ступень <b class="num">${tier}</b> из ${SZ_TIERS} ${bar(into,'var(--caramel)')}<span class="num">${tier>=SZ_TIERS?'всё':Math.floor(z.sp%SZ_TIER)+'/'+SZ_TIER}</span></div><div class="d">Очки сезона: заход в игру за день +25, все задания дня +20, день без злых гостей +15, решённое событие +5, каждые 40 гостей +1, разборка на ковре +10.</div></div>`));
   const pc = el(`<div class="card sz-pass ${own?'own':''}"><div class="row"><span class="t">Пропуск сезона</span><span class="sp"></span>${own?'<span class="tag g">Активен</span>':''}</div><div class="d">${own?'Платные награды открыты, каждый день капают дивиденды инвестора.':'Открывает платную ветку: всё, что уже пройдено, забирается сразу.'}</div>
@@ -18432,7 +18432,7 @@ var NP={2:['lights','На ёлку: бегущие огни','Разноцвет
 /* пустые ступени — мелкие награды */
 var GF=[['money','Премия от поставщика','Деньги в кассу',30000],['traffic','Прогноз: снегопад','Сутки гостей на 10% больше',[1.1,24]],['mood','Горячий чай команде','Настроение всем +8',8],['check','Праздничные цены','Сутки средний чек +8%',[1.08,24]],['money','Чаевые из банки','Деньги в кассу',20000]];
 function filler(track,n){ var X=window.W26X&&window.W26X[track==='p'?'P':'F']; var d=X&&X[n];
-  if(!d||/^letter/.test(d[0])||d[0]==='badge'){ d=GF[(n+(track==='p'?2:0))%GF.length]; }
+  if(!d||/^letter/.test(d[0])||d[0]==='badge'||d[0]==='staffhat'){ d=GF[(n+(track==='p'?2:0))%GF.length]; }
   return {k:'w26x', x:d[0], t:d[1], d:d[2], v:d[3], track:track, n:n}; }
 window.W26N={F:NF,P:NP};
 var _r=szReward; szReward=function(track,n){ if(!on()) return _r.apply(this,arguments); var key=track==='p'?'p':'f', d=(key==='p'?NP:NF)[n];
