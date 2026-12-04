@@ -12,7 +12,7 @@ export const FEED = [
     'В игре гости уходят, если их долго не обслуживают, и пишут, почему ушли. Как в жизни: недовольный гость пишет отзыв, довольный молча уходит.', '',
     'Что бы вы ответили этому гостю? Лучший ответ из комментариев добавим в игру.'] },
   { key: 'howto', at: AT('2026-12-02', '19:00'), img: 'banner.jpg', pin: true, text: [
-    '<b>Brew Crew — кофейня у вас в Telegram. Игру делает шеф-повар, поэтому всё в ней из настоящего общепита.</b>', '',
+    '<b>Brew Crew — своя кофейня прямо в Telegram. Всё как в настоящем общепите.</b>', '',
     'Снимаете помещение, ставите кофемашину, нанимаете бариста. Дальше как в жизни: запары, усталость, поставщики, которые поднимают цены, арендодатель, который читает ваши отзывы, и гости, которые уходят, если долго ждать.', '',
     'Играть бесплатно, прямо в Telegram, ничего не нужно скачивать. Кофейня работает, даже когда вы спите — но без хозяина команда расслабляется.', '',
     'В канале: истории из общепита, цифры, отзывы гостей из игры и обновления. Нажмите «Открыть кофейню», чтобы начать.'] },
@@ -75,10 +75,14 @@ async function markP(env, k, r, cap) { await env.DB.prepare('INSERT OR REPLACE I
 
 export async function feedTick(env, origin) {
   const now = Date.now();
+  if (!(await done(env, 'howto_edit_1204'))) { const p = await env.DB.prepare("SELECT msg_id FROM posts WHERE key = 'feed_howto'").first(); let ok = false;
+    if (p && p.msg_id) { const f = FEED.find(x => x.key === 'howto'); const bot = await getBot(env); const url = bot ? `https://t.me/${bot.username}${env.APP_SHORT ? '/' + env.APP_SHORT : ''}?${env.APP_SHORT ? 'startapp' : 'start'}=feed` : origin;
+      const r = await tgApi(env, 'editMessageCaption', { chat_id: env.CHANNEL_ID, message_id: p.msg_id, caption: f.text.join('\n'), parse_mode: 'HTML', reply_markup: { inline_keyboard: [[{ text: 'Открыть кофейню', url }]] } }); ok = !!(r && r.ok); }
+    await markP(env, 'howto_edit_1204', ok ? { id: null } : false, ok ? 'закреп без шеф-повара' : 'не вышло поправить закреп'); }
   try { const dk = await env.DB.prepare("SELECT at FROM cache WHERE key = 'diag_chan'").first(); if (!dk || now - dk.at > 6 * 3600000) { const r = await tgApi(env, 'getChat', { chat_id: env.CHANNEL_ID }); const me = await getBot(env); let adm = null; try { adm = await tgApi(env, 'getChatMember', { chat_id: env.CHANNEL_ID, user_id: me && me.id }); } catch {}
     await env.DB.prepare("INSERT OR REPLACE INTO cache (key, val, at) VALUES ('diag_chan', ?1, ?2)").bind(JSON.stringify({ linked: r && r.result && r.result.linked_chat_id, type: r && r.result && r.result.type, title: r && r.result && r.result.title, adm: adm && adm.result, grp: (r && r.result && r.result.linked_chat_id) ? await tgApi(env, 'getChat', { chat_id: r.result.linked_chat_id }) : null }), now).run(); } } catch {}
   if (!(await done(env, 'chan_desc_1202'))) { const bot = await getBot(env);
-    const d = 'Brew Crew — игра-симулятор кофейни в Telegram от шеф-повара. Запары, бариста, арендодатель и отзывы гостей — всё из настоящего общепита. Истории, цифры и обновления игры.' + (bot ? ' Играть: @' + bot.username : '');
+    const d = 'Brew Crew — игра-симулятор кофейни в Telegram. Запары, бариста, арендодатель и отзывы гостей — всё из настоящего общепита. Истории, цифры и обновления игры.' + (bot ? ' Играть: @' + bot.username : '');
     const r = await tgApi(env, 'setChatDescription', { chat_id: env.CHANNEL_ID, description: d.slice(0, 255) });
     await markP(env, 'chan_desc_1202', r && r.ok ? { id: null } : false, r && r.ok ? 'описание канала' : 'описание не поменялось: ' + (r && r.description || '')); }
   for (const f of FEED) {
