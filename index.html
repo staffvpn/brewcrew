@@ -8,7 +8,7 @@
 <script src="legal-gate.js"></script>
 <script src="save-manager.js"></script>
 <script src="cash-journal.js"></script>
-<script src="winter-living.js?v=10"></script>
+<script src="winter-living.js?v=11"></script>
 <link rel="stylesheet" href="winter-pass.css?v=2">
 <script src="badge-art.js"></script>
 <script src="luxury-interiors.js"></script>
@@ -15240,15 +15240,18 @@ var bcStaffArtBlit=blit;
 blit=function(sheet,name,idx,cx,fy,H,mirror,alpha){
  var mapped=bcSkinClip(name,BC_STAFF_DRAW);
  if(mapped&&BC_STAFF_SHEET.naturalWidth){sheet=BC_STAFF_SHEET;name=mapped;}
- const frame=bcStaffArtBlit.call(this,sheet,name,idx,cx,fy,H,mirror,alpha);
- if(BC_STAFF_WINTER)window.BrewCrewWinterLiving.staffUniform(ctx,sheet,name,frame,BC_STAFF_WINTER,alpha);
- return frame;
+ const c=CM[name];
+ if(BC_STAFF_WINTER&&c&&window.BrewCrewWinterLiving.staffUniform(ctx,name,idx,cx,fy,H,alpha,BC_STAFF_WINTER)){
+   const frame=((idx%c.f.length)+c.f.length)%c.f.length;
+   return {s:(H/70)*(c.k||1)*(c.frameScale?.[frame]??1),ax:c.ax??c.w/2,ay:c.ay??c.h,m:mirror?-1:1,cx,fy,c,idx:frame};
+ }
+ return bcStaffArtBlit.call(this,sheet,name,idx,cx,fy,H,mirror,alpha);
 };
 var bcIdentityDrawStaff=drawStaff;
 window.drawStaff=function(s,p,id){
  const before=BC_STAFF_DRAW,previousUniform=BC_STAFF_WINTER;
  BC_STAFF_DRAW=bcStaffVariant(s);
- BC_STAFF_WINTER=id==='main'&&window.BrewCrewWinterLiving.has(S,'uniform')?s.role:null;
+ BC_STAFF_WINTER=id==='main'&&['Бариста','Кассир','Официант'].includes(s.role)&&window.BrewCrewWinterLiving.has(S,'uniform')?{person:s,pose:p}:null;
  p._bcStaffVariant=BC_STAFF_DRAW;
  try{return bcIdentityDrawStaff.apply(this,arguments);}
  finally{BC_STAFF_DRAW=before;BC_STAFF_WINTER=previousUniform;}
@@ -16535,7 +16538,7 @@ var NP={2:['lights','На ёлку: бегущие огни','Разноцвет
  8:['snowball','Снежки','Раз в день кидай снежок в кофейню из своей лиги'],
  14:['cat','Кот на подоконнике','Спит на подоконнике. Тапни по коту. Первое мурлыканье за день даёт +2 к настроению'],
  16:['gifts','Подарки под ёлкой','Раз в день открываешь подарок со случайным бонусом'],
- 18:['uniform','Зимняя форма команды','Бордовые вязаные шапки и шарфы для команды главного зала. До 1 февраля.'],
+ 18:['uniform','Зимняя форма команды','Бордовые свитеры, зелёные фартуки и вязаные шапки бариста, официантов и кассиров. До 1 февраля.'],
  20:['yeti','Йети-стажёр','Ходит по залу с подносом. Новые гости пугаются, постоянные обожают. Гостей +3%'],
  22:['signDrift','Вывеска «С сугробом»','Снег копится и иногда съезжает вниз'],
  25:['cocoa','Какао с зефиром','Открывает сезонный напиток в меню'],

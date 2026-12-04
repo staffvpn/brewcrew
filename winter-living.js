@@ -13,7 +13,7 @@ window.BrewCrewWinterLiving = (() => {
     tree:'tree',frost:'frost',frostDeep:'frost',wgarland:'garland',samovar:'samovar',sled:'sled',aurora:'aurora',
     candles:'candles',husky:'husky-thumb',ded:'ded-thumb',clock:'clock-thumb',gifts:'gifts',bean:'bean',
     star:'star',lights:'bulbs',balls:'balls',cuptoys:'ornaments',icemachine:'ice-machine',
-    uniform:'uniform-thumb',signIce:'ice-sign'};
+    uniform:'uniform-pair',signIce:'ice-sign'};
   const root = 'img/w26/living/';
   const atlases = Object.create(null);
   const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -336,46 +336,20 @@ window.BrewCrewWinterLiving = (() => {
     ctx.restore();
     return true;
   }
-  const staffBounds=new Map();
-  function staffUniform(ctx,sheet,name,frame,role,alpha){
-    if(!frame||!sheet)return;
-    const {c,idx,s,ax,ay,cx,fy,m}=frame,point=c.f[idx];
-    const key=name+':'+idx;
-    let bounds=staffBounds.get(key);
-    if(!bounds){
-      const sample=document.createElement('canvas');
-      sample.width=c.w;sample.height=c.h;
-      const g=sample.getContext('2d',{willReadFrequently:true});
-      g.drawImage(sheet,point[0],point[1],c.w,c.h,0,0,c.w,c.h);
-      const data=g.getImageData(0,0,c.w,c.h).data;
-      const left=Math.max(0,Math.round(ax-c.w*.28)),right=Math.min(c.w,Math.round(ax+c.w*.28));
-      let top=0;
-      outer:for(;top<c.h-1;top++){
-        for(let x=left;x<right;x++)if(data[(top*c.w+x)*4+3]>180)break outer;
-      }
-      let min=right,max=left;
-      for(let y=top+2;y<Math.min(c.h,top+11);y++){
-        for(let x=left;x<right;x++)if(data[(y*c.w+x)*4+3]>180){min=Math.min(min,x);max=Math.max(max,x);}
-      }
-      bounds={top,head:min<=max?(min+max)/2:ax};
-      staffBounds.set(key,bounds);
-    }
-    const scarf=image('staff-scarf'),hat=role!=='Повар'&&image('staff-beanie');
-    const height=(ay-bounds.top)*s;
-    const x=cx+(bounds.head-ax)*s*m,top=fy+(bounds.top-ay)*s;
-    const back=/:north/.test(name),side=/:east|:west/.test(name);
-    ctx.save();
-    if(alpha!=null)ctx.globalAlpha*=alpha;
-    ctx.imageSmoothingEnabled=false;
-    if(scarf){
-      const width=(side?13:16)*height/60,neck=top+height*(role==='Повар'?.47:back?.37:.40);
-      ctx.drawImage(scarf,Math.round(x-width/2),Math.round(neck),width,width*.52);
-    }
-    if(hat){
-      const width=(side?24:28)*height/60;
-      ctx.drawImage(hat,Math.round(x-width/2),Math.round(top-height*.10),width,width*.58);
-    }
-    ctx.restore();
+  const uniformHeadings=['south','south-east','east','north-east','north'];
+  const uniformWork=['_work:','_till:','_wipe:'];
+  function staffUniform(ctx,name,tick,cx,fy,height,alpha,staff){
+    const walk=/_walk:|_carry:/.test(name);
+    const action=uniformWork.findIndex(action=>name.includes(action));
+    const work=!walk&&action>=0;
+    const direction=walk?(staff.pose._d||'south-east'):'south-east';
+    const shown=direction.replace('west','east');
+    const row=work?5+action:Math.max(0,uniformHeadings.indexOf(shown));
+    const step=work?Math.floor(performance.now()*.006):tick;
+    const frame=walk||work?(motionPreference.matches?0:((step%7)+7)%7):7;
+    const sex=staff.person.sex==='f'?'f':'m';
+    return pose(ctx,'uniform-'+sex,cx,fy,height,height*1.08,{row,rows:8,frame,count:8,
+      flip:walk&&direction.includes('west'),alpha:alpha??1});
   }
   function garland(ctx,state,width,now){
     if(!has(state,'wgarland')||!active())return;

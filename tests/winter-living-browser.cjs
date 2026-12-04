@@ -114,17 +114,24 @@ async function main(){
         for(const n of tiers){const err=szClaim(track,n,true);if(err)throw Error(err);}
       }
       const winter=BrewCrewWinterLiving,uniform=winter.staffUniform;
-      window.uniformWalks=new Set();
-      winter.staffUniform=function(ctx,sheet,name,frame,role,alpha){
-        if(name.includes('_walk:')&&frame)uniformWalks.add(role);
-        return uniform.call(this,ctx,sheet,name,frame,role,alpha);
+      window.uniformWearers=new Set();window.uniformWalks=new Set();
+      winter.staffUniform=function(ctx,name,tick,x,y,height,alpha,staff){
+        const painted=uniform.call(this,ctx,name,tick,x,y,height,alpha,staff);
+        const wearer=staff.person.role+':'+staff.person.sex;
+        if(painted)uniformWearers.add(wearer);
+        if(painted&&name.includes('_walk:'))uniformWalks.add(wearer);
+        return painted;
       };
-      const waiter=makeStaff('Официант',{sex:'f'}),cashier=makeStaff('Кассир',{sex:'m'});
-      for(const person of [waiter,cashier]){person.today='work';person.room='main';S.staff.push(person);}
+      for(const role of ['Бариста','Кассир','Официант']){
+        for(const sex of ['f','m']){
+          const person=makeStaff(role,{sex});
+          person.today='work';person.room='main';S.staff.push(person);
+        }
+      }
       syncScene('main');
     });
     await page.waitForFunction(()=>{
-      return window.dedTableDrawn&&['tree','sled','garland','frost','balls','bulbs','star','husky','yeti','penguin','ded-tea','cat','clock','ice-sign','staff-beanie','staff-scarf']
+      return window.dedTableDrawn&&['tree','sled','garland','frost','balls','bulbs','star','husky','yeti','penguin','ded-tea','cat','clock','ice-sign','uniform-f','uniform-m']
         .every(name=>winterDraws[name]);
     },null,{timeout:12000}).catch(async error=>{
       console.error(await page.evaluate(()=>({draws:Object.keys(winterDraws),ded:window.dedTableDrawn,
@@ -133,7 +140,13 @@ async function main(){
     });
     await page.waitForFunction(()=>winterDraws.penguin.frames.length>=3&&winterDraws.yeti.frames.length>=3
       &&winterDraws.penguin.rows.length>=2&&winterDraws.yeti.rows.length>=2);
-    await page.waitForFunction(()=>uniformWalks.has('Официант')&&winterDraws.star.h>=34);
+    await page.evaluate(()=>{
+      for(const person of S.staff.filter(s=>!s.isYou&&['Бариста','Кассир'].includes(s.role))){
+        const actor=rt('main').staff[person.id];
+        actor.x=actor.home[0]-35;
+      }
+    });
+    await page.waitForFunction(()=>uniformWearers.size===6&&uniformWalks.size===6&&winterDraws.star.h>=34);
     const signSnow=await page.evaluate(()=>{
       const surface=document.createElement('canvas');
       surface.width=300;surface.height=45;
