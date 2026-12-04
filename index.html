@@ -8,7 +8,7 @@
 <script src="legal-gate.js"></script>
 <script src="save-manager.js"></script>
 <script src="cash-journal.js"></script>
-<script src="winter-living.js?v=9"></script>
+<script src="winter-living.js?v=10"></script>
 <link rel="stylesheet" href="winter-pass.css?v=2">
 <script src="badge-art.js"></script>
 <script src="luxury-interiors.js"></script>
@@ -15211,7 +15211,7 @@ var bcLegalCheckout=MODAL15.bc_checkout;
 MODAL15.bc_checkout=function(box,m,btn){bcLegalCheckout.apply(this,arguments);var p=BC_STORE[m.sku];if(p&&p.sub)box.append(el('<p class="d">Подписка: '+nf(p.stars)+' Stars каждые 30 дней, с автопродлением. Управление и отмена — в подписках Telegram.</p>'));box.append(el('<p class="d"><a href="payments.html" target="_blank" rel="noopener">Условия покупок и возвратов</a></p>'));};
 
 /* Staff appearance follows identity in the room, portraits, work and breaks. */
-var BC_STAFF_SHEET=new Image(),BC_STAFF_DRAW=null;
+var BC_STAFF_SHEET=new Image(),BC_STAFF_DRAW=null,BC_STAFF_WINTER=null;
 var BC_STAFF_SKINS=window.BrewCrewStaffArt||{clips:{}};
 Object.assign(CM,BC_STAFF_SKINS.clips);
 for(const [name,clip]of Object.entries(BC_STAFF_SKINS.clips))if(clip.guestWalkStable)delete BC_EYES[name];
@@ -15239,11 +15239,20 @@ sheetFor=function(e){return BC_STAFF_DRAW&&BC_STAFF_SHEET.naturalWidth?BC_STAFF_
 var bcStaffArtBlit=blit;
 blit=function(sheet,name,idx,cx,fy,H,mirror,alpha){
  var mapped=bcSkinClip(name,BC_STAFF_DRAW);
- if(mapped&&BC_STAFF_SHEET.naturalWidth)return bcStaffArtBlit(BC_STAFF_SHEET,mapped,idx,cx,fy,H,mirror,alpha);
- return bcStaffArtBlit.apply(this,arguments);
+ if(mapped&&BC_STAFF_SHEET.naturalWidth){sheet=BC_STAFF_SHEET;name=mapped;}
+ const frame=bcStaffArtBlit.call(this,sheet,name,idx,cx,fy,H,mirror,alpha);
+ if(BC_STAFF_WINTER)window.BrewCrewWinterLiving.staffUniform(ctx,sheet,name,frame,BC_STAFF_WINTER,alpha);
+ return frame;
 };
 var bcIdentityDrawStaff=drawStaff;
-window.drawStaff=function(s,p,id){var before=BC_STAFF_DRAW;BC_STAFF_DRAW=bcStaffVariant(s);p._bcStaffVariant=BC_STAFF_DRAW;try{return bcIdentityDrawStaff.apply(this,arguments);}finally{BC_STAFF_DRAW=before;}};
+window.drawStaff=function(s,p,id){
+ const before=BC_STAFF_DRAW,previousUniform=BC_STAFF_WINTER;
+ BC_STAFF_DRAW=bcStaffVariant(s);
+ BC_STAFF_WINTER=id==='main'&&window.BrewCrewWinterLiving.has(S,'uniform')?s.role:null;
+ p._bcStaffVariant=BC_STAFF_DRAW;
+ try{return bcIdentityDrawStaff.apply(this,arguments);}
+ finally{BC_STAFF_DRAW=before;BC_STAFF_WINTER=previousUniform;}
+};
 var bcIdentityStaffSpr=staffSpr;
 window.staffSpr=function(s){var spr=bcIdentityStaffSpr.apply(this,arguments);__sprK=s&&s.role==='Повар'&&s.sex==='f'?null:bcStaffVariant(s)||__sprK;return spr;};
 // Trim transparent padding in cards; world sprites retain their shared foot anchor.
@@ -16526,6 +16535,7 @@ var NP={2:['lights','На ёлку: бегущие огни','Разноцвет
  8:['snowball','Снежки','Раз в день кидай снежок в кофейню из своей лиги'],
  14:['cat','Кот на подоконнике','Спит на подоконнике. Тапни по коту. Первое мурлыканье за день даёт +2 к настроению'],
  16:['gifts','Подарки под ёлкой','Раз в день открываешь подарок со случайным бонусом'],
+ 18:['uniform','Зимняя форма команды','Бордовые вязаные шапки и шарфы для команды главного зала. До 1 февраля.'],
  20:['yeti','Йети-стажёр','Ходит по залу с подносом. Новые гости пугаются, постоянные обожают. Гостей +3%'],
  22:['signDrift','Вывеска «С сугробом»','Снег копится и иногда съезжает вниз'],
  25:['cocoa','Какао с зефиром','Открывает сезонный напиток в меню'],
@@ -16533,7 +16543,7 @@ var NP={2:['lights','На ёлку: бегущие огни','Разноцвет
  32:['aurora','Северное сияние за окном','Вечером вместо города сияние. Вечером гостей +5%'],
  35:['frostDeep','Заледеневшее стекло','Более плотный серебристый морозец на стекле'],
  40:['candles','Свечи на столиках','Раз в неделю на час: гостей меньше, средний чек вдвое выше'],
- 44:['signIce','Вывеска «Ледяная»','Обычная вывеска с тонким слоем инея по краю'],
+ 44:['signIce','Вывеска «Ледяная»','Ледяная рамка с названием кофейни. Снег накапливается и съезжает с вывески.'],
  46:['bean','На ёлку: золотое зерно','Верхушка вместо звезды'],
  50:['icemachine','Ледяная кофемашина','Можно поставить в главном зале. Пока стоит, напитки готовятся на 10% быстрее, средний чек +5%.']};
 /* пустые ступени — мелкие награды */
@@ -16549,7 +16559,7 @@ function filler(track,n){
 const currentWinterState=szState;
 szState=function(){
   const z=currentWinterState.apply(this,arguments);
-  if(z.id!=='2026-12'||z.w26PassRevision>=6)return z;
+  if(z.id!=='2026-12'||z.w26PassRevision>=7)return z;
   const revision=Number(z.w26PassRevision)||0;
   if(revision<3){
     z.claimed.f=z.claimed.f.filter(n=>![12,30,45].includes(n));
@@ -16557,11 +16567,14 @@ szState=function(){
   }
   if(revision<4)z.claimed.p=z.claimed.p.filter(n=>n!==10&&n!==42);
   if(revision<5)z.claimed.p=z.claimed.p.filter(n=>n!==28&&n!==48);
-  z.claimed.p=z.claimed.p.filter(n=>n!==48&&n!==50);
-  const style=sezInfo('2026-12').finalStyle;
-  if(S.szStyles?.includes(style)||S.ent?.interiors?.includes(style))z.claimed.p.push(48);
-  if(S.w26?.own?.icemachine)z.claimed.p.push(50);
-  z.w26PassRevision=6;
+  if(revision<6){
+    z.claimed.p=z.claimed.p.filter(n=>n!==48&&n!==50);
+    const style=sezInfo('2026-12').finalStyle;
+    if(S.szStyles?.includes(style)||S.ent?.interiors?.includes(style))z.claimed.p.push(48);
+    if(S.w26?.own?.icemachine)z.claimed.p.push(50);
+  }
+  if(!S.w26?.own?.uniform)z.claimed.p=z.claimed.p.filter(n=>n!==18);
+  z.w26PassRevision=7;
   return z;
 };
 function winterReward(track,n){

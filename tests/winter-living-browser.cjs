@@ -74,7 +74,10 @@ async function main(){
       if(szReward('p',48).finalStyle!=='int_winter_grand'||szReward('p',50).w!=='icemachine')throw Error('Wrong tier rewards');
       S.w26=S.w26||{own:{}};
       Object.assign(S.w26.own,{fireplace:true,deer:true,music:true,sglobe:true});
-      const forbidden=['birds','tv','mand','snowman','sculpt','uniform','doodles','radiator','fireplace','deer','music','sglobe'];
+      z.w26PassRevision=6;z.claimed.p=[14,18,48];
+      szState();
+      if(z.claimed.p.join()!=='14,48'||szReward('p',18).w!=='uniform')throw Error('Winter uniform reward did not replace the old bonus');
+      const forbidden=['birds','tv','mand','snowman','sculpt','doodles','radiator','fireplace','deer','music','sglobe'];
       if(forbidden.some(key=>BrewCrewWinterLiving.has(S,key)))throw Error('Retired reward still equipped');
       for(const track of ['f','p'])for(let n=1;n<=50;n++){
         const reward=szReward(track,n);
@@ -107,12 +110,21 @@ async function main(){
     if(process.env.BC_TEST_CAPTURE_DIR)await canvas.screenshot({path:process.env.BC_TEST_CAPTURE_DIR+'/tree.png',style:pictureStyle});
 
     await page.evaluate(()=>{
-      for(const [track,tiers] of [['f',[5,10,12,20,25,35,40,50]],['p',[2,6,10,14,20,28,30,42,48]]]){
+      for(const [track,tiers] of [['f',[5,10,12,20,25,35,40,50]],['p',[2,6,10,14,18,20,28,30,42,44,48]]]){
         for(const n of tiers){const err=szClaim(track,n,true);if(err)throw Error(err);}
       }
+      const winter=BrewCrewWinterLiving,uniform=winter.staffUniform;
+      window.uniformWalks=new Set();
+      winter.staffUniform=function(ctx,sheet,name,frame,role,alpha){
+        if(name.includes('_walk:')&&frame)uniformWalks.add(role);
+        return uniform.call(this,ctx,sheet,name,frame,role,alpha);
+      };
+      const waiter=makeStaff('Официант',{sex:'f'}),cashier=makeStaff('Кассир',{sex:'m'});
+      for(const person of [waiter,cashier]){person.today='work';person.room='main';S.staff.push(person);}
+      syncScene('main');
     });
     await page.waitForFunction(()=>{
-      return window.dedTableDrawn&&['tree','sled','garland','frost','balls','bulbs','star','husky','yeti','penguin','ded-tea','cat','clock']
+      return window.dedTableDrawn&&['tree','sled','garland','frost','balls','bulbs','star','husky','yeti','penguin','ded-tea','cat','clock','ice-sign','staff-beanie','staff-scarf']
         .every(name=>winterDraws[name]);
     },null,{timeout:12000}).catch(async error=>{
       console.error(await page.evaluate(()=>({draws:Object.keys(winterDraws),ded:window.dedTableDrawn,
@@ -121,6 +133,22 @@ async function main(){
     });
     await page.waitForFunction(()=>winterDraws.penguin.frames.length>=3&&winterDraws.yeti.frames.length>=3
       &&winterDraws.penguin.rows.length>=2&&winterDraws.yeti.rows.length>=2);
+    await page.waitForFunction(()=>uniformWalks.has('Официант')&&winterDraws.star.h>=34);
+    const signSnow=await page.evaluate(()=>{
+      const surface=document.createElement('canvas');
+      surface.width=300;surface.height=45;
+      const g=surface.getContext('2d',{willReadFrequently:true});
+      const alphaAt=(time,y)=>{
+        g.clearRect(0,0,300,45);
+        if(!BrewCrewWinterLiving.drawSign(g,S,time))throw Error('Icy sign is not equipped');
+        const data=g.getImageData(0,y,300,1).data;
+        let n=0;
+        for(let i=3;i<data.length;i+=4)if(data[i]>127)n++;
+        return n;
+      };
+      return {start:alphaAt(0,0),built:alphaAt(15,0),falling:alphaAt(22.7,34)};
+    });
+    assert(signSnow.built>signSnow.start+30&&signSnow.falling>0,JSON.stringify(signSnow));
     const placement=await page.evaluate(()=>{
       const live=BrewCrewWinterLiving,p=W26POS(),glass=W26Window();
       return {dog:p.husky.x-QUEUE_X,dogY:p.husky.y-QUEUE_Y,yeti:winterDraws.yeti.h,
@@ -216,13 +244,13 @@ async function main(){
     await page.evaluate(()=>{
       window.winterTime=Date.parse('2027-02-01T00:00:00+03:00');winterDraws={};
     });
-    await page.waitForFunction(()=>winterDraws.clock);
+    await page.waitForFunction(()=>winterDraws.clock&&winterDraws['ice-sign']);
     const end=await page.evaluate(()=>{
-      const keys=['tree','yeti','penguin','husky','cat','ded'];
-      return {painted:Object.keys(winterDraws),expired:keys.every(k=>!BrewCrewWinterLiving.has(S,k)),
+      const keys=['tree','yeti','penguin','husky','cat','ded','uniform'];
+      return {painted:Object.keys(winterDraws).sort(),expired:keys.every(k=>!BrewCrewWinterLiving.has(S,k)),
         owned:keys.every(k=>S.w26.own[k])};
     });
-    assert.deepEqual(end,{painted:['clock'],expired:true,owned:true});
+    assert.deepEqual(end,{painted:['clock','ice-sign'],expired:true,owned:true});
     assert.deepEqual(badAssets,[]);
     assert.deepEqual(errors,[]);
     console.log('PASS: retired rewards, enlarged tree, lower cat, themed Ded table, hall-wide routes without furniture collisions, chimes and seasonal expiry.');

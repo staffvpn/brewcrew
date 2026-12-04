@@ -4,15 +4,16 @@ window.BrewCrewWinterLiving = (() => {
   const chimeDay = Date.parse('2026-12-31T00:00:00+03:00');
   const hourMs = 3600000;
   const temporary = new Set(['penguin','yeti','cat','tree','husky','ded']);
-  const retired = new Set(['birds','tv','mand','snowman','sculpt','uniform','doodles','radiator','icicles','fireplace','deer','music','sglobe']);
+  const retired = new Set(['birds','tv','mand','snowman','sculpt','doodles','radiator','icicles','fireplace','deer','music','sglobe']);
   const iceMachineSkin = 'm_w26_ice';
   const treeDecor = new Set(['balls','cuptoys','star','lights','bean','gifts']);
   const signs = new Set(['signDrift','signIce','signLamp']);
-  const seasonalDecor = new Set([...temporary,...treeDecor,'wgarland','frost','frostDeep','samovar','sled','aurora']);
+  const seasonalDecor = new Set([...temporary,...treeDecor,'wgarland','frost','frostDeep','samovar','sled','aurora','uniform']);
   const thumbnails = {penguin:'penguin-thumb',yeti:'yeti-thumb',cat:'cat-thumb',
     tree:'tree',frost:'frost',frostDeep:'frost',wgarland:'garland',samovar:'samovar',sled:'sled',aurora:'aurora',
     candles:'candles',husky:'husky-thumb',ded:'ded-thumb',clock:'clock-thumb',gifts:'gifts',bean:'bean',
-    star:'star',lights:'bulbs',balls:'balls',cuptoys:'ornaments',icemachine:'ice-machine'};
+    star:'star',lights:'bulbs',balls:'balls',cuptoys:'ornaments',icemachine:'ice-machine',
+    uniform:'uniform-thumb',signIce:'ice-sign'};
   const root = 'img/w26/living/';
   const atlases = Object.create(null);
   const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -267,7 +268,8 @@ window.BrewCrewWinterLiving = (() => {
     if(has(state,'cuptoys'))[[1,-65],[-9,-46],[9,-34]].forEach(([dx,dy],i)=>{
       ornament('ornaments',dx,dy,10,13,{count:3,frame:i});
     });
-    if(bean||has(state,'star'))ornament(bean?'bean':'star',0,-106,16,19);
+    if(bean)ornament('bean',0,-106,16,19);
+    else if(has(state,'star'))ornament('star',0,-105,26,29);
     if(has(state,'gifts')){
       const opened=state.w26.giftDay===new Date(Date.now()+3*hourMs).toISOString().slice(0,10);
       pose(ctx,opened?'gifts-open':'gifts',x-24,y-1,33,24);
@@ -292,48 +294,88 @@ window.BrewCrewWinterLiving = (() => {
     const key=state?.w26?.sign;
     if(state?.active!=='main'||(key!=='signDrift'&&key!=='signIce')||!has(state,key))return false;
     const name=String(state.name||'').toUpperCase();
-    const center=150,y=3,height=15;
+    const center=150,icy=key==='signIce',y=3,height=icy?26:15;
     ctx.save();
     let size=9;
     do{ctx.font='800 '+size+'px "Golos Text",sans-serif';size-=.5;}
     while(size>=5&&ctx.measureText(name).width>132);
-    const width=Math.max(64,Math.ceil(ctx.measureText(name).width)+18),x=Math.round(center-width/2);
+    const width=Math.max(icy?92:64,Math.ceil(ctx.measureText(name).width)+(icy?24:18)),x=Math.round(center-width/2);
     ctx.fillStyle='#58402e';
     ctx.fillRect(x+8,0,1.3,4);
     ctx.fillRect(x+width-9,0,1.3,4);
-    ctx.fillRect(x,y,width,height);
-    ctx.fillStyle='#9e794e';
-    ctx.fillRect(x+1.5,y+1.5,width-3,height-3);
-    ctx.fillStyle='#261c17';
+    const plaque=icy&&image('ice-sign');
+    if(plaque){
+      ctx.imageSmoothingEnabled=false;
+      ctx.drawImage(plaque,x,y,width,height);
+    }else{
+      ctx.fillRect(x,y,width,height);
+      ctx.fillStyle=icy?'#184b61':'#9e794e';
+      ctx.fillRect(x+1.5,y+1.5,width-3,height-3);
+    }
+    ctx.fillStyle=icy?'#f4fbff':'#261c17';
     ctx.textAlign='center';
     ctx.textBaseline='middle';
-    ctx.fillText(name,center,y+height/2+.5,width-8);
-    if(key==='signIce'){
-      ctx.fillStyle='#b9e5ed';
-      ctx.fillRect(x+1,y,width-2,1.5);
-      ctx.fillRect(x+1,y+height-1,width-2,1);
-      ctx.fillRect(x,y+1,1,height-2);
-      ctx.fillRect(x+width-1,y+1,1,height-2);
-      for(let offset=4;offset<width-3;offset+=9)ctx.fillRect(x+offset,y+1,2,1+(offset%3)*.65);
-    }else{
-      const reduced=motionPreference.matches;
-      const cycle=reduced?10:now%23;
-      const slide=cycle>19?(cycle-19)/4:0;
-      const depth=Math.round(2+Math.min(5,cycle*.38)*(1-slide));
-      for(let offset=0;offset<width;offset+=3){
-        const h=depth+(offset%7)*.4,strip=Math.min(3,width-offset);
-        ctx.fillStyle='#c8e3ee';
-        ctx.fillRect(x+offset,y-h+1,strip,h+1);
-        ctx.fillStyle='#f7fcff';
-        ctx.fillRect(x+offset,y-h,strip,Math.max(1,h-1));
-      }
-      if(slide){
-        ctx.fillStyle='#edf9fe';
-        for(let i=0;i<5;i++)ctx.fillRect(x+width-18+i*3+slide*8,y+slide*31+i,2,2);
-      }
+    if(icy){ctx.strokeStyle='#173649';ctx.lineWidth=1.3;ctx.strokeText(name,center,y+height*.49,width-18);}
+    ctx.fillText(name,center,y+height*.49,icy?width-18:width-8);
+    const reduced=motionPreference.matches;
+    const cycle=reduced?10:now%23;
+    const slide=cycle>19?(cycle-19)/4:0;
+    const depth=Math.round(1+Math.min(icy?5:6,cycle*.40)*(1-slide));
+    const margin=icy?5:0;
+    for(let offset=margin;offset<width-margin;offset+=3){
+      const h=depth+(offset%7)*.4,strip=Math.min(3,width-offset);
+      ctx.fillStyle='#c8e3ee';
+      ctx.fillRect(x+offset,y-h+1,strip,h+1);
+      ctx.fillStyle='#f7fcff';
+      ctx.fillRect(x+offset,y-h,strip,Math.max(1,h-1));
+    }
+    if(slide){
+      ctx.fillStyle='#edf9fe';
+      for(let i=0;i<5;i++)ctx.fillRect(x+width-18+i*3+slide*8,y+slide*31+i,2,2);
     }
     ctx.restore();
     return true;
+  }
+  const staffBounds=new Map();
+  function staffUniform(ctx,sheet,name,frame,role,alpha){
+    if(!frame||!sheet)return;
+    const {c,idx,s,ax,ay,cx,fy,m}=frame,point=c.f[idx];
+    const key=name+':'+idx;
+    let bounds=staffBounds.get(key);
+    if(!bounds){
+      const sample=document.createElement('canvas');
+      sample.width=c.w;sample.height=c.h;
+      const g=sample.getContext('2d',{willReadFrequently:true});
+      g.drawImage(sheet,point[0],point[1],c.w,c.h,0,0,c.w,c.h);
+      const data=g.getImageData(0,0,c.w,c.h).data;
+      const left=Math.max(0,Math.round(ax-c.w*.28)),right=Math.min(c.w,Math.round(ax+c.w*.28));
+      let top=0;
+      outer:for(;top<c.h-1;top++){
+        for(let x=left;x<right;x++)if(data[(top*c.w+x)*4+3]>180)break outer;
+      }
+      let min=right,max=left;
+      for(let y=top+2;y<Math.min(c.h,top+11);y++){
+        for(let x=left;x<right;x++)if(data[(y*c.w+x)*4+3]>180){min=Math.min(min,x);max=Math.max(max,x);}
+      }
+      bounds={top,head:min<=max?(min+max)/2:ax};
+      staffBounds.set(key,bounds);
+    }
+    const scarf=image('staff-scarf'),hat=role!=='Повар'&&image('staff-beanie');
+    const height=(ay-bounds.top)*s;
+    const x=cx+(bounds.head-ax)*s*m,top=fy+(bounds.top-ay)*s;
+    const back=/:north/.test(name),side=/:east|:west/.test(name);
+    ctx.save();
+    if(alpha!=null)ctx.globalAlpha*=alpha;
+    ctx.imageSmoothingEnabled=false;
+    if(scarf){
+      const width=(side?13:16)*height/60,neck=top+height*(role==='Повар'?.47:back?.37:.40);
+      ctx.drawImage(scarf,Math.round(x-width/2),Math.round(neck),width,width*.52);
+    }
+    if(hat){
+      const width=(side?24:28)*height/60;
+      ctx.drawImage(hat,Math.round(x-width/2),Math.round(top-height*.10),width,width*.58);
+    }
+    ctx.restore();
   }
   function garland(ctx,state,width,now){
     if(!has(state,'wgarland')||!active())return;
@@ -412,7 +454,7 @@ window.BrewCrewWinterLiving = (() => {
     return {husky:has(state,'husky')?w.husky:null,yeti:has(state,'yeti')?w.yeti:null,
       pen:has(state,'penguin')?w.penguin:null,ded:has(state,'ded')?w.ded:null};
   }
-  return {active,has,placement,setPlaced,iceMachinePlaced,garland,frost,drawSign,pose,tick,indoors,windowObjects,cat,tap,chimeCue,clock,positions,hallObstacles,
+  return {active,has,placement,setPlaced,iceMachinePlaced,garland,frost,drawSign,staffUniform,pose,tick,indoors,windowObjects,cat,tap,chimeCue,clock,positions,hallObstacles,
     thumbnail:key=>thumbnails[key]?root+thumbnails[key]+'.png?v=3':null,
     isTemporary:key=>temporary.has(key)};
 })();
