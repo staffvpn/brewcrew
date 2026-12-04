@@ -149,14 +149,14 @@ async function main(){
     assert(signSnow.built>signSnow.start+30&&signSnow.falling>0,JSON.stringify(signSnow));
     const placement=await page.evaluate(()=>{
       const live=BrewCrewWinterLiving,p=W26POS(),glass=W26Window();
-      return {dog:p.husky.x,expectedDog:Math.min(W26Width()-24,bcQueueX()+37),dogY:p.husky.y-QUEUE_Y,yeti:winterDraws.yeti.h,
+      return {dog:p.husky.x-QUEUE_X,dogY:p.husky.y-QUEUE_Y,yeti:winterDraws.yeti.h,
         ownTable:p.ded.y===H-58, centered:Math.abs(winterDraws.tree.center-((W26Width()/2)-OX)*scale)<2,
         sledOffset:(winterDraws.sled.center-winterDraws.tree.center)/scale,
         retiredPainted:['fireplace','deer','gramophone','globe'].some(key=>winterDraws[key]),
         treeHeight:winterDraws.tree.h,catBase:winterDraws.cat.base/scale-glass.oy-glass.oh,
         close:live.active(Date.parse('2027-02-01T00:00:00+03:00'),true)};
     });
-    assert.equal(placement.dog,placement.expectedDog);assert.equal(placement.dogY,-16);
+    assert.equal(placement.dog,37);assert.equal(placement.dogY,-16);
     assert(placement.yeti>=89&&placement.ownTable&&placement.centered&&!placement.close,JSON.stringify(placement));
     assert(Math.abs(placement.sledOffset-66)<2&&!placement.retiredPainted,JSON.stringify(placement));
     assert(placement.treeHeight>=140&&Math.abs(placement.catBase-5)<1,JSON.stringify(placement));
@@ -194,7 +194,7 @@ async function main(){
 
     const events=await page.evaluate(()=>{
       const live=BrewCrewWinterLiving,r=rt('main'),p=W26POS();
-      const layout={width:W26Width(),height:H,doorX:DOOR[0],doorY:DOOR[1],queueX:bcQueueX(),queueY:QUEUE_Y,
+      const layout={width:W26Width(),height:H,doorX:DOOR[0],doorY:DOOR[1],queueX:QUEUE_X,queueY:QUEUE_Y,
         open:true,window:W26Window()};
       const samples=[];
       const fake={x:p.husky.x-7,y:p.husky.y+18,state:'toQueue'};

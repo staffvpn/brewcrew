@@ -50,17 +50,13 @@ const { acceptLegal } = require('./legal-fixture.cjs');
     assertLongTable(candles.length===2&&candles.every(([x,y])=>x>52&&x<216&&y>451&&y<470),'Candles sit outside the long tabletop');
     assertLongTable(!candles.some(([x])=>[84,134,184].includes(x)),'Candles align with the seats');
     function assertLongTable(ok,message){if(!ok)throw Error(message);}
-    if(typeof bcBarShift==='function'){
-      const shift=bcBarShift();
-      assertLongTable(shift+252===window.W26Width()-10,'Bar does not end at the right wall');
-      const worker=makeStaff('Мойщица',{sex:'f'}),cashier=makeStaff('Кассир',{sex:'m'});
-      for(const s of [worker,cashier]){s.room='main';s.today='work';S.staff.push(s);}
-      syncScene('main');
-      const p=r.staff[worker.id],steps=[];
-      assertLongTable(r.staff[cashier.id].home[0]===236+shift,'Cashier did not follow the bar');
-      for(let i=0;i<1000&&p.y<BAR_BOT+16;i++){routeTo(p,35,BAR_BOT+20,48,.03);if(p.y>FEET+3)steps.push([p.x,p.y]);}
-      assertLongTable(steps.length>0&&p.y>=BAR_BOT+16&&steps.every(([x])=>x<shift),'Washer did not go through the left passage');
-    }
+    const worker=makeStaff('Мойщица',{sex:'f'}),cashier=makeStaff('Кассир',{sex:'m'});
+    for(const s of [worker,cashier]){s.room='main';s.today='work';S.staff.push(s);}
+    syncScene('main');
+    const p=r.staff[worker.id],steps=[];
+    assertLongTable(r.staff[cashier.id].home[0]===236,'Cashier did not return to the original bar');
+    for(let i=0;i<1000&&p.y<BAR_BOT+16;i++){routeTo(p,EXIT_X,BAR_BOT+20,48,.03);if(p.y>FEET+3)steps.push([p.x,p.y]);}
+    assertLongTable(steps.length>0&&p.y>=BAR_BOT+16&&steps.every(([x])=>Math.abs(x-EXIT_X)<2),'Washer did not return to the original passage');
     const indices=[];for(let i=0;i<seatTotal('main');i++){const q=slotOf('main',i);if(q[2]==='table'&&[8,9,10].includes(q[3]))indices.push(i);}
     for(const i of indices){spawnGuest('main',null,true);const g=r.guests[r.guests.length-1],q=slotOf('main',i);Object.assign(g,{state:'sit',seat:i,x:q[0],y:q[1],item:'Эспрессо',walk:false,pet:null,sit:1000,_has:true});r.seats[i]=g;}
     r.queue=[];return {count:indices.length,points:indices.map(i=>slotOf('main',i).slice(0,2).join(',')),money:S.money,level:room('main').upg.tables};

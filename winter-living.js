@@ -192,7 +192,7 @@ window.BrewCrewWinterLiving = (() => {
     const tree=treeSpot(layout);
     const sled=sledSpot(tree);
     const props=[
-      ['samovar','samovar',147+(layout.barShift||0),102,24,34],
+      ['samovar','samovar',147,102,24,34],
       ['sled','sled',sled.x,sled.y,49,32],
     ];
     if(active()){
