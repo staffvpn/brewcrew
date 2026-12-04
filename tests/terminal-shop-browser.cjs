@@ -28,6 +28,7 @@ const { acceptLegal } = require('./legal-fixture.cjs');
   assert.equal(await p.locator('[data-shop-group="equipment"]').getAttribute('aria-pressed'),'true');
   assert.equal(await p.locator('[data-shop-cat="terminal"]').getAttribute('aria-pressed'),'true');
   const card=p.locator('[data-bc-sku="skin_terminal_self_service"]');assert((await card.innerText()).includes('999'));assert.equal(await card.locator('.u9try').count(),0,'Functional kiosk must not be granted by try-on');
+  await p.evaluate(()=>{while(modals.length)closeModal();});
   await card.getByRole('button',{name:'Купить',exact:true}).click();await p.waitForTimeout(500);
   const wallet=await p.evaluate(()=>S.money);await p.getByRole('button',{name:/Купить за/}).click();
   await p.waitForFunction(()=>typeof window.__invoiceCallback==='function');assert.equal(invoices.length,1);assert.equal(invoices[0].item,'skin_terminal_self_service');assert.equal(invoices[0].shopVersion,2);
@@ -42,6 +43,22 @@ const { acceptLegal } = require('./legal-fixture.cjs');
   await p.evaluate(()=>{const g=rt('main')._kg;window.__boughtKioskGuest=g;g.x=kioskPos()[0]+1;g.y=kioskPos()[1]+13;g._kat=true;});
   await p.waitForFunction(()=>window.__boughtKioskGuest.orders===1,{},{timeout:15000});
   assert(await p.evaluate(()=>rt('main').jobs.some(j=>j.g===window.__boughtKioskGuest)||rt('main').pickup.includes(window.__boughtKioskGuest)),'Kiosk did not create a real paid order');
+  await p.evaluate(()=>{
+    const r=rt('main'),g=window.__boughtKioskGuest,j=r.jobs.find(job=>job.g===g);
+    finishJob('main',j);
+    if(!j.atCounter||!r.pickup.includes(g)||!r.jobs.includes(j))throw Error('Drink handed over while the guest was still at the terminal');
+    window.__pickupProbe={job:j,reached:false};
+    const original=finishJob;
+    finishJob=function(id,job){
+      if(job===j&&job.atCounter&&g.state==='wait'){
+        const [x,y]=bcKioskPickupPoint();
+        if(Math.hypot(g.x-x,g.y-y)<2)window.__pickupProbe.reached=true;
+      }
+      return original.apply(this,arguments);
+    };
+  });
+  await p.waitForFunction(()=>window.__pickupProbe.reached&&!rt('main').jobs.includes(window.__pickupProbe.job));
+  assert.equal(await p.evaluate(()=>rt('main').pickup.includes(window.__boughtKioskGuest)),false);
   await p.evaluate(()=>{S.isOpen=false;});
   await p.evaluate(()=>{S.c.terminalPaidTest=1;save();});await p.reload();await p.waitForFunction(()=>S?.c.terminalPaidTest&&kioskOn());assert.equal(await p.evaluate(()=>room('main').upg.register),0);
   // Existing level-15 cafes retain the feature once, with no deductions or level changes.
