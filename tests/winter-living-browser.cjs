@@ -73,11 +73,11 @@ async function main(){
       if(z.claimed.p.join()!=='14,48')throw Error('Existing Grand owner must be able to claim the ice machine');
       if(szReward('p',48).finalStyle!=='int_winter_grand'||szReward('p',50).w!=='icemachine')throw Error('Wrong tier rewards');
       S.w26=S.w26||{own:{}};
-      Object.assign(S.w26.own,{fireplace:true,deer:true,music:true,sglobe:true});
+      Object.assign(S.w26.own,{fireplace:true,deer:true,music:true,sglobe:true,uniform:true});
       z.w26PassRevision=6;z.claimed.p=[14,18,48];
       szState();
-      if(z.claimed.p.join()!=='14,48'||szReward('p',18).w!=='uniform')throw Error('Winter uniform reward did not replace the old bonus');
-      const forbidden=['birds','tv','mand','snowman','sculpt','doodles','radiator','fireplace','deer','music','sglobe'];
+      if(z.claimed.p.join()!=='14,18,48'||szReward('p',18).x!=='mood')throw Error('The removed uniform must keep its claimed status and use a mood reward for unclaimed tiers');
+      const forbidden=['birds','tv','mand','snowman','sculpt','doodles','radiator','fireplace','deer','music','sglobe','uniform'];
       if(forbidden.some(key=>BrewCrewWinterLiving.has(S,key)))throw Error('Retired reward still equipped');
       for(const track of ['f','p'])for(let n=1;n<=50;n++){
         const reward=szReward(track,n);
@@ -113,15 +113,6 @@ async function main(){
       for(const [track,tiers] of [['f',[5,10,12,20,25,35,40,50]],['p',[2,6,10,14,18,20,28,30,42,44,48]]]){
         for(const n of tiers){const err=szClaim(track,n,true);if(err)throw Error(err);}
       }
-      const winter=BrewCrewWinterLiving,uniform=winter.staffUniform;
-      window.uniformWearers=new Set();window.uniformWalks=new Set();
-      winter.staffUniform=function(ctx,name,tick,x,y,height,alpha,staff){
-        const painted=uniform.call(this,ctx,name,tick,x,y,height,alpha,staff);
-        const wearer=staff.person.role+':'+staff.person.sex;
-        if(painted)uniformWearers.add(wearer);
-        if(painted&&name.includes('_walk:'))uniformWalks.add(wearer);
-        return painted;
-      };
       for(const role of ['Бариста','Кассир','Официант']){
         for(const sex of ['f','m']){
           const person=makeStaff(role,{sex});
@@ -131,7 +122,7 @@ async function main(){
       syncScene('main');
     });
     await page.waitForFunction(()=>{
-      return window.dedTableDrawn&&['tree','sled','garland','frost','balls','bulbs','star','husky','yeti','penguin','ded-tea','cat','clock','ice-sign','uniform-f','uniform-m']
+      return window.dedTableDrawn&&['tree','sled','garland','frost','balls','bulbs','star','husky','yeti','penguin','ded-tea','cat','clock','ice-sign']
         .every(name=>winterDraws[name]);
     },null,{timeout:12000}).catch(async error=>{
       console.error(await page.evaluate(()=>({draws:Object.keys(winterDraws),ded:window.dedTableDrawn,
@@ -140,13 +131,7 @@ async function main(){
     });
     await page.waitForFunction(()=>winterDraws.penguin.frames.length>=3&&winterDraws.yeti.frames.length>=3
       &&winterDraws.penguin.rows.length>=2&&winterDraws.yeti.rows.length>=2);
-    await page.evaluate(()=>{
-      for(const person of S.staff.filter(s=>!s.isYou&&['Бариста','Кассир'].includes(s.role))){
-        const actor=rt('main').staff[person.id];
-        actor.x=actor.home[0]-35;
-      }
-    });
-    await page.waitForFunction(()=>uniformWearers.size===6&&uniformWalks.size===6&&winterDraws.star.h>=34);
+    await page.waitForFunction(()=>winterDraws.star.h>=34);
     const signSnow=await page.evaluate(()=>{
       const surface=document.createElement('canvas');
       surface.width=300;surface.height=45;
@@ -164,14 +149,14 @@ async function main(){
     assert(signSnow.built>signSnow.start+30&&signSnow.falling>0,JSON.stringify(signSnow));
     const placement=await page.evaluate(()=>{
       const live=BrewCrewWinterLiving,p=W26POS(),glass=W26Window();
-      return {dog:p.husky.x-QUEUE_X,dogY:p.husky.y-QUEUE_Y,yeti:winterDraws.yeti.h,
+      return {dog:p.husky.x,expectedDog:Math.min(W26Width()-24,bcQueueX()+37),dogY:p.husky.y-QUEUE_Y,yeti:winterDraws.yeti.h,
         ownTable:p.ded.y===H-58, centered:Math.abs(winterDraws.tree.center-((W26Width()/2)-OX)*scale)<2,
         sledOffset:(winterDraws.sled.center-winterDraws.tree.center)/scale,
         retiredPainted:['fireplace','deer','gramophone','globe'].some(key=>winterDraws[key]),
         treeHeight:winterDraws.tree.h,catBase:winterDraws.cat.base/scale-glass.oy-glass.oh,
         close:live.active(Date.parse('2027-02-01T00:00:00+03:00'),true)};
     });
-    assert.equal(placement.dog,37);assert.equal(placement.dogY,-16);
+    assert.equal(placement.dog,placement.expectedDog);assert.equal(placement.dogY,-16);
     assert(placement.yeti>=89&&placement.ownTable&&placement.centered&&!placement.close,JSON.stringify(placement));
     assert(Math.abs(placement.sledOffset-66)<2&&!placement.retiredPainted,JSON.stringify(placement));
     assert(placement.treeHeight>=140&&Math.abs(placement.catBase-5)<1,JSON.stringify(placement));
@@ -209,7 +194,7 @@ async function main(){
 
     const events=await page.evaluate(()=>{
       const live=BrewCrewWinterLiving,r=rt('main'),p=W26POS();
-      const layout={width:W26Width(),height:H,doorX:DOOR[0],doorY:DOOR[1],queueX:QUEUE_X,queueY:QUEUE_Y,
+      const layout={width:W26Width(),height:H,doorX:DOOR[0],doorY:DOOR[1],queueX:bcQueueX(),queueY:QUEUE_Y,
         open:true,window:W26Window()};
       const samples=[];
       const fake={x:p.husky.x-7,y:p.husky.y+18,state:'toQueue'};

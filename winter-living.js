@@ -4,16 +4,16 @@ window.BrewCrewWinterLiving = (() => {
   const chimeDay = Date.parse('2026-12-31T00:00:00+03:00');
   const hourMs = 3600000;
   const temporary = new Set(['penguin','yeti','cat','tree','husky','ded']);
-  const retired = new Set(['birds','tv','mand','snowman','sculpt','doodles','radiator','icicles','fireplace','deer','music','sglobe']);
+  const retired = new Set(['birds','tv','mand','snowman','sculpt','doodles','radiator','icicles','fireplace','deer','music','sglobe','uniform']);
   const iceMachineSkin = 'm_w26_ice';
   const treeDecor = new Set(['balls','cuptoys','star','lights','bean','gifts']);
   const signs = new Set(['signDrift','signIce','signLamp']);
-  const seasonalDecor = new Set([...temporary,...treeDecor,'wgarland','frost','frostDeep','samovar','sled','aurora','uniform']);
+  const seasonalDecor = new Set([...temporary,...treeDecor,'wgarland','frost','frostDeep','samovar','sled','aurora']);
   const thumbnails = {penguin:'penguin-thumb',yeti:'yeti-thumb',cat:'cat-thumb',
     tree:'tree',frost:'frost',frostDeep:'frost',wgarland:'garland',samovar:'samovar',sled:'sled',aurora:'aurora',
     candles:'candles',husky:'husky-thumb',ded:'ded-thumb',clock:'clock-thumb',gifts:'gifts',bean:'bean',
     star:'star',lights:'bulbs',balls:'balls',cuptoys:'ornaments',icemachine:'ice-machine',
-    uniform:'uniform-pair',signIce:'ice-sign'};
+    signIce:'ice-sign'};
   const root = 'img/w26/living/';
   const atlases = Object.create(null);
   const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -192,16 +192,13 @@ window.BrewCrewWinterLiving = (() => {
     const tree=treeSpot(layout);
     const sled=sledSpot(tree);
     const props=[
-      ['samovar','samovar',147,102,24,34],
+      ['samovar','samovar',147+(layout.barShift||0),102,24,34],
       ['sled','sled',sled.x,sled.y,49,32],
     ];
     if(active()){
       for(const [key,file,x,y,width,height] of props){
         if(!has(state,key))continue;
         items.push({y,f:()=>pose(ctx,file,x,y,width,height)});
-      }
-      if(state.w26?.candleUntil>layout.gameMinute){
-        for(const t of layout.tables)items.push({y:t.y+.2,f:()=>pose(ctx,'candles',t.x,t.y-7,13,16)});
       }
     }
     if(has(state,'clock')){
@@ -336,21 +333,7 @@ window.BrewCrewWinterLiving = (() => {
     ctx.restore();
     return true;
   }
-  const uniformHeadings=['south','south-east','east','north-east','north'];
-  const uniformWork=['_work:','_till:','_wipe:'];
-  function staffUniform(ctx,name,tick,cx,fy,height,alpha,staff){
-    const walk=/_walk:|_carry:/.test(name);
-    const action=uniformWork.findIndex(action=>name.includes(action));
-    const work=!walk&&action>=0;
-    const direction=walk?(staff.pose._d||'south-east'):'south-east';
-    const shown=direction.replace('west','east');
-    const row=work?5+action:Math.max(0,uniformHeadings.indexOf(shown));
-    const step=work?Math.floor(performance.now()*.006):tick;
-    const frame=walk||work?(motionPreference.matches?0:((step%7)+7)%7):7;
-    const sex=staff.person.sex==='f'?'f':'m';
-    return pose(ctx,'uniform-'+sex,cx,fy,height,height*1.08,{row,rows:8,frame,count:8,
-      flip:walk&&direction.includes('west'),alpha:alpha??1});
-  }
+
   function garland(ctx,state,width,now){
     if(!has(state,'wgarland')||!active())return;
     const art=image('garland');if(!art)return;
@@ -428,7 +411,7 @@ window.BrewCrewWinterLiving = (() => {
     return {husky:has(state,'husky')?w.husky:null,yeti:has(state,'yeti')?w.yeti:null,
       pen:has(state,'penguin')?w.penguin:null,ded:has(state,'ded')?w.ded:null};
   }
-  return {active,has,placement,setPlaced,iceMachinePlaced,garland,frost,drawSign,staffUniform,pose,tick,indoors,windowObjects,cat,tap,chimeCue,clock,positions,hallObstacles,
+  return {active,has,placement,setPlaced,iceMachinePlaced,garland,frost,drawSign,pose,tick,indoors,windowObjects,cat,tap,chimeCue,clock,positions,hallObstacles,
     thumbnail:key=>thumbnails[key]?root+thumbnails[key]+'.png?v=3':null,
     isTemporary:key=>temporary.has(key)};
 })();
