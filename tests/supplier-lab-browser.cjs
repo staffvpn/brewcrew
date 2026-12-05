@@ -13,7 +13,7 @@ const {acceptLegal}=require('./legal-fixture.cjs');
  await p.waitForFunction(()=>S&&window.BrewCrewSupplier?.ready());
  await p.evaluate(()=>{while(modals.length)closeModal();openSheet(null);S.isOpen=false;S.hours={open:20,close:22};S.gm=600;});
 
- await p.waitForSelector('.sup-dock');await p.locator('.sup-dock').click();
+ await p.waitForSelector('.sup-dock');await p.locator('.sup-dock').evaluate(()=>{while(modals.length)closeModal();document.querySelector('#hud2 .sup-dock').click();});
  for(const size of [{width:390,height:844},{width:320,height:568},{width:768,height:900}]){await p.setViewportSize(size);for(const theme of ['A','B']){await p.evaluate(t=>document.documentElement.setAttribute('data-th',t),theme);const layout=await p.evaluate(()=>{const body=document.querySelector('.sup-body'),win=document.querySelector('.sup-window');return{noScroll:body.scrollHeight<=body.clientHeight+1,noOverflow:body.scrollWidth<=body.clientWidth+1,height:win.getBoundingClientRect().height,screen:innerHeight,seal:!!document.querySelector('.sup-seal')};});assert(layout.noScroll&&layout.noOverflow&&layout.height<layout.screen);assert.equal(layout.seal,false);if(size.width===320&&theme==='B')await p.screenshot({path:'/tmp/bc-sup2-small-night.png'});}}
  await p.setViewportSize({width:390,height:844});await p.evaluate(()=>document.documentElement.setAttribute('data-th','A'));
  const initialMoney=await p.evaluate(()=>S.money);
