@@ -8,8 +8,8 @@
 <script src="legal-gate.js"></script>
 <script src="save-manager.js"></script>
 <script src="cash-journal.js"></script>
-<script src="winter-living.js?v=13"></script>
-<link rel="stylesheet" href="winter-pass.css?v=2">
+<script src="winter-living.js?v=14"></script>
+<link rel="stylesheet" href="winter-pass.css?v=3">
 <script src="badge-art.js"></script>
 <script src="luxury-interiors.js"></script>
 <script src="luxury-decor.js"></script>
@@ -12382,6 +12382,10 @@ window.sceneWall=function(st,id,u,now){
   winter.windowObjects(ctx,S,glass);
   wallDecor(now); themeWallProps(E,now); bcDrawLuxuryDecorProps(now);
   backBar(u,now); themeBack(E,now);
+  if(id==='main'){
+    winter.counter(ctx,S,TOP);
+    winter.wallClock(ctx,S,now);
+  }
   winter.cat(ctx,S,glass,now);
   if(id==='main')winter.garland(ctx,S,RW(),now);
   ctx.save(); ctx.translate(0,7); if(typeof sceneSign==='function') sceneSign(st,u,now); ctx.restore();
@@ -13015,13 +13019,13 @@ function garland(y0,sag,cols,now,leaf){ ctx.save(); ctx.strokeStyle=leaf?'rgba(1
   ctx.restore(); }
 function themeWallProps(E,now){ var pr=E.props;
   if(pr==='neon'){ pimg('neon',168,70,34); glowAt(168,53,34,'255,110,190',0.22+0.05*Math.sin(now*3)); }
-  else if(pr==='soviet'){ pimg('pennant',134,64,30); }
+  else if(pr==='soviet'){ pimg('pennant',window.BrewCrewWinterLiving.has(S,'clock')?133:134,64,30); }
   else if(pr==='winter'&&!window.BrewCrewWinterLiving.has(S,'wgarland')){ garland(27,3.2,['#ffd36b','#ff6b6b','#7bd389','#6bb8ff'],now,false); pimg('wreath',136,60,20); }
   else if(pr==='autumn'){ garland(28,3.4,['#d9702a','#e3a12e','#b8431f','#c9862e','#8a7a2e'],now,true); }
 }
 function themeBack(E,now){ var pr=E.props;
-  if(pr==='soviet') pimg('radio',188,TOP+1,17);
-  if(pr==='autumn') pimg('pumpkin',190,TOP+1,13);
+  if(pr==='soviet') pimg('radio',window.BrewCrewWinterLiving.has(S,'cat')?221:188,TOP+1,17);
+  if(pr==='autumn') pimg('pumpkin',window.BrewCrewWinterLiving.has(S,'cat')?221:190,TOP+1,13);
   if(pr==='winter'&&!window.BrewCrewWinterLiving.has(S,'tree')){ pimg('xtree',190,TOP+1,33); glowAt(190,82,16,'255,220,140',0.10+0.07*Math.sin(now*2.4)); }
 }
 /* --- поверх сцены: лампы, свечение, частицы --- */
@@ -13297,9 +13301,10 @@ wallDecor=function(now){
   /* галерея: три места между кофемолкой и окном, ещё одно над кофемашиной */
   var list=[]; ['a_big1','a_big2','a_big3','a_big4','a_big5','a_big6','a_cat','a_capy','a_latte','a_sloth','a_moka','a_botan'].forEach(function(n){ if(art[n]) list.push(n); });
   if(dflag('neon')) list.push('neon'); if(dflag('pennant')) list.push('pennant'); if(dflag('wreath')) list.push('wreath');
-  var slots=[[143,70]], si=0, ex=expanded();
-  var bigF=list.length&&list[0].indexOf('a_big')===0; if(ex){ if(bigF) slots.unshift([336,68]); else slots.push([322,66],[348,66]); } if(!E.lamps) slots.push([84,50]);
-  if(art.posters&&DEC.posters&&DEC.posters.naturalWidth){ var pb=B.posters, ph=ex?20:15, pw=pb[2]*(ph/pb[3]); if(ex){ put('posters',335-pw/2,44,pw,ph); slots=slots.filter(function(q){ return q[0]<300; }); } else if(!list.length){ put('posters',143-pw/2,52,pw,ph); slots.shift(); } }
+  var winterClock=S.active==='main'&&window.BrewCrewWinterLiving.has(S,'clock');
+  var slots=[winterClock?[84,48]:[143,70]], si=0, ex=expanded();
+  var bigF=list.length&&list[0].indexOf('a_big')===0; if(ex){ if(bigF) slots.unshift([336,68]); else slots.push([322,66],[348,66]); } if(!E.lamps&&!winterClock) slots.push([84,50]);
+  if(art.posters&&DEC.posters&&DEC.posters.naturalWidth){ var pb=B.posters, ph=ex?20:15, pw=pb[2]*(ph/pb[3]); if(ex){ put('posters',335-pw/2,44,pw,ph); slots=slots.filter(function(q){ return q[0]<300; }); } else if(!list.length){ put('posters',(winterClock?84:143)-pw/2,winterClock?37:52,pw,ph); slots.shift(); } }
   list.forEach(function(n){ if(si>=slots.length) return; var s=slots[si++], h=n.indexOf('a_big')===0?(s[0]>300?34:21):n==='neon'?26:(n==='wreath'?19:(n==='pennant'?25:23));
     pimg(n,s[0],s[1],h); if(n==='neon') glowAt(s[0],s[1]-13,26,'255,110,190',0.2+0.05*Math.sin(now*3)); });
 };
@@ -13814,13 +13819,37 @@ themeWallProps=function(E,now){ _twp14(E,now); var d=window.DECOR_ON||{};
 var FDEC=[['d_monstera',34],['d_floorlamp',40],['d_bookshelf',40],['d_gumball',33],['d_aquarium',29],['d_arcade',42],['d_jukebox',40]];
 function floorDecor14(items,now){ var d=window.DECOR_ON||{}, list=FDEC.filter(function(q){ return d[q[0]]; });
   if(!list.length) return; var rw=RW(), by=H-7, x0=STREET14>40?54:98, n=Math.max(1,Math.floor((rw-x0-56)/36));
-  list.slice(0,n+1).forEach(function(q,i){ var x=x0+i*36, k=q[0], h=q[1];
-    items.push({y:by, f:function(){ if(!DEC[k]||!DEC[k].naturalWidth) return; EL(x,by+0.5,h*0.24,2.4,'rgba(60,40,20,.2)'); pimg(k,x,by,h);
+  const clearance=S?.active==='main'?BrewCrewWinterLiving.floorClearance(S,{width:rw,height:H,open:isWorking(),tables:bgTables()}):[];
+  const winterFurnished=clearance.length>0;
+  if(winterFurnished){
+    for(const t of bgTables())clearance.push([t.x-39,t.y-18,t.x+39,t.y+23]);
+    if(hasSelfServiceTerminal()){
+      const [x,y]=kioskPos();
+      clearance.push([x-22,y-64,x+22,y+20]);
+    }
+  }
+  const candidates=[];
+  if(winterFurnished)for(let y=by;y>=BAR_BOT+80;y-=47)candidates.push([23,y],[rw-24,y]);
+  list.slice(0,n+1).forEach(function(q,i){
+    const [k,h]=q,im=DEC[k];if(!im?.naturalWidth)return;
+    const half=im.naturalWidth*h/im.naturalHeight/2;
+    let x=x0+i*36;
+    let bottom=by;
+    if(winterFurnished){
+      const bounds=([px,py])=>[px-half-3,py-h-3,px+half+3,py+3];
+      const spot=[[x,by],...candidates].find(point=>{
+        const [l,t,r,b]=bounds(point);
+        return l>=1&&r<=rw-1&&clearance.every(([ol,ot,or,ob])=>r<=ol||l>=or||b<=ot||t>=ob);
+      });
+      if(!spot)return;
+      [x,bottom]=spot;clearance.push(bounds(spot));
+    }
+    items.push({y:bottom, f:function(){ EL(x,bottom+0.5,h*0.24,2.4,'rgba(60,40,20,.2)'); pimg(k,x,bottom,h);
       var nk=dayK()[0];
-      if(k==='d_floorlamp') glowAt(x,by-h*0.82,26,'255,214,150',0.12+0.20*nk);
-      else if(k==='d_jukebox') glowAt(x,by-h*0.5,22,'255,110,200',0.10+0.06*Math.sin(now*3));
-      else if(k==='d_arcade') glowAt(x-1,by-h*0.62,12,'150,120,255',0.14+0.08*Math.sin(now*9));
-      else if(k==='d_aquarium'){ for(var b=0;b<3;b++){ var t=(now*0.5+b*0.37)%1; ctx.fillStyle='rgba(255,255,255,'+(0.7*(1-t))+')'; ctx.beginPath(); ctx.arc(x-6+b*6,by-h*0.5-t*h*0.36,0.6,0,6.3); ctx.fill(); } }
+      if(k==='d_floorlamp') glowAt(x,bottom-h*0.82,26,'255,214,150',0.12+0.20*nk);
+      else if(k==='d_jukebox') glowAt(x,bottom-h*0.5,22,'255,110,200',0.10+0.06*Math.sin(now*3));
+      else if(k==='d_arcade') glowAt(x-1,bottom-h*0.62,12,'150,120,255',0.14+0.08*Math.sin(now*9));
+      else if(k==='d_aquarium'){ for(var b=0;b<3;b++){ var t=(now*0.5+b*0.37)%1; ctx.fillStyle='rgba(255,255,255,'+(0.7*(1-t))+')'; ctx.beginPath(); ctx.arc(x-6+b*6,bottom-h*0.5-t*h*0.36,0.6,0,6.3); ctx.fill(); } }
     }}); }); }
 
 /* ---------- анимированные вывески ---------- */
@@ -14801,7 +14830,8 @@ window.bcPaintCandleTables=function(items,now){
   const tables=visTables().filter(t=>!long.length||t.y!==476);
   for(const t of tables){
     const top=hmTableSetting(t,1,false,false);
-    items.push({y:t.y+11,f:()=>drawCandle(top.cx,top.topY,now)});
+    const x=top.cx+(t.x===TABLES[0]?.x&&t.y===TABLES[0].y&&S.supplierDrops?.equipped?.table?12:0);
+    items.push({y:t.y+11,f:()=>drawCandle(x,top.topY,now)});
   }
   for(const [x,y] of long) items.push({y:487,f:()=>drawCandle(x,y,now)});
   items.push({y:9999,f:()=>rect(0,0,RW(),H,'rgba(12,10,30,.30)')});
@@ -16301,7 +16331,7 @@ const living=window.BrewCrewWinterLiving;
 function has(k){ return living.has(S,k); }
 function winterLayout(){
   return {width:window.W26Width?.()??300,height:H,
-    queueX:QUEUE_X,queueY:QUEUE_Y,window:window.W26Window?.(),open:isWorking(),gameMinute:absNow(),tables:TABLES.slice(0,Math.ceil(tableCount(room('main').upg.tables)/2))};
+    queueX:QUEUE_X,queueY:QUEUE_Y,window:window.W26Window?.(),open:isWorking(),gameMinute:absNow(),tables:window.BrewCrewQueueNavigation.tables()};
 }
 var winterHall;
 function winterHallRoute(layout){
@@ -16782,7 +16812,7 @@ Promise.resolve(window.BrewCrewLab?.ready).then(function(){return BrewCrewFreeze
 <script src="supplier-rules.js?v=7"></script>
 <script src="supplier-bag-art.js?v=3"></script>
 <script src="supplier-fx.js?v=3"></script>
-<script src="supplier-lab.js?v=7"></script>
+<script src="supplier-lab.js?v=8"></script>
 <link rel="stylesheet" href="supplier-additions.css?v=4">
 <script src="supplier-additions.js?v=4"></script>
 <link rel="stylesheet" href="inventory-polish.css?v=8">

@@ -300,3 +300,21 @@
 .sheet #panel .winter-pass .sz-cell.locked .btn:disabled {
   color: #ffe4ab !important;
 }
+
+/* Keep secondary actions readable even when the global theme uses light paper buttons. */
+html body .sheet #panel .winter-pass .btn.ghost:not(:disabled) {
+  background: #24445a !important;
+  color: #f3fbff !important;
+  border: 1px solid #8eb9ce !important;
+  box-shadow: none !important;
+  opacity: 1 !important;
+  text-shadow: none !important;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.sheet #panel .winter-pass .winter-reward-note,
+.sheet #panel .winter-pass .lock938 {
+  color: var(--winter-muted) !important;
+  opacity: 1 !important;
+}

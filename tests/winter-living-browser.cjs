@@ -110,7 +110,7 @@ async function main(){
     if(process.env.BC_TEST_CAPTURE_DIR)await canvas.screenshot({path:process.env.BC_TEST_CAPTURE_DIR+'/tree.png',style:pictureStyle});
 
     await page.evaluate(()=>{
-      for(const [track,tiers] of [['f',[5,10,12,20,25,35,40,50]],['p',[2,6,10,14,18,20,28,30,42,44,48]]]){
+      for(const [track,tiers] of [['f',[5,10,12,15,20,25,35,40,50]],['p',[2,6,10,14,16,18,20,28,30,42,44,48]]]){
         for(const n of tiers){const err=szClaim(track,n,true);if(err)throw Error(err);}
       }
       for(const role of ['Бариста','Кассир','Официант']){
@@ -122,7 +122,7 @@ async function main(){
       syncScene('main');
     });
     await page.waitForFunction(()=>{
-      return window.dedTableDrawn&&['tree','sled','garland','frost','balls','bulbs','star','husky','yeti','penguin','ded-tea','cat','clock','ice-sign']
+      return window.dedTableDrawn&&['tree','sled','garland','frost','balls','bulbs','star','husky','yeti','penguin','ded-tea','cat','clock','ice-sign','samovar']
         .every(name=>winterDraws[name]);
     },null,{timeout:12000}).catch(async error=>{
       console.error(await page.evaluate(()=>({draws:Object.keys(winterDraws),ded:window.dedTableDrawn,
@@ -132,6 +132,55 @@ async function main(){
     await page.waitForFunction(()=>winterDraws.penguin.frames.length>=3&&winterDraws.yeti.frames.length>=3
       &&winterDraws.penguin.rows.length>=2&&winterDraws.yeti.rows.length>=2);
     await page.waitForFunction(()=>winterDraws.star.h>=34);
+    const placementAudit=await page.evaluate(()=>{
+      const samovar=winterDraws.samovar,clock=winterDraws.clock,cat=winterDraws.cat;
+      const x=entry=>Math.round(entry.center/scale+OX),y=entry=>Math.round(entry.base/scale);
+      const wall=window.BrewCrewWinterLiving;
+      const layout={width:300,height:482,open:true,tables:[{x:86,y:414}]};
+      const [tree,gifts,sled,ded]=wall.floorClearance(S,layout);
+      const separate=(a,b)=>a[2]<=b[0]||a[0]>=b[2]||a[3]<=b[1]||a[1]>=b[3];
+      return {
+        samovar:[x(samovar),y(samovar)],clock:[x(clock),y(clock)],catSeparated:x(samovar)-x(cat)>28,
+        floorSeparated:separate(tree,sled)&&separate(gifts,sled)&&separate(tree,ded)&&separate(sled,ded),
+        dedBelowTable:ded[3]>layout.height-30
+      };
+    });
+    assert.deepEqual(placementAudit,{samovar:[245,105],clock:[150,77],catSeparated:true,floorSeparated:true,dedBelowTable:true});
+
+    const contrast=await page.evaluate(()=>{
+      const z=szState(),sp=z.sp,passes=S.ent.passes,theme=document.documentElement.getAttribute('data-th');
+      z.sp=49*SZ_TIER;
+      const colors=text=>[...text.matchAll(/rgba?\(([^)]+)\)/g)].map(m=>m[1].split(',').map(Number));
+      const light=rgb=>rgb.slice(0,3).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;})
+        .reduce((v,n,i)=>v+n*[.2126,.7152,.0722][i],0);
+      let checked=0,stylesLink=false,locked=false;
+      const low=[];
+      for(const [selectedTheme,hasPass] of [['A',true],['B',false]]){
+        document.documentElement.setAttribute('data-th',selectedTheme);
+        S.ent.passes=hasPass?passes:[];
+        openSheet('hall','season');
+        const boxes=[...document.querySelectorAll('.winter-pass .btn, .winter-reward-note, .winter-reward-state, .winter-tracks span, .winter-pass .sz-cell > span, .winter-pass.sz-head :is(.t,.d,.eyebrow)')];
+        checked+=boxes.length;
+        stylesLink ||= boxes.some(e=>e.textContent==='К стилям зала');
+        locked ||= boxes.some(e=>e.textContent==='Нужен пропуск');
+        for(const e of boxes){
+          const f=colors(getComputedStyle(e).color)[0];
+          let backdrop=[];
+          for(let el=e;el&&!backdrop.length;el=el.parentElement){
+            const style=getComputedStyle(el);
+            backdrop=colors(style.backgroundImage).concat(colors(style.backgroundColor)).filter(c=>c.length===3||c[3]===1);
+          }
+          if(!f||!backdrop.length)continue;
+          const ratio=Math.min(...backdrop.map(b=>(Math.max(light(f),light(b))+.05)/(Math.min(light(f),light(b))+.05)));
+          if(ratio<4.5)low.push([e.textContent.trim(),ratio.toFixed(2)]);
+        }
+      }
+      if(theme===null)document.documentElement.removeAttribute('data-th');else document.documentElement.setAttribute('data-th',theme);
+      S.ent.passes=passes;z.sp=sp;openSheet(null);
+      return {checked,stylesLink,locked,low};
+    });
+    assert(contrast.checked>200&&contrast.stylesLink&&contrast.locked,JSON.stringify(contrast));
+    assert.deepEqual(contrast.low,[]);
     const signSnow=await page.evaluate(()=>{
       const surface=document.createElement('canvas');
       surface.width=300;surface.height=45;

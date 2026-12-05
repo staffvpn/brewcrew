@@ -15,6 +15,8 @@ window.BrewCrewWinterLiving = (() => {
     star:'star',lights:'bulbs',balls:'balls',cuptoys:'ornaments',icemachine:'ice-machine',
     signIce:'ice-sign'};
   const root = 'img/w26/living/';
+  const clockSpot={x:150,y:77,width:16,height:31};
+  const samovarSpot={x:245,width:18,height:26};
   const atlases = Object.create(null);
   const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
   let cafe, actors;
@@ -174,7 +176,11 @@ window.BrewCrewWinterLiving = (() => {
     }
   }
   function treeSpot(layout){return {x:layout.width/2,y:layout.height-21};}
-  function dedSpot(layout){return {x:Math.round(layout.width*.23),y:layout.height-58};}
+  function dedSpot(layout){
+    const x=Math.round(layout.width*.23),y=layout.height-58;
+    const nearTable=(layout.tables||[]).some(t=>Math.abs(t.x-(x-12))<66&&Math.abs(t.y-y)<32);
+    return {x,y:nearTable?layout.height-25:y};
+  }
   function sledSpot(tree){return {x:tree.x+66,y:tree.y-1};}
   function hallObstacles(state,layout){
     const obstacles=[];
@@ -191,20 +197,8 @@ window.BrewCrewWinterLiving = (() => {
     const w=world(state);
     const tree=treeSpot(layout);
     const sled=sledSpot(tree);
-    const props=[
-      ['samovar','samovar',147,102,24,34],
-      ['sled','sled',sled.x,sled.y,49,32],
-    ];
-    if(active()){
-      for(const [key,file,x,y,width,height] of props){
-        if(!has(state,key))continue;
-        items.push({y,f:()=>pose(ctx,file,x,y,width,height)});
-      }
-    }
-    if(has(state,'clock')){
-      items.push({y:1,f:()=>pose(ctx,'clock',137,86,24,49,{count:7,frame:Math.floor(now*4),animated:true})});
-    }
     if(!active())return;
+    if(has(state,'sled'))items.push({y:sled.y,f:()=>pose(ctx,'sled',sled.x,sled.y,49,32)});
     if(has(state,'tree')){
       const {x,y}=tree;
       items.push({y:y-32,f:()=>drawTree(ctx,state,x,y,w.tree.fall,now)});
@@ -272,6 +266,26 @@ window.BrewCrewWinterLiving = (() => {
       pose(ctx,opened?'gifts-open':'gifts',x-24,y-1,33,24);
     }
     if(fall>0&&!motionPreference.matches)pose(ctx,'needles',x-16,y-20*fall,16,15,{alpha:Math.min(1,fall*2)});
+  }
+  function counter(ctx,state,bottom){
+    if(!has(state,'samovar'))return;
+    const {x,width,height}=samovarSpot;
+    pose(ctx,'samovar',x,bottom,width,height);
+  }
+  function wallClock(ctx,state,now){
+    if(!has(state,'clock'))return;
+    const {x,y,width,height}=clockSpot;
+    pose(ctx,'clock',x,y,width,height,{count:7,frame:Math.floor(now*4),animated:true});
+  }
+  function floorClearance(state,layout){
+    if(!active())return [];
+    const tree=treeSpot(layout),sled=sledSpot(tree),ded=dedSpot(layout);
+    return [
+      has(state,'tree')&&[tree.x-43,tree.y-84,tree.x+43,tree.y+3],
+      has(state,'tree')&&has(state,'gifts')&&[tree.x-42,tree.y-25,tree.x,tree.y+3],
+      has(state,'sled')&&[sled.x-21,sled.y-32,sled.x+21,sled.y+3],
+      layout.open&&has(state,'ded')&&[ded.x-47,ded.y-58,ded.x+27,ded.y+6],
+    ].filter(Boolean);
   }
   function windowObjects(ctx,state,geo){
     if(!active()||!state||state.active!=='main')return;
@@ -366,7 +380,7 @@ window.BrewCrewWinterLiving = (() => {
   }
   function tap(state,x,y,layout,message,play){
     if(!state||state.active!=='main')return false;
-    if(window.BrewCrewLab&&has(state,'clock')&&Math.abs(x-137)<14&&y>37&&y<88){
+    if(window.BrewCrewLab&&has(state,'clock')&&Math.abs(x-clockSpot.x)<clockSpot.width/2+3&&y>clockSpot.y-clockSpot.height&&y<clockSpot.y+3){
       play('w26chime',3);message('Куранты бьют каждый час 31 декабря');return true;
     }
     if(!active())return false;
@@ -411,7 +425,7 @@ window.BrewCrewWinterLiving = (() => {
     return {husky:has(state,'husky')?w.husky:null,yeti:has(state,'yeti')?w.yeti:null,
       pen:has(state,'penguin')?w.penguin:null,ded:has(state,'ded')?w.ded:null};
   }
-  return {active,has,placement,setPlaced,iceMachinePlaced,garland,frost,drawSign,pose,tick,indoors,windowObjects,cat,tap,chimeCue,clock,positions,hallObstacles,
+  return {active,has,placement,setPlaced,iceMachinePlaced,garland,frost,drawSign,pose,tick,indoors,counter,wallClock,floorClearance,windowObjects,cat,tap,chimeCue,clock,positions,hallObstacles,
     thumbnail:key=>thumbnails[key]?root+thumbnails[key]+'.png?v=3':null,
     isTemporary:key=>temporary.has(key)};
 })();
