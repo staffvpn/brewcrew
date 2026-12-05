@@ -1383,6 +1383,7 @@ function staffSpeed(s){
   f *= focusMul('speed');
   return f;
 }
+function hasReg2(){return !!(S?.skinOwned?.['kassa:second']&&S.skinOwned['room:wide']&&S.skin?.kassa!=='none');}
 function stats(roomId){
   const rm = room(roomId), u = rm.upg, def = roomDef(roomId);
   const w = WEATHER[S.weather];
@@ -1405,13 +1406,14 @@ function stats(roomId){
   let cashiers = ws.filter(s=>s.role==='Кассир' && !s.distract && !s.isYou), baristas = ws.filter(s=>s.role==='Бариста' && !s.distract && !s.isYou);
   const you = ws.find(s=>s.isYou); if(you){ if(!cashiers.length) cashiers = [you]; if(!baristas.length) baristas = [you]; }
   const orderSpeed = cashiers.length ? cashiers.reduce((a,s)=>a+staffSpeed(s),0) : (baristas.length ? 0.5 : 0);
-  const orderT = orderSpeed ? 7 * 1.23 * (roomId==='main' && S.q ? Math.sqrt(S.q.term) : 1) / (1+0.15*u.register) / orderSpeed : Infinity;
+  const orderUnit = 7 * 1.23 * (roomId==='main' && S.q ? Math.sqrt(S.q.term) : 1) / (1+0.15*u.register);
+  const orderT = orderSpeed ? orderUnit / orderSpeed : Infinity;
   const prepSpeed = baristas.length ? baristas.reduce((a,s)=>a+staffSpeed(s),0) : 0;
   const prepT = 12 / (1+0.15*u.machine);
   const alone = you && cashiers[0]===you && baristas[0]===you;
   const orderCap = orderT===Infinity ? 0 : 1/orderT, prepCap = prepSpeed/prepT;
   const through = alone ? 1/(orderT + prepT/prepSpeed) : Math.min(orderCap + 0, prepCap);
-  return {lambda, lambdaD, orderT, prepT, prepSpeed, through, orderCap, prepCap, staff:ws, load:(lambda+lambdaD)/Math.max(0.0001, through)};
+  return {lambda, lambdaD, orderT, orderUnit, prepT, prepSpeed, through, orderCap, prepCap, staff:ws, load:(lambda+lambdaD)/Math.max(0.0001, through)};
 }
 function estCheck(roomId){
   const av = available(roomId); if(!av.length) return 0;
@@ -2992,10 +2994,10 @@ const BEEF_REASONS = ['стаканы: «опять всё на мойке»','�
 /* ---------- касса: фальшивки, сдача, кражи ---------- */
 function cashier(id){ const ws = workingStaff(id||'main'); return ws.find(s=>s.role==='Кассир' && !s.isYou) || ws.find(s=>s.isYou) || null; }
 function detectorL(){ return (room('main').upg.register||0) >= 4; }
-function cashTick(roomId, amount){
+function cashTick(roomId, amount, servingCashier){
   const f = S.fin.today; if(!f.cash) f.cash = {fake:0, fakeN:0, caught:0, err:0, errN:0, over:0, theft:0, who:{}};
   if(!chance(0.2)) return; // наличные — каждый пятый
-  const c = cashier(roomId); const who = c ? c.name : 'Касса';
+  const c = servingCashier || cashier(roomId); const who = c ? c.name : 'Касса';
   if(chance(0.002)){ // фальшивая пятитысячная
     if(detectorL() && chance(0.9)){ f.cash.caught++; HOOK.toast(pick(['Детектор запищал: пятитысячная нарисована на принтере. Гость «сам не знал»','Фальшивку поймали. Гость ушёл, бормоча про банкомат','Купюра с Банком приколов. Детектор не смеётся'])); return; }
     const loss = 5000 - Math.min(4000, amount); f.cash.fake += loss; f.cash.fakeN++; f.cash.who[who] = (f.cash.who[who]||0) - loss; return; }
@@ -3264,7 +3266,7 @@ const _sellOne14 = sellOne;
 sellOne = function(roomId, opt){
   SALE_NEXT = true; let res;
   try{ res = _sellOne14(roomId, opt); } finally { SALE_NEXT = false; }
-  if(res && !res.fail){ const f = S.fin.today; f.byRoom = f.byRoom || {}; f.byRoom[roomId] = (f.byRoom[roomId]||0) + res.amount; if(!(opt && opt.delivery)) cashTick(roomId, res.amount); const z = szState(); z.acc = (z.acc||0) + 1; if(z.acc >= 40){ z.acc -= 40; szAdd(1, 'guests'); } }
+  if(res && !res.fail){ const f = S.fin.today; f.byRoom = f.byRoom || {}; f.byRoom[roomId] = (f.byRoom[roomId]||0) + res.amount; if(!(opt && opt.delivery)) cashTick(roomId, res.amount, opt?.cashier); const z = szState(); z.acc = (z.acc||0) + 1; if(z.acc >= 40){ z.acc -= 40; szAdd(1, 'guests'); } }
   return res;
 };
 
@@ -5001,6 +5003,28 @@ let W = 300, H = 520;
 const BACK_Y = 100, BAR_TOP = 182, BAR_FACE = 192, BAR_BOT = 230, BAR_X1 = 248;
 const FEET = 198, COUNTER_Y = BAR_TOP;
 const QUEUE_X = 226, QUEUE_Y = 258;
+const CHECKOUT_POINTS = [[QUEUE_X,QUEUE_Y],[270,QUEUE_Y]];
+function dispatchCheckouts(id,r,staff){
+  const cashiers=id==='main'&&hasReg2()?staff.filter(s=>s.role==='Кассир'&&!s.isYou).slice(0,2):[];
+  const available=cashiers.map(s=>!s.distract&&!(s.breakUntil>Date.now())?s:null);
+  const previous=r.checkouts||[];
+  if(!available.some(Boolean)){r.checkouts=null;return null;}
+  const next=available.map((person,i)=>{
+    const guest=previous[i]?.guest;
+    return person?{person,guest:guest&&r.queue.includes(guest)&&['queue','toQueue'].includes(guest.state)?guest:null}:null;
+  });
+  for(const slot of next)if(slot&&!slot.guest){
+    slot.guest=r.queue.find(g=>['queue','toQueue'].includes(g.state)&&!g.hidden&&!next.some(other=>other?.guest===g))||null;
+  }
+  return r.checkouts=next;
+}
+function checkoutIndex(r,g){return r.checkouts?r.checkouts.findIndex(slot=>slot?.guest===g):r.queue[0]===g?0:-1;}
+function checkoutArrived(r,g,radius){const index=checkoutIndex(r,g);return index>=0&&g.state==='queue'&&Math.hypot(g.x-CHECKOUT_POINTS[index][0],g.y-QUEUE_Y)<radius;}
+function checkoutGuestAt(r,x){return r.checkouts?r.checkouts[x>=242?1:0]?.guest:r.queue[0];}
+function checkoutForCashier(r,actor){
+  if(!r.checkouts)return actor._sid&&actor._vi>0?null:r.queue[0];
+  return r.checkouts.find(slot=>slot?.person.id===actor._sid)?.guest;
+}
 const PICK = [[112,258],[92,260],[132,260],[76,258],[150,258]];
 const DOOR = [322, 470];
 const SPR_H = 56, SPR_KID = 42, STAFF_H = 58;
@@ -5353,7 +5377,7 @@ function drawRoom(id){
     if(g.hidden) continue;
     const gs_ = g.state==='sit' ? slotOf(id, g.seat) : null; const gy = gs_ ? (gs_[2]==='stool' || gs_[2]==='wall' ? g.y - 1 : g.y) : g.y;
     items.push({y: gy, f:()=>{ const [b,ro] = walkPose(g); if(g.state!=='sit') shadow(g.x, g.y, 10); drawSprite(g.spr, g.x, g.y - b, g.h, g.flip, g.slipT > 0 ? (g.flip ? -1.25 : 1.25) : ro);
-      if(g.state==='queue' && r.queue[0]===g && g.prog>0) progress(g.x, g.y-g.h-6, g.prog, '#7fc76a');
+      if(checkoutArrived(r,g,3) && g.prog>0) progress(g.x, g.y-g.h-6, g.prog, '#7fc76a');
       if(g.state==='wait') bubble(g.x, g.y-g.h-4, 'cup');
       if(g.state==='sit') sceneProp(g, now); }});
     if(g.pet){ const p = g.pet; items.push({y:p.y, f:()=>{ const [b] = walkPose({walk:Math.hypot(p.x-(g.x+(g.flip?-14:14)),0)>1, t:p.t}); shadow(p.x,p.y,7); drawSprite(p.spr, p.x, p.y-b*0.6, p.h*1.25, p.x<g.x); }}); }
@@ -5699,6 +5723,7 @@ function syncScene(id){
     const spots = SPOT[s.role]; let home;
     if(spots){ used[s.role] = (used[s.role]||0); home = spots[used[s.role] % spots.length]; used[s.role]++; }
     else home = s.role==='Мойщица' ? [SINK[0]-20, SINK[1]+30] : [200,290];
+    if(id==='main'&&s.role==='Кассир'&&hasReg2()&&used[s.role]===2)home=[268,FEET];
     if(!p) p = r.staff[s.id] = {x: spots ? home[0] : DOOR[0], y:home[1], tx:home[0], ty:home[1], prog:0, flip:false, t:Math.random()*10};
     p.home = home; p.walker = !spots; p.k = spots ? used[s.role]-1 : 0;
   }
@@ -5780,9 +5805,16 @@ function simRoom(id, dt){
   }
   updateDirt(id, r); loadTick(id, r, dt); if(id===S.active) WALK_MUL = dirtWalk(id);
   r.queue.forEach((g,i)=>{ g.qx = QUEUE_X + i*24; });
-  const head = r.queue[0];
-  if(head && head.state==='queue' && Math.hypot(head.x-QUEUE_X, head.y-QUEUE_Y) < 2 && st.orderT < Infinity){
-    head.prog = (Number.isFinite(head.prog)?head.prog:0) + dt / (head.dumb ? DUMB_T : st.orderT * (KIND_F[head.kind]||KIND_F.norm));
+  const checkouts=dispatchCheckouts(id,r,st.staff);
+  const service=checkouts||[{guest:r.queue[0],person:null}];
+  for(const slot of service){
+    const head=slot?.guest;
+    if(!head||!checkoutArrived(r,head,2))continue;
+    const actor=slot.person&&r.staff[slot.person.id];
+    if(slot.person&&(!actor||Math.hypot(actor.x-actor.home[0],actor.y-actor.home[1])>=4))continue;
+    const orderT=slot.person?st.orderUnit/staffSpeed(slot.person):st.orderT;
+    if(!Number.isFinite(orderT))continue;
+    head.prog = (Number.isFinite(head.prog)?head.prog:0) + dt / (head.dumb ? DUMB_T : orderT * (KIND_F[head.kind]||KIND_F.norm));
     if(head.dumb && !head.asked && id===S.active){ head.asked = true; bubble2(0, 0, head.q, 4200, head); }
     if(head.kind==='fast' && !head.said && id===S.active && chance(0.35)){ head.said = true; bubble2(0, 0, pickLine(FAST_LINES, 'fast'), 2400, head); }
     if(head.h===SPR_KID && !head.said && id===S.active && chance(0.3)){ head.said = true; bubble2(0, 0, pickLine(KID_LINES, 'kid'), 2600, head); }
@@ -5811,7 +5843,12 @@ function simRoom(id, dt){
   for(const g of r.guests){
     g.t += dt;
     if(slipTick(id, r, g, dt)) continue;
-    if(g.state==='toQueue' || g.state==='queue'){ const idx = r.queue.indexOf(g); const qp = queuePos(idx,id); if(moveTo(g, qp[0], qp[1], 46, dt)) g.state = 'queue'; }
+    if(g.state==='toQueue' || g.state==='queue'){
+      const desk=checkoutIndex(r,g);
+      const waitingIndex=checkouts?r.queue.filter(guest=>checkoutIndex(r,guest)<0).indexOf(g)+2:r.queue.indexOf(g);
+      const qp=desk>=0?CHECKOUT_POINTS[desk]:queuePos(waitingIndex,id);
+      g.state=moveTo(g,qp[0],qp[1],46,dt)?'queue':'toQueue';
+    }
     else if(g.state==='toPick'||g.state==='wait'){ const p = bcPickupGoal(g,id); if(moveTo(g, p[0], p[1], 46, dt)) g.state = 'wait'; else g.state='toPick'; }
     else if(g.state==='toSeat'){ const t = slotOf(id, g.seat); const sx = t[0], sy = t[2]==='stool' ? t[1]-3 : t[1]; if(moveTo(g, sx, sy, 46, dt)){ g.state = 'sit'; g.flip = t[2]==='table' ? t[4]===1 : t[2]==='wall' ? true : false; if(t[2]==='out') g.hidden = true; g.sawDirt = Math.max(g.sawDirt||0, dirtLevel(id)); g.sit = R(16,30) * (waiters.length ? 0.75 : 1) * (g.burst ? 2.2 : 1); g.act = g.kidG ? 'drink' : pick(['drink','drink','laptop','phone','sleep','read','phone']); } }
     else if(g.state==='sit' && id==='hall2'){ g.sit -= dt; if(g.sit <= 0 && !h2SitEnd(id, r, g)){ leaveMess(id, g); r.seats[g.seat] = null; g.state = 'leave'; g.hidden = false; } }
@@ -5847,8 +5884,12 @@ function spawnCourier(id){
 }
 function completeOrder(id, g, tapped){
   const r = rt(id);
-  const res = sellOne(id);
-  r.queue.shift();
+  const position=r.queue.indexOf(g);
+  if(position<0)return;
+  const slot=r.checkouts?.find(slot=>slot?.guest===g);
+  const res = sellOne(id,slot?{cashier:slot.person}:undefined);
+  r.queue.splice(position,1);
+  if(slot)slot.guest=null;
   if(res.fail){ g._kioskOrder=false; if(res.fail==='empty') shrinkSurprise(); guestLeaves(id, g, res.fail); return; }
   let amt = res.amount;
   if(tapped){ const tip = Math.round(amt*0.05); income(tip); amt += tip; }
@@ -6012,7 +6053,7 @@ function drawRoom_old(id){
   for(const m of (r.mess||[])) items.push({y:m.y, f:()=>drawMess(m, now)});
   for(const g of r.guests){
     items.push({y: g.state==='sit' ? g.y-1 : g.y, f:()=>{ const [b,ro] = walkPose(g); if(g.state!=='sit') shadow(g.x, g.y, 9); drawSprite(g.spr, g.x, g.y - b, g.h, g.flip, ro);
-      if(g.state==='queue' && r.queue[0]===g && g.prog>0) progress(g.x, g.y-g.h-6, g.prog, '#7fc76a');
+      if(checkoutArrived(r,g,3) && g.prog>0) progress(g.x, g.y-g.h-6, g.prog, '#7fc76a');
       if(g.state==='wait') bubble(g.x, g.y-g.h-4, 'cup');
       if(g.state==='sit') guestProp(g, now); }});
     if(g.pet){ const p = g.pet; items.push({y:p.y, f:()=>{ const [b] = walkPose({walk:Math.hypot(p.x-(g.x+(g.flip?-14:14)),0)>1, t:p.t}); shadow(p.x,p.y,6); drawSprite(p.spr, p.x, p.y-b*0.6, p.h, p.x<g.x); }}); }
@@ -6172,12 +6213,12 @@ cv.addEventListener('pointerdown', e => {
   for(const s of workingStaff(id)){ const p = r.staff[s.id]; if(!p || p.x>W+4) continue; const m = META[staffSpr(s)]; const w = m[3]*STAFF_H/m[4]; if(x>p.x-w/2-4 && x<p.x+w/2+4 && y>p.y-62 && y<p.y+4){ if(!best || p.y > best.p.y) best = {s,p}; } }
   if(best){ sfx('tap'); if(best.s.isYou){ toast('Это ты. Тапай по гостю у кассы, по кофемашине и по гостям на выдаче — так работа идёт быстрее'); return; } queueModal({kind:'staff', sid:best.s.id}, true); return; }
   for(const g of r.guests){ if(g.hidden) continue; if(x>g.x-14 && x<g.x+14 && y>g.y-g.h && y<g.y+4){
-    if(r.queue[0]===g && g.state==='queue' && Math.hypot(g.x-QUEUE_X,g.y-QUEUE_Y)<3){ completeOrder(id, g, true); return; }
+    if(checkoutArrived(r,g,3)){ completeOrder(id, g, true); return; }
     if(g.state==='wait' || g.state==='toPick'){ const j = r.jobs.find(j=>j.g===g); if(j){ j.p += 0.22; tapFx(g.x, g.y-g.h-8); sfx('tap'); if(j.p>=1) finishJob(id, j); return; } }
     if(g.reg){ const def = REGULARS.find(d=>d.id===g.reg); const rg = S.regs.find(q=>q.id===g.reg); toast(def.n+': '+def.d+' Лояльность '+Math.round(rg.loyal)); return; }
   } }
   if(x>8 && x<136 && y>40 && y<BAR_TOP && r.jobs.length){ const j = r.jobs[0]; j.p += 0.2; tapFx(50, 70); sfx('tap'); if(j.p>=1) finishJob(id, j); return; }
-  if(x>190 && x<248 && y>BAR_TOP-34 && y<BAR_TOP+24){ const h = r.queue[0]; if(h && h.state==='queue' && Math.hypot(h.x-QUEUE_X,h.y-QUEUE_Y)<3){ h.prog += 0.3; sfx('tap'); if(h.prog>=1) completeOrder(id, h, true); } }
+  if(x>190 && x<(id==='main'&&hasReg2()?286:248) && y>BAR_TOP-34 && y<BAR_TOP+24){ const h=checkoutGuestAt(r,x); if(h&&checkoutArrived(r,h,3)){ h.prog += 0.3; sfx('tap'); if(h.prog>=1) completeOrder(id, h, true); } }
 });
 
 /* ---------- отвлечения ---------- */
@@ -7260,7 +7301,7 @@ function frame(t){
   requestAnimationFrame(frame);
 }
 let syncSig = '';
-function syncSceneLight(id){ const sig = id + '|' + workingStaff(id).map(s=>s.id).join() + '|' + room(id).upg.tables + '|' + room(id).upg.pets + '|' + S.level + '|' + H; if(sig !== syncSig){ syncSig = sig; syncScene(id); } }
+function syncSceneLight(id){ const sig = id + '|' + Number(id==='main'&&hasReg2()) + '|' + workingStaff(id).map(s=>s.id).join() + '|' + room(id).upg.tables + '|' + room(id).upg.pets + '|' + S.level + '|' + H; if(sig !== syncSig){ syncSig = sig; syncScene(id); } }
 let sirenT = 0, rushOnPrev = false;
 function rushFx(){
   const sc = $('#scene'); if(!sc) return; const on = !!(S.rush && S.rush.until > absNow()) && S.isOpen;
@@ -8006,7 +8047,10 @@ function duoTick(dt){
     bubble2(0, 0, d[1], 2800, r.staff[a.id]); setTimeout(()=>{ if(r.staff[b.id]) bubble2(0, 0, d[3], 2800, r.staff[b.id]); }, 1500);
     if(d[5]) setTimeout(()=>{ if(r.staff[a.id]) bubble2(0, 0, d[5], 2600, r.staff[a.id]); }, 3100);
   } else {
-    const g = r.queue[0], c = ws.find(s=>s.role==='Кассир') || ws.find(s=>s.role==='Бариста'); if(!g || g.state!=='queue' || !c) return;
+    const activeDesk=r.checkouts&&pick(r.checkouts.filter(slot=>slot?.guest&&checkoutArrived(r,slot.guest,3)));
+    const g=activeDesk?.guest||r.queue[0];
+    const c=activeDesk?.person||ws.find(s=>s.role==='Кассир')||ws.find(s=>s.role==='Бариста');
+    if(!g||!checkoutArrived(r,g,3)||!c)return;
     const d = pick(GUEST_DUO15); d.forEach((line, i)=>setTimeout(()=>{ const who = i%2 ? r.staff[c.id] : g; if(who) bubble2(0, 0, line, 2400, who); }, i*1500));
   }
 }
@@ -11550,7 +11594,8 @@ staffSpeed = function(s){ let v = _staffSpeed937.apply(this, arguments); try{ if
 /* ---------- completed orders continue without hidden real-time delays ---------- */
 const _completeOrder937 = completeOrder;
 completeOrder = function(id, g, tapped){
-  if(!g||rt(id).queue[0]!==g||g.state!=='queue')return;
+  const checkout=rt(id);
+  if(!g||g.state!=='queue'||!checkout.queue.includes(g)||(!g._kioskOrder&&checkoutIndex(checkout,g)<0))return;
   // No hidden real-time stall after the order bar is already complete.
   if(g){delete g.stallUntil;delete g.stallDone;}
   const qa = rt(id).queue.length; const r = _completeOrder937.apply(this, arguments);
@@ -12175,7 +12220,7 @@ function drawStaffNew(e,kind,alpha){
     if(busy||cyc<9){ blit(sh,'cook_cook:north',pp(CM['cook_cook:north'].f.length,Math.floor((now+e._ph)*6)),x,y,H,false,alpha); return; }
   }
   if(kind==='cashier'&&has('till:south')&&!e._dis){
-    var q0=null; try{ q0=rt(S.active).queue[0]; }catch(err){}
+    var q0=null; try{ q0=checkoutForCashier(rt(S.active),e); }catch(err){}
     if(q0&&q0.state==='queue'&&q0.prog>0){ var c=CM['cashier_till:south'], frame=Math.floor((now+e._ph)*6)%c.f.length; blit(sh,'cashier_till:south',frame,x,y,H,false,alpha); return; }
   }
   blit(sh,kind+'_idle:south',Math.floor((now+e._ph)*2.4),x,y,H,false,alpha);
@@ -12363,6 +12408,7 @@ function frontBar(u){
   img('dome', 150, BT(), 17);
   img('tipjar', 192, BT(), 10);
   img('pos', 216, BT(), 23);
+  if(hasReg2()&&S.active==='main')img('pos',256,BT(),23);
   var d=0; try{ d=dishCount(S.active); }catch(e){}
   BARPILE=null; // Dirty dishes stay in the washing zone, clear of equipment and the display case.
 }
@@ -12397,7 +12443,7 @@ window.sceneWall=function(st,id,u,now){
 var _sb=sceneBar;
 window.sceneBar=function(st,u,now,r){
   if(!ready()) return _sb(st,u,now,r);
-  drawInteriorCounter('front',0,BT()-4,252,BAR_BOT-BT()+4);
+  drawInteriorCounter('front',0,BT()-4,hasReg2()&&S.active==='main'?286:252,BAR_BOT-BT()+4);
   bcDrawLuxuryCounterDecor();
   ctx.save(); ctx.beginPath(); ctx.rect(0,0,0,0); ctx.clip();
   _sb(st,Object.assign({},u,{pets:0}),now,Object.assign({},r,{pickup:[]})); ctx.restore();
@@ -13430,7 +13476,7 @@ shopPanel=function(p){
     var card=el('<div class="u6it'+(on?' on':'')+'"><div class="u6pv">'+preview(cat,id)+'</div><div class="u6nm">'+nm+'</div><div class="u6act"></div></div>');
     var a=card.querySelector('.u6act');
     if(!has){ var bb=el('<button class="u6buy">'+nf(price)+' ₽</button>');
-      bb.onclick=function(){ if(cat==='room'&&id==='deep'&&!S.skinOwned['room:wide']){ toast('Сначала нужно расширение вправо'); return; } if(S.money<price){ toast('Не хватает денег'); return; } spend(price,'other','Магазин: '+nm); S.skinOwned[cat+':'+id]=1; equip(cat,id); PORT={}; try{ sfx('level'); }catch(e){} toast('Куплено: '+nm); save(); renderSheet(); renderHud(); };
+      bb.onclick=function(){ if(cat==='kassa'&&id==='second'&&!expanded()){toast('Сначала нужно расширение вправо');return;} if(cat==='room'&&id==='deep'&&!S.skinOwned['room:wide']){ toast('Сначала нужно расширение вправо'); return; } if(S.money<price){ toast('Не хватает денег'); return; } spend(price,'other','Магазин: '+nm); S.skinOwned[cat+':'+id]=1; equip(cat,id); PORT={}; try{ sfx('level'); }catch(e){} toast('Куплено: '+nm); save(); renderSheet(); renderHud(); };
       a.appendChild(bb); var tb=el('<button class="u6alt u9try">Примерить</button>'); tb.onclick=function(){ tryOn(cat,id,nm,price); }; a.appendChild(tb); }
     else if(on){ a.appendChild(el('<span class="u6on">'+(multi?'Стоит':'Выбрано')+'</span>')); if(multi){ var ob=el('<button class="u6alt">Убрать</button>'); ob.onclick=function(){ k[cat][id]=0; applySkins(); save(); renderSheet(); }; a.appendChild(ob); } }
     else { var eb2=el('<button class="u6alt">'+(cat==='uni'?'Выбрать':'Применить')+'</button>'); eb2.onclick=function(){ equip(cat,id); PORT={}; try{ sfx('tap'); }catch(e){} save(); renderSheet(); }; a.appendChild(eb2); }
@@ -13496,7 +13542,7 @@ fitRoom=function(){ try{ var box=cv.parentElement, w=box.clientWidth, hh=box.cli
 if(typeof queuePos!=='undefined'){ var _qp9=queuePos; window.queuePos=function(i){ if(!expanded()||i===0) return _qp9(i); var gap=clamp((DOOR[1]-30-292)/6,22,38); return [W+26+(i%2)*9,292+(i-1)*gap]; }; }
 themeFloorProps=function(E,items,now){ items.push({y:99999,f:function(){ var rw=RW(); if(VW>rw+0.5){ var m=(VW-rw)/2+1; rect(-m,0,m,H,'#1a120d'); rect(rw,0,m+W,H,'#1a120d'); rect(-1.2,0,1.2,H,'#3a2a1f'); rect(rw,0,1.2,H,'#3a2a1f'); } else if(!expanded()){ } }}); };
 /* --- примерка --- */
-function tryOn(cat,id,nm,price){ if(cat==='room'&&id==='deep'&&!S.skinOwned['room:wide']){ toast('Сначала нужно расширение вправо'); return; } var back=JSON.stringify(S.skin||null), key=cat+':'+id, bar;
+function tryOn(cat,id,nm,price){ if(cat==='kassa'&&id==='second'&&!expanded()){toast('Сначала нужно расширение вправо');return;} if(cat==='room'&&id==='deep'&&!S.skinOwned['room:wide']){ toast('Сначала нужно расширение вправо'); return; } var back=JSON.stringify(S.skin||null), key=cat+':'+id, bar;
   S.skinOwned[key]=1; equip(cat,id); PORT={}; fitRoom(); openSheet(null);
   var done=function(buy){ if(bar) bar.remove();
     if(buy){ if(S.money<price){ toast('Не хватает денег'); buy=false; } else { spend(price,'other','Магазин: '+nm); try{ sfx('level'); }catch(e){} toast('Куплено: '+nm); } }
@@ -13658,7 +13704,7 @@ setInterval(function(){ try{
   if(typeof S==='undefined'||!S||!S.isOpen||S.active!=='main'||!kioskOn()||window.BrewCrewFreeze&&BrewCrewFreeze.paused()) return;
   var r=rt('main'), g=r._kg, kp=kioskPos();
   if(g&&g.state!=='kiosk'){ g=r._kg=null; }
-  if(!g&&r.queue.length>=2){ var qi=r.queue.length-1, c=r.queue[qi]; if(c&&(c.state==='queue'||c.state==='toQueue')){ r.queue.splice(qi,1); c.state='kiosk'; c._kp=0; c._kat=false; c._kwalk=0; c.prog=0; g=r._kg=c; } }
+  if(!g&&r.queue.length>=2){ var qi=r.queue.findLastIndex(c=>checkoutIndex(r,c)<0&&(c.state==='queue'||c.state==='toQueue')), c=r.queue[qi]; if(c){ r.queue.splice(qi,1); c.state='kiosk'; c._kp=0; c._kat=false; c._kwalk=0; c.prog=0; g=r._kg=c; } }
   if(!g) return;
   if(!g._kat){
     if(moveTo(g,kp[0]+1,kp[1]+13,46,dt)){ g._kat=true; return; }
@@ -15227,9 +15273,11 @@ var bcPlacesShop=shopPanel;shopPanel=function(p){bcPlacesShop.apply(this,argumen
 if(window.BrewCrewLab)window.bcLongTableFit=function(){fitRoom();};
 /* Self-service kiosk is a permanent shop product; old unlocked kiosks are retained once. */
 SKIN_DEF.terminal=[['self_service','Терминал самообслуживания',999]];
+SKIN_DEF.kassa=[['none','Одна касса',0],['second','Вторая касса',350000]];
+SKIN_CAT.push(['kassa','Касса']);
 SKIN_CAT.push(['terminal','Терминал']);
 var bcTerminalPreview=preview;
-preview=function(cat,id){return cat==='terminal'?'<img src="'+ax('kiosk')+'">':bcTerminalPreview.apply(this,arguments);};
+preview=function(cat,id){if(cat==='kassa'){const img='<img src="'+ax('pos')+'" alt="">';return id==='second'?img+img:img;}return cat==='terminal'?'<img src="'+ax('kiosk')+'">':bcTerminalPreview.apply(this,arguments);};
 var bcTerminalSkin=skinS;
 skinS=function(){var k=bcTerminalSkin.apply(this,arguments);k.terminal=hasSelfServiceTerminal()?'self_service':'none';return k;};window.skinS=skinS;
 /* Keep the existing catalog/SKUs intact; only group its navigation. */
@@ -15237,7 +15285,7 @@ if(window.BrewCrewLab){LUX.push(...[["x_orbit", "Орбита обжарщика
 var BC_SHOP_GROUPS=[
  {id:'lux',name:'Люкс',cats:['lux-interiors','lux']},
  {id:'furniture',name:'Мебель и интерьер',cats:['table','chair','bstool','floor','backfloor','wall','win','bar','barf']},
- {id:'equipment',name:'Техника',cats:['mach','grind','terminal']},
+ {id:'equipment',name:'Техника',cats:['mach','grind','terminal','kassa']},
  {id:'misc',name:'Разное',cats:['p:more','uni']}
 ];
 var bcGroupedShop=shopPanel;
@@ -16310,7 +16358,7 @@ function renderCafePerks(p){p.append(el('<div class="h">Бонусы кофей�
 // Fetch the current slot when removing; frames must not invalidate modal actions.
 function bcBadgeRemove(slot,expected){const slots=bcBadgeSlots();if(!Number.isInteger(slot)||slot<0||slot>2||expected&&slots[slot]!==expected)return false;slots[slot]=null;bcBadgeSlots();save();renderHud();structDirty=true;return true;}
 var bcRemovableBadgesInv=renderInv;renderInv=function(p){bcRemovableBadgesInv.apply(this,arguments);const slots=bcBadgeSlots(),card=el('<div class="card bc-badge-slots"><div class="t">Значки над полкой · '+slots.filter(Boolean).length+'/3</div></div>');for(let i=0;i<3;i++){const b=S.badgeList.find(b=>b.id===slots[i]),row=el('<div class="row wrap" style="margin-top:8px"><span></span></div>');row.querySelector('span').textContent='Место '+(i+1)+': '+(b?b.n:'пусто');if(b){const remove=el('<button class="btn ghost" aria-label="Снять значок из места '+(i+1)+'">Снять '+(i+1)+'</button>');remove.onclick=()=>{bcBadgeRemove(i,b.id);renderSheet();};row.append(remove);}card.append(row);}p.prepend(card);};
-function bcTapServiceGuest(id,r,x,y){const hit=g=>!g.hidden&&x>g.x-18&&x<g.x+18&&y>g.y-g.h-3&&y<g.y+5;const head=r.queue[0];if(head&&head.state==='queue'&&hit(head)&&Math.hypot(head.x-QUEUE_X,head.y-QUEUE_Y)<3){completeOrder(id,head,true);return true;}for(const g of r.guests){if((g.state==='wait'||g.state==='toPick')&&hit(g)){const job=r.jobs.find(j=>j.g===g);if(job){job.p+=.22;tapFx(g.x,g.y-g.h-8);sfx('tap');if(job.p>=1)finishJob(id,job);return true;}}}return false;}
+function bcTapServiceGuest(id,r,x,y){const hit=g=>!g.hidden&&x>g.x-18&&x<g.x+18&&y>g.y-g.h-3&&y<g.y+5;const head=r.queue.find(g=>checkoutArrived(r,g,3)&&hit(g));if(head){completeOrder(id,head,true);return true;}for(const g of r.guests){if((g.state==='wait'||g.state==='toPick')&&hit(g)){const job=r.jobs.find(j=>j.g===g);if(job){job.p+=.22;tapFx(g.x,g.y-g.h-8);sfx('tap');if(job.p>=1)finishJob(id,job);return true;}}}return false;}
 function bcStaffBlocksService(r,x,y){if(x>QUEUE_X-40&&x<QUEUE_X+40&&y>QUEUE_Y-18&&y<QUEUE_Y+70)return true;return !!r?.guests.some(g=>!g.hidden&&['queue','wait','toPick'].includes(g.state)&&Math.abs(x-g.x)<30&&y>g.y-6&&y<g.y+60);}
 function bcStaffIdleSpot(r,p){const width=Math.max(W,...TABLES.map(t=>t.x+42));const points=[];for(let y=Math.max(BAR_BOT+110,340);y<H-20;y+=36)for(const x of [width-24,40,132,224])points.push([x,y]);return points.find(([x,y])=>!bcStaffBlocksService(r,x,y)&&!TABLES.some(t=>Math.abs(x-t.x)<42&&y>t.y-30&&y<t.y+38)&&!Object.values(r.staff).some(other=>other!==p&&Math.hypot(other.x-x,other.y-y)<20))||[width-24,Math.min(H-22,342)];}
 var bcServiceStaffWalk=staffWalk;staffWalk=function(id,r,s,p,dt){if(id!=='main'||!(p.walker||s.role==='Официант'||s.role==='Мойщица'&&p.k===1)||p.job||p.goal)return bcServiceStaffWalk.apply(this,arguments);const badDestination=Number.isFinite(p.tx)&&bcStaffBlocksService(r,p.tx,p.ty),badStop=(!p.walk||s.distract)&&bcStaffBlocksService(r,p.x,p.y);if(badDestination||badStop||p._serviceIdle){const dest=p._serviceIdle||bcStaffIdleSpot(r,p);p._serviceIdle=dest;p.tx=dest[0];p.ty=dest[1];p.home=dest;if(moveTo(p,dest[0],dest[1],hallWalkSpeed(s),dt)){p.walk=false;p.idle=4;p._serviceIdle=null;}return;}const result=bcServiceStaffWalk.apply(this,arguments);if(!p.job&&!p.goal&&bcStaffBlocksService(r,p.tx,p.ty)){const dest=bcStaffIdleSpot(r,p);p.tx=dest[0];p.ty=dest[1];}return result;};window.staffWalk=staffWalk;
