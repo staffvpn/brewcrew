@@ -1,0 +1,41 @@
+{
+  "cassette-cat": {
+    "description": "One isolated prop for Brew Crew, cozy handcrafted 2D pixel art with dark walnut outlines, crisp clusters, warm highlights, transparent background. Frontal view of a small collectible statuette: a ginger cat curled up across an oversized plum audio cassette, looking up one eye open. The cassette is the oval-cornered base of the figurine. Lazy, amusing expression, a little bit punk. No lettering, no shelf, no floor, no shadow outside sprite.",
+    "image_size": {
+      "width": 80,
+      "height": 80
+    },
+    "outline": "selective outline",
+    "detail": "medium detail",
+    "view": "side",
+    "direction": "south",
+    "no_background": true,
+    "seed": 41238
+  },
+  "neon-moon": {
+    "description": "One isolated prop for Brew Crew, cozy handcrafted 2D pixel art with dark walnut outlines, crisp clusters, warm highlights, transparent background. Frontal view of a tiny wall-mounted mid-century neon cafe sign, a crooked violet crescent moon embracing a cream espresso cup with amber steam. Minimal tubing on a narrow nearly black blue metal backing cut around the moon. Clear as a small sprite. No characters, no lettering, no wall, no floor, no external glow.",
+    "image_size": {
+      "width": 80,
+      "height": 80
+    },
+    "outline": "selective outline",
+    "detail": "medium detail",
+    "view": "side",
+    "direction": "south",
+    "no_background": true,
+    "seed": 41207
+  },
+  "terrarium": {
+    "description": "One isolated prop for Brew Crew, cozy handcrafted 2D pixel art with dark walnut outlines, crisp clusters, warm highlights, transparent background. Perfect frontal view of a small Art Deco terrarium, faceted clear glass in honey brass, dark green fern and a bright scarlet tiny mushroom nestled in dark soil. Low slate-colored base, compact and simple readable shape. No room, letters, people, or ground shadow.",
+    "image_size": {
+      "width": 80,
+      "height": 80
+    },
+    "outline": "selective outline",
+    "detail": "medium detail",
+    "view": "side",
+    "direction": "south",
+    "no_background": true,
+    "seed": 41269
+  }
+}

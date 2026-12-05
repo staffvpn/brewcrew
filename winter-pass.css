@@ -1,0 +1,320 @@
+.winter-pass {
+  --winter-text: #f3fbff;
+  --winter-muted: #c0d7e4;
+  --winter-flake-near: #ffffffba;
+  --winter-flake-far: #ffffff72;
+  --winter-snow: radial-gradient(circle at 5px 5px, var(--winter-flake-near) 0 1px, transparent 1.6px) 0 0 / 19px 15px,
+    radial-gradient(circle at 8px 7px, var(--winter-flake-far) 0 1px, transparent 1.5px) 3px 4px / 23px 17px;
+  --ink: var(--winter-text);
+  --mut: var(--winter-muted);
+  --acc: #8ce2d0;
+}
+
+.sheet #panel .card.winter-pass {
+  color: var(--winter-text) !important;
+  border: 1px solid #5b8299 !important;
+  border-radius: 17px !important;
+  background: #19384d !important;
+  box-shadow: inset 0 1px 0 #c8eff32b, 0 4px 12px #11243325;
+}
+
+.sheet #panel .card.winter-pass .t,
+.sheet #panel .card.winter-pass .mood,
+.sheet #panel .card.winter-pass .mood .num {
+  color: var(--winter-text) !important;
+}
+
+.sheet #panel .card.winter-pass .d {
+  color: var(--winter-muted) !important;
+  line-height: 1.45;
+}
+
+.sheet #panel .card.winter-pass.sz-head {
+  padding: 46px 16px 16px !important;
+  background:
+    url("img/w26/living/garland.png") center 4px / 176px 34px repeat-x,
+    linear-gradient(90deg, #10293ef2 3%, #10293ee8 46%, #12314969 100%),
+    linear-gradient(0deg, #153249bc 4%, transparent 52%),
+    url("img/w26/living/aurora.png") right bottom / cover no-repeat,
+    #17344b !important;
+}
+
+.sheet #panel .card.winter-pass.sz-head .eyebrow {
+  color: #b6f1e3 !important;
+  opacity: 1;
+}
+
+.sheet #panel .card.winter-pass.sz-head .t.chalk {
+  font-size: clamp(24px, 6.4vw, 32px) !important;
+  line-height: 1.12;
+  margin: 4px 0 6px;
+}
+
+.sheet #panel .card.winter-pass.sz-head .mood {
+  padding: 8px 10px;
+  margin: 9px 0;
+  border: 1px solid #7eb1c980;
+  border-radius: 9px;
+  background: #102b40e8;
+  font-size: 12px !important;
+}
+
+.sheet #panel .card.winter-pass.sz-pass {
+  background: linear-gradient(160deg, #234c58, #173347 60%) !important;
+}
+
+.sheet #panel .winter-pass.sz-pass .tag.g {
+  color: #174037 !important;
+  background: #b8ead1 !important;
+  border-color: #b8ead1 !important;
+}
+
+.sheet #panel .winter-pass .sz-best > div {
+  display: grid !important;
+  grid-template-columns: 25px minmax(0, 1fr) !important;
+  align-items: center;
+  gap: 5px !important;
+  min-width: 0;
+  border: 1px solid #9accd456 !important;
+  border-radius: 9px;
+  background: #102c3ca8 !important;
+}
+
+.sheet #panel .winter-pass .sz-best > div .winter-art-frame {
+  grid-row: span 2;
+  width: 25px;
+  height: 32px;
+  padding: 3px;
+}
+
+.sheet #panel .winter-pass .sz-best > div b {
+  justify-self: start;
+  width: auto;
+  height: auto;
+  min-height: 18px;
+  padding: 0 5px;
+  color: #274137 !important;
+  background: #bfebd6 !important;
+  border-radius: 5px;
+}
+
+.sheet #panel .winter-pass .sz-best > div span {
+  grid-column: 2;
+  color: var(--winter-text) !important;
+  overflow-wrap: anywhere;
+}
+
+.sheet #panel .winter-pass.sz-pass .row.wrap .btn {
+  grid-column: 1 / -1;
+}
+
+.sheet #panel .winter-pass .btn:not(.ghost):not(:disabled) {
+  min-height: 44px !important;
+  padding: 5px 10px !important;
+  line-height: 1.25 !important;
+  font-size: 13px !important;
+  font-weight: 800 !important;
+  color: #103449 !important;
+  background: var(--winter-snow), linear-gradient(#d5f3fc, #98d7e8) !important;
+  border: 1px solid #def8ff !important;
+  border-radius: 9px !important;
+  box-shadow: 0 2px 0 #102c3c, inset 0 1px 0 #ffffffc7 !important;
+  text-shadow: none !important;
+}
+
+.sheet #panel .winter-pass .p .btn:not(.ghost):not(:disabled),
+.sheet #panel .winter-pass.winter-claim-all .btn:not(:disabled) {
+  color: #3a2a19 !important;
+  background: var(--winter-snow), linear-gradient(#fff0cc, #ecc476) !important;
+  border-color: #fff1cd !important;
+}
+
+.sheet #panel .winter-pass .btn:focus-visible {
+  outline: 2px solid #e8fbff !important;
+  outline-offset: 3px;
+}
+
+.sheet #panel .winter-pass .btn:not(:disabled):active {
+  transform: translateY(1px);
+}
+
+.sheet #panel .winter-pass.sz-list {
+  --winter-flake-near: #ffffff43;
+  --winter-flake-far: #ffffff24;
+  padding: 8px;
+  border: 1px solid #547f94;
+  border-radius: 15px;
+  background: var(--winter-snow), linear-gradient(#214358, #152e42 360px);
+}
+
+.sheet #panel .winter-pass .winter-tracks,
+.sheet #panel .winter-pass .sz-row {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px;
+}
+
+.sheet #panel .winter-pass .winter-tracks {
+  align-items: center;
+  text-align: center;
+  margin-bottom: 4px;
+  color: var(--winter-text);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.sheet #panel .winter-pass .winter-tracks span {
+  padding: 6px 2px;
+  border-radius: 7px;
+  background: #1c3c52;
+  border: 1px solid #8bc7dc70;
+}
+
+.sheet #panel .winter-pass .winter-tracks span:last-child {
+  background: #3b3e39;
+  border-color: #ebc98885;
+  color: #ffe8b6;
+}
+
+.sheet #panel .winter-pass .sz-row > .num {
+  min-height: 24px;
+  color: var(--winter-text) !important;
+  background: #18374e !important;
+  border: 1px solid #709aaf;
+  border-radius: 6px;
+}
+
+.sheet #panel .winter-pass .sz-row.open > .num {
+  color: #133345 !important;
+  background: #b9e5ef !important;
+}
+
+.sheet #panel .winter-pass .sz-row .sz-cell {
+  justify-content: flex-start !important;
+  align-items: stretch;
+  gap: 7px;
+  padding: 8px !important;
+  border: 1px solid #729db5 !important;
+  background: #22475e !important;
+  box-shadow: none !important;
+  opacity: 1 !important;
+}
+
+.sheet #panel .winter-pass .sz-row .sz-cell.p {
+  border-color: #c4a676 !important;
+  background: #3c3e3a !important;
+}
+
+.sheet #panel .winter-pass .sz-row .sz-cell.ready {
+  border-color: #a7e4ef !important;
+}
+
+.sheet #panel .winter-pass .sz-row .sz-cell.p.ready {
+  border-color: #f0cf93 !important;
+}
+
+.sheet #panel .winter-pass .sz-row .sz-cell.closed {
+  border-style: dashed !important;
+  background: #1c394d !important;
+}
+
+.sheet #panel .winter-pass .sz-row .sz-cell.p.closed {
+  background: #2e3639 !important;
+}
+
+.sheet #panel .winter-pass .sz-row .sz-cell span,
+.sheet #panel .winter-pass .sz-row .sz-cell .d {
+  color: var(--winter-text) !important;
+}
+
+.sheet #panel .winter-pass .winter-art-frame {
+  display: grid;
+  place-items: center;
+  align-self: center;
+  box-sizing: border-box;
+  width: min(100%, 66px);
+  height: 60px;
+  padding: 6px;
+  background: #102b40;
+  border: 1px solid #769dad;
+  border-radius: 8px;
+}
+
+.sheet #panel .winter-pass .p .winter-art-frame,
+.sheet #panel .winter-pass .sz-best .winter-art-frame {
+  background: #292e30;
+  border-color: #b7a079;
+}
+
+.sheet #panel .winter-pass .winter-art-frame > .bc-reward-art {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  object-position: center;
+}
+
+.sheet #panel .winter-pass .winter-reward-symbol {
+  font: normal 26px/1 system-ui, sans-serif;
+}
+
+.sheet #panel .winter-pass .sz-best .winter-reward-symbol {
+  font-size: 15px;
+}
+
+.sheet #panel .winter-pass .winter-reward-note {
+  color: var(--winter-muted);
+  line-height: 1.3;
+  font-size: 11px;
+}
+
+.sheet #panel .winter-pass .sz-row .sz-cell .btn {
+  margin-top: auto !important;
+}
+
+.sheet #panel .winter-pass .sz-row .sz-cell .btn:disabled,
+.sheet #panel .winter-pass .winter-reward-state {
+  opacity: 1 !important;
+  background: #142e40 !important;
+  border: 1px solid #87acc04d !important;
+  border-radius: 7px;
+  color: var(--winter-muted) !important;
+  box-shadow: none !important;
+  text-align: center;
+  text-shadow: none !important;
+}
+
+.sheet #panel .winter-pass .winter-reward-state {
+  margin-top: auto;
+  padding: 5px 3px;
+  font-size: 11px;
+}
+
+.sheet #panel .winter-pass .sz-cell.got .btn:disabled {
+  color: #bee9d1 !important;
+}
+
+.sheet #panel .winter-pass .sz-cell.locked .btn:disabled {
+  color: #ffe4ab !important;
+}
+
+/* Keep secondary actions readable even when the global theme uses light paper buttons. */
+html body .sheet #panel .winter-pass .btn.ghost:not(:disabled) {
+  background: #24445a !important;
+  color: #f3fbff !important;
+  border: 1px solid #8eb9ce !important;
+  box-shadow: none !important;
+  opacity: 1 !important;
+  text-shadow: none !important;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.sheet #panel .winter-pass .winter-reward-note,
+.sheet #panel .winter-pass .lock938 {
+  color: var(--winter-muted) !important;
+  opacity: 1 !important;
+}
