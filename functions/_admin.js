@@ -63,16 +63,35 @@ async function vHome(env) {
     q('SELECT COUNT(*) n FROM players WHERE created_at >= ?1', today), q('SELECT COUNT(*) n FROM players WHERE last_seen >= ?1', today),
     q('SELECT COALESCE(SUM(CASE WHEN created_at >= ?1 THEN stars ELSE 0 END),0) t, COALESCE(SUM(CASE WHEN created_at >= ?2 THEN stars ELSE 0 END),0) w, COALESCE(SUM(stars),0) a FROM purchases WHERE refunded = 0 AND stars > 0', today, now - 7 * 86400000)
   ]);
-  const lines=['<b>Brew Crew · управление</b>','',`👥 Активны за 3 мин: <b>${online.n}</b>`,`📅 Сегодня: <b>${actT.n}</b> игроков · новых <b>${newT.n}</b>`,`☕ Всего игроков: <b>${total.n}</b>`,'',`⭐ Stars сегодня: <b>${pay.t}</b>`,`За неделю: <b>${pay.w}</b> · всего: <b>${pay.a}</b>`,'','Найди игрока, чтобы управлять его деньгами, командой и имуществом.'];
+  const lines = [
+    '<b>Brew Crew · управление</b>', '',
+    '<b>Игроки</b>',
+    `👥 Активны за 3 минуты: <b>${fmt(online.n)}</b>`,
+    `📅 Сегодня: <b>${fmt(actT.n)}</b> · новых: <b>${fmt(newT.n)}</b>`,
+    `☕ Всего: <b>${fmt(total.n)}</b>`, '',
+    '<b>Поступления в Stars</b>',
+    `⭐ Сегодня: <b>${fmt(pay.t)}</b> · 7 дней: <b>${fmt(pay.w)}</b> · всего: <b>${fmt(pay.a)}</b>`,
+  ];
   return {banner:'admin/home.png',text:lines.join('\n'),kb:[
-    [B('Найти игрока','p:find')],
-    [B('Игроки','p:pl:last:0'),B('Сейчас в игре','p:pl:on:0')],
-    [B('Покупки','p:buy'),B('Сезон и пропуск','p:sz')],
-    [B('Статистика','p:stats:7'),B('Поставки','p:supstats')],
-    [B('Журнал действий','p:log')],
-    [B('Техработы','p:mt'),B('Настройки','p:ops')],
-    [{text:'Админская',web_app:{url:'https://staging.brewcrew.pages.dev/'}}],
-    [B('Обновить','p:home')]
+    [B('Найти игрока','p:find'),B('Все игроки','p:pl:last:0')],
+    [B('Сообщения','p:messages'),B('Отчёты','p:reports')],
+    [B('Настройки','p:ops'),B('Обновить','p:home')],
+    [{text:'Открыть тестовую игру',web_app:{url:'https://staging.brewcrew.pages.dev/'}}],
+  ]};
+}
+function vReports(){
+  return {text:'<b>Отчёты</b>\n\nИгроки, сезон, покупки и поставки.',kb:[
+    [B('Статистика игры','p:stats:7'),B('Сейчас в игре','p:pl:on:0')],
+    [B('Сезон и пропуск','p:sz'),B('Покупки','p:buy')],
+    [B('Поставки','p:supstats'),B('Рефералы','p:refs')],
+    [B('Турнир района','p:tour')],HOME,
+  ]};
+}
+function vMessages(){
+  return {text:'<b>Сообщения</b>\n\nВыбери получателей. Перед отправкой увидишь текст и кому он уйдёт.',kb:[
+    [B('Отправить всем игрокам','p:all')],
+    [B('Выбрать игрока','p:find')],
+    HOME,
   ]};
 }
 const SORTS = { last: ['По последнему входу', 'ORDER BY last_seen DESC'], new: ['Новые', 'ORDER BY created_at DESC'], rich: ['По заработку', 'ORDER BY earned DESC'], lvl: ['По уровню', 'ORDER BY level DESC, earned DESC'], on: ['Сейчас в игре', 'ORDER BY last_seen DESC'] };
@@ -104,13 +123,23 @@ async function vCard(env, id, note) {
     env.DB.prepare('SELECT COALESCE(SUM(stars),0) s, COUNT(*) n FROM purchases WHERE tg_id = ?1 AND refunded = 0 AND stars > 0').bind(id).first(),
     env.DB.prepare("SELECT MAX(expires_at) e FROM purchases WHERE tg_id = ?1 AND item = 'sub_owner' AND refunded = 0").bind(id).first(),
   ]);
-  const lines=[note?'<i>'+esc(note)+'</i>':'','<b>'+esc(p.first_name||'Игрок')+'</b>'+(p.banned?' · ЗАБАНЕН':''),p.username?'@'+esc(p.username):'',`ID <code>${p.tg_id}</code>`,'',`☕ <b>«${esc(p.cafe||'?')}»</b>`,`💰 Баланс по последней синхронизации: <b>${fmt(p.money)} ₽</b>`,`📈 Уровень ${p.level} · залов ${p.rooms||1}`,`🕒 Был в игре: ${ago(p.last_seen)}`,`⭐ Оплачено: ${fmt(pay.s)} Stars · покупок ${pay.n}`,sub?.e>Date.now()?'🔑 Подписка до '+new Date(sub.e).toLocaleDateString('ru-RU',{timeZone:'Europe/Moscow'}):'',pend.n?'📋 Ожидают применения: '+pend.n:''];
-  return { banner:'admin/account.png',text: lines.join('\n'), kb: [
-    [B('Деньги', 'p:um:' + id), B('Написать', 'p:umsg:' + id)],
-    [B('Имущество: выдать / изъять','p:inv:'+id)],
-    [B('История','p:uh:'+id),B('Аккаунт и связи','p:account:'+id)],
-    [B('‹ Все игроки', 'p:pl:last:0'), B('Обновить', 'p:u:' + id), ...HOME]
-  ] };
+  const lines = [
+    `<b>☕ ${esc(p.cafe || 'Кофейня без названия')}</b>`,
+    `${esc(p.first_name || 'Игрок')}${p.username ? ' · @'+esc(p.username) : ''}${p.banned ? ' · заблокирован' : ''}`,
+    `ID <code>${p.tg_id}</code> · ${ago(p.last_seen)}`, '',
+    `📈 Уровень <b>${p.level}</b> · залов ${p.rooms || 1}`,
+    `💰 Баланс при последней синхронизации: <b>${fmt(p.money)} ₽</b>`,
+    `⭐ Покупок: ${pay.n} · оплачено ${fmt(pay.s)} Stars`,
+    ...(sub?.e>Date.now() ? ['🔑 Подписка до '+new Date(sub.e).toLocaleDateString('ru-RU',{timeZone:'Europe/Moscow'})] : []),
+    ...(pend.n ? ['📋 Операций в очереди: '+pend.n] : []),
+    ...(note ? ['', '<i>'+esc(note)+'</i>'] : []),
+  ];
+  return {banner:'admin/account.png',text:lines.join('\n'),kb:[
+    [B('Отправить сообщение','p:umsg:'+id)],
+    [B('Баланс','p:um:'+id),B('Имущество и награды','p:inv:'+id)],
+    [B('Аккаунт и связи','p:account:'+id)],
+    [B('‹ Все игроки','p:pl:last:0'),B('Обновить','p:u:'+id),...HOME],
+  ]};
 }
 async function vFriends(env, id) {
   const rows = (await env.DB.prepare('SELECT tg_id, first_name, username, cafe, city, level, earned, last_seen, created_at, sessions, ref_paid FROM players WHERE referrer = ?1 ORDER BY created_at DESC LIMIT 30').bind(id).all()).results || [];
@@ -250,25 +279,47 @@ async function vBuys(env) {
   const r = (await env.DB.prepare('SELECT b.*, p.first_name, p.cafe FROM purchases b LEFT JOIN players p ON p.tg_id = b.tg_id ORDER BY b.created_at DESC,b.charge_id LIMIT 15').all()).results || [];
   return { text: '<b>Покупки</b>\n\n' + (r.length ? r.map(b => `${when(b.created_at)} · ${esc(b.first_name || b.tg_id)} · ${esc((SHOP[b.item] || {}).title || b.item)} · ${b.stars > 0 ? fmt(b.stars) + ' Stars' : 'без оплаты'}${b.gift_from ? ' · подарок' : ''}${b.refunded ? ' · возврат' : ''}`).join('\n') : 'Пока ничего.'), kb: [[B('Обновить', 'p:buy'), ...HOME]] };
 }
-async function vLog(env){const rows=(await env.DB.prepare('SELECT o.*,p.first_name FROM admin_ops o LEFT JOIN players p ON p.tg_id=o.tg_id WHERE o.by_admin!=0 ORDER BY o.id DESC LIMIT 12').all()).results||[];return {text:'<b>Журнал админов</b>\n\n'+(rows.length?rows.map(o=>when(o.created_at)+' · '+esc(o.first_name||o.tg_id)+'\n'+opSummary(o)+'\nАдмин '+o.by_admin+' · '+(o.applied_at?'✅ применено':'⏳ ожидает')).join('\n\n'):'Пока нет действий.'),kb:[[B('Обновить','p:log'),...HOME]]};}
-
 const confirm = (title, yes, no) => ({ text: `<b>${title}</b>\n\nТочно?`, kb: [[B('Да', yes), B('Нет', no)]] });
 
-/* ---------- рассылка ---------- */
-async function broadcast(env, msg, by) {
-  const now = Date.now();
-  await env.DB.prepare("INSERT INTO admin_ops (tg_id, op, amount, text, created_at, by_admin) SELECT tg_id, 'msg', NULL, ?1, ?2, ?3 FROM players WHERE COALESCE(banned,0) = 0").bind(msg.slice(0, 500), now, by).run();
-  const off = (await env.DB.prepare('SELECT tg_id FROM players WHERE COALESCE(banned,0) = 0 AND (last_seen IS NULL OR last_seen < ?1) ORDER BY last_seen DESC LIMIT 600').bind(now - ONLINE_MS).all()).results || [];
-  const onl = await env.DB.prepare('SELECT COUNT(*) n FROM players WHERE COALESCE(banned,0) = 0 AND last_seen >= ?1').bind(now - ONLINE_MS).first();
-  let ok = 0, bad = 0; const t0 = Date.now();
-  for (const p of off) {
-    if (Date.now() - t0 > 22000) break;
-    const r = await tgApi(env, 'sendMessage', { chat_id: p.tg_id, text: 'Сообщение от команды Brew Crew:\n\n' + msg.slice(0, 3500) });
-    if (r && r.ok) ok++; else bad++;
-    await new Promise(res => setTimeout(res, 40));
+/* ---------- сообщения игрокам ---------- */
+const MESSAGE_LIMIT = 500;
+const messageText = text => 'Сообщение от команды Brew Crew:\n\n' + text;
+async function messageRecipient(env,id){
+  return env.DB.prepare('SELECT tg_id,first_name,cafe FROM players WHERE tg_id=?1').bind(id).first();
+}
+function messagePrompt(id, error = ''){
+  const back=id?'p:u:'+id:'p:messages';
+  return ask(id?'Сообщение игроку':'Сообщение всем игрокам',
+    (error?esc(error)+'\n\n':'')+'Пришли текст одним сообщением, до '+MESSAGE_LIMIT+' символов.',back);
+}
+async function deliverPlayerMessage(env,id,message){
+  try{
+    return (await tgApi(env,'sendMessage',{chat_id:id,text:messageText(message)}))?.ok===true;
+  }catch{
+    return false;
   }
-  const left = off.length - ok - bad;
-  return `<b>Рассылка отправлена</b>\n\nВ игре сейчас: ${onl ? onl.n : 0}, увидят сразу.\nВ бота дошло: ${ok}. Не дошло: ${bad} (не писали боту или заблокировали).${left > 0 ? `\nНе успел в бота: ${left}, увидят в игре при входе.` : ''}`;
+}
+async function broadcast(env,msg,now,total){
+  if(!total)return '<b>Рассылка не отправлена</b>\n\nПолучателей нет.';
+  const cutoff=now-ONLINE_MS;
+  const [recipients,offline]=await Promise.all([
+    env.DB.prepare(`SELECT tg_id FROM players WHERE ${ACTIVE_PLAYER} AND (last_seen IS NULL OR last_seen<?1)
+      ORDER BY last_seen DESC LIMIT 600`).bind(cutoff).all(),
+    env.DB.prepare(`SELECT COUNT(*) n FROM players WHERE ${ACTIVE_PLAYER} AND (last_seen IS NULL OR last_seen<?1)`).bind(cutoff).first(),
+  ]);
+  let delivered=0,rejected=0;
+  for(const p of recipients.results||[]){
+    if(Date.now()-now>22000)break;
+    if(await deliverPlayerMessage(env,p.tg_id,msg))delivered++;else rejected++;
+    await new Promise(resolve=>setTimeout(resolve,40));
+  }
+  const remaining=Math.max(0,Number(offline?.n)-delivered-rejected);
+  return ['<b>Рассылка поставлена в очередь</b>','',
+    `Получат в игре при синхронизации: <b>${fmt(total)}</b>`,
+    `Доставлено в Telegram: <b>${fmt(delivered)}</b>`,
+    ...(rejected?[`Telegram не доставил: ${fmt(rejected)}`]:[]),
+    ...(remaining?[`Ожидают входа в игру: ${fmt(remaining)}`]:[]),
+  ].join('\n');
 }
 
 /* Current catalogue and an explicit review step for every inventory change. */
@@ -326,7 +377,7 @@ export async function adminInput(env, chat, from, msgId, text) {
   const st = await getState(env, from);
   if (!st || !st.mode) return false;
   const data = st.data ? JSON.parse(st.data) : {};
-  const show = async v => { await tgApi(env, 'deleteMessage', { chat_id: chat, message_id: msgId }); if (st.msg_id) { const r = await adminPanel(env,'editMessageText',{chat_id:st.chat,message_id:st.msg_id,screen:st.mode},v,from); if (r && r.ok) return; } const r2 = await adminPanel(env,'sendMessage',{chat_id:chat},v,from); if (r2 && r2.ok) await setState(env, from, null, null, chat, r2.result.message_id); };
+  const show = async v => { await tgApi(env, 'deleteMessage', { chat_id: chat, message_id: msgId }); if (st.msg_id) { const r = await adminPanel(env,'editMessageText',{chat_id:st.chat,message_id:st.msg_id,screen:st.mode},v,from); if (r && r.ok) return; } const r2 = await adminPanel(env,'sendMessage',{chat_id:chat},v,from); if (r2 && r2.ok) await env.DB.prepare('UPDATE admin_state SET msg_id=?1 WHERE tg_id=?2 AND chat=?3 AND msg_id=?4').bind(r2.result.message_id,from,st.chat,st.msg_id).run(); };
   const done = async v => { await clearState(env, from); await show(v); };
   const m = st.mode;
   if(m==='pin_title'){const t=String(text).trim();if(t.length<2||t.length>40){await show(ask('Закреплённый значок','Нужно от 2 до 40 символов.','p:agroup:'+data.id+':badges:0'));return true;}await setState(env,from,'pin_dur',{id:data.id,title:t},st.chat,st.msg_id);await show({text:'<b>Закрепить «'+esc(t)+'»</b>\n\nНа какой срок?',kb:[[B('1 день','p:pind:'+data.id+':1'),B('3 дня','p:pind:'+data.id+':3'),B('7 дней','p:pind:'+data.id+':7')],[B('30 дней','p:pind:'+data.id+':30'),B('Навсегда','p:pind:'+data.id+':0')],[B('Отмена','p:agroup:'+data.id+':badges:0')]]});return true;}
@@ -351,17 +402,31 @@ export async function adminInput(env, chat, from, msgId, text) {
 
 Как это появится в отчёте игрока? Игроки отыгрывают роль, поэтому у денег должна быть причина.`, kb: [...MONEY_LEGS.map((l, i) => [B(l, 'p:lg:' + i)]), [B('Случайная', 'p:lg:r'), B('Своя', 'p:lgc')], [B('Отмена', 'p:u:' + data.id)]] }); return true; }
   if (m === 'amt') { const a = parseAmount(text); if (!Number.isFinite(a) || a < 0 || a > 1e12) { await show({ text: 'Не понял сумму. Примеры: 50000, 250к, 1.5млн', kb: [[B('Отмена', 'p:u:' + data.id)]] }); return true; } await addOp(env, data.id, data.op, a, null, from); { await done(await vCard(env, data.id, `${OPN[data.op]}: ${fmt(a)} ₽. Применится при входе игрока`)); return true; } }
-  if (m === 'msg') { await addOp(env, data.id, 'msg', null, text.slice(0, 500), from); const r = await tgApi(env, 'sendMessage', { chat_id: data.id, text: 'Сообщение от команды Brew Crew:\n\n' + text.slice(0, 3500) }); { await done(await vCard(env, data.id, r && r.ok ? 'Сообщение ушло в бота и покажется в игре' : 'В бота не дошло, но покажется в игре')); return true; } }
   if (m === 'ref') { const rid = Number(String(text).replace(/\D/g, '')); const p = await env.DB.prepare('SELECT tg_id, first_name, username FROM players WHERE tg_id = ?1').bind(data.id).first(); const ok = rid && p ? await bindReferrer(env, { id: p.tg_id, first_name: p.first_name, username: p.username }, rid, 'admin', true) : false; await done(await vCard(env, data.id, ok ? 'Привязан к ' + rid + '. Бонусы начислены' : 'Не получилось: проверь ID пригласившего')); return true; }
   if (m === 'sp') { const n = parseInt(String(text).replace(/\s/g, ''), 10); if (!(n >= 1 && n <= 100000)) { await show({ text: 'Нужно число от 1 до 100 000.', kb: [[B('Отмена', 'p:gv:' + data.id)]] }); return true; } await addOp(env, data.id, 'sp', n, null, from); await done(await vInventory(env,data.id, 'Очки сезона +' + n + ' придут при входе')); return true; }
   if (m === 'bd') { const t = String(text).trim().slice(0, 40); if (t.length < 2) { await show({ text: 'Слишком коротко.', kb: [[B('Отмена', 'p:gv:' + data.id)]] }); return true; } await addOp(env, data.id, 'badge', null, t, from); await done(await vInventory(env,data.id, 'Значок «' + t + '» придёт при входе')); return true; }
   if (m === 'xp') { const n = parseInt(String(text).replace(/\s/g, ''), 10); if (!(n >= 1 && n <= 1000000)) { await show({ text: 'Нужно число от 1 до 1 000 000.', kb: [[B('Отмена', 'p:gv:' + data.id)]] }); return true; } await addOp(env, data.id, 'xp', n, null, from); await done(await vInventory(env,data.id, 'Опыт +' + n + ' придёт при входе')); return true; }
   if (m === 'lvl') { const n = parseInt(text, 10); if (!(n >= 1 && n <= 60)) { await show({ text: 'Нужно число от 1 до 60.', kb: [[B('Отмена', 'p:u:' + data.id)]] }); return true; } await addOp(env, data.id, 'level', n, null, from); await env.DB.prepare('UPDATE players SET level = ?2 WHERE tg_id = ?1').bind(data.id, n).run(); { await done(await vCard(env, data.id, 'Уровень ' + n + ' поставится при входе игрока')); return true; } }
   if (m === 'ren') { const nn = text.trim().slice(0, 28); if (nn.length < 2) { await show({ text: 'Слишком коротко. Пришли новое название ещё раз.', kb: [[B('Отмена', 'p:u:' + data.id)]] }); return true; } await addOp(env, data.id, 'rename', null, nn, from); await env.DB.prepare('UPDATE players SET cafe = ?2 WHERE tg_id = ?1').bind(data.id, nn).run(); { await done(await vCard(env, data.id, 'Название поменяется в игре при входе')); return true; } }
-  if (m === 'all') {
-    const n = await env.DB.prepare('SELECT COUNT(*) n FROM players WHERE COALESCE(banned,0) = 0').first();
-    await setState(env, from, 'allok', { text: text.slice(0, 3500) }, st.chat, st.msg_id);
-    await show({ text: `<b>Превью рассылки</b>\n\n${esc(text.slice(0, 3500))}\n\n<i>Получат ${n.n} игроков.</i>`, kb: [[B('Отправить', 'p:allgo'), B('Изменить текст', 'p:all')], [B('Отмена', 'p:home')]] }); return true;
+  if (m === 'msg' || m === 'all') {
+    const id=m==='msg'?data.id:null;
+    const message=String(text).trim();
+    if(!message||message.length>MESSAGE_LIMIT){
+      await show(messagePrompt(id,'Нужно от 1 до '+MESSAGE_LIMIT+' символов.'));
+      return true;
+    }
+    const recipient=id?await messageRecipient(env,id):null;
+    if(id&&!recipient){await done(await vCard(env,id));return true;}
+    const total=id?1:(await env.DB.prepare('SELECT COUNT(*) n FROM players WHERE '+ACTIVE_PLAYER).first()).n;
+    if(!total){await done(vMessages());return true;}
+    const token=crypto.randomUUID().replaceAll('-','').slice(0,16);
+    await setState(env,from,'msg_ready',{id,message,token},st.chat,st.msg_id);
+    const target=recipient?`${esc(recipient.first_name || id)} · «${esc(recipient.cafe || '—')}»`:`Все игроки · ${fmt(total)}`;
+    await show({text:`<b>Проверь сообщение</b>\n\nПолучатель: <b>${target}</b>\n\n${esc(message)}`,kb:[
+      [B(id?'Отправить игроку':'Отправить всем','p:msggo:'+token)],
+      [B('Изменить текст',id?'p:umsg:'+id:'p:all'),B('Отмена',id?'p:u:'+id:'p:messages')],
+    ]});
+    return true;
   }
   if (m === 'pedit') { const p = await env.DB.prepare('SELECT msg_id FROM posts WHERE key = ?1').bind(data.key).first(); const r = p && p.msg_id ? await tgApi(env, 'editMessageCaption', { chat_id: env.CHANNEL_ID, message_id: p.msg_id, caption: text, parse_mode: 'HTML' }) : null; if (r && r.ok) await env.DB.prepare('UPDATE posts SET caption = ?2 WHERE key = ?1').bind(data.key, text).run(); await clearState(env, from); const v = await vPost(env, data.key); v.text = (r && r.ok ? '<i>Пост исправлен</i>\n\n' : '<i>Не получилось: ' + esc((r && r.description) || 'пост не найден') + '</i>\n\n') + v.text; await show(v); return true; }
   if (m === 'pnew') {
@@ -385,7 +450,7 @@ export async function adminCallback(env, cq) {
   if(act==='icons'){await edit(await adminIconsView(env,from));return answer('');}
   const id = Number(parts[2]);
   // любое нажатие сбрасывает ожидание ввода, кроме подтверждений
-  if (!['allgo', 'pngo', 'pind'].includes(act)) await setState(env, from, null, null, chat, mid);
+  if (!['msggo', 'pngo', 'pind'].includes(act)) await setState(env, from, null, null, chat, mid);
   if (act === 'mt') { await edit(await vMaint(env)); return answer(''); }
   if (act === 'mt1') { await setMaint(env, { on: true }, from); await edit(await vMaint(env, 'Включено. Игроки увидят заглушку в течение минуты.')); return answer('Техработы включены'); }
   if (act === 'mt0') { await setMaint(env, { on: false }, from); await edit(await vMaint(env, 'Выключено. Игра у всех продолжится в течение минуты.')); return answer('Техработы выключены'); }
@@ -405,8 +470,8 @@ export async function adminCallback(env, cq) {
   }
   if (act === 'lg') { const dr = await env.DB.prepare('SELECT val FROM cache WHERE key = ?1').bind('legdraft_' + from).first(); const d = dr ? JSON.parse(dr.val) : null; if (!d) { await edit(await vHome(env)); return answer('Черновик потерян'); } const leg = parts[2] === 'r' ? null : MONEY_LEGS[Number(parts[2])] || null; await addOp(env, d.id, 'give', d.amount, leg, from); await edit(await vCard(env, d.id, `Начислено: ${fmt(d.amount)} ₽ · ${leg || 'случайная легенда'}`)); return answer('Готово'); }
   if (act === 'lgc') return wait('leg', null, ask('Своя легенда', 'Пришли, как это будет выглядеть в отчёте игрока. Например: «Отправили шейхи».', 'p:home'));
-  if(act==='ops'){await edit({banner:'admin/home.png',text:'<b>Дополнительные инструменты</b>\n\nПубликации, акции и расширенная статистика.',kb:[[B('Канал','p:ch'),B('Рассылка','p:all')],[B('Рефералы','p:refs'),B('Промокоды','p:prl')],[B('Турнир','p:tour'),B('Что нового','p:gd')],[B('Иконки tgiosicons','p:icons')],[...HOME]]});return answer('');}
-  if(act==='account'){const p=await env.DB.prepare('SELECT banned FROM players WHERE tg_id=?1').bind(id).first();await edit({banner:'admin/account.png',text:'<b>Аккаунт игрока</b>\n\nИзменения аккаунта и связи с другими игроками.',kb:[[B('Переименовать','p:uren:'+id),B('Друзья','p:ufr:'+id)],[B('Изменить пригласившего','p:uref:'+id),B('Уровень','p:ulvl:'+id)],[B(p?.banned?'Разбанить':'Забанить','p:uban:'+id),B('Удалить аккаунт','p:udel:'+id)],[B('‹ Карточка','p:u:'+id),...HOME]]});return answer('');}
+  if(act==='ops'){await edit({banner:'admin/home.png',text:'<b>Настройки</b>\n\nКанал, акции и обслуживание игры.',kb:[[B('Канал','p:ch'),B('Промокоды','p:prl')],[B('Техработы','p:mt'),B('Что нового','p:gd')],[B('Иконки админки','p:icons')],HOME]});return answer('');}
+  if(act==='account'){const p=await env.DB.prepare('SELECT banned FROM players WHERE tg_id=?1').bind(id).first();await edit({banner:'admin/account.png',text:'<b>Аккаунт игрока</b>\n\nИзменения аккаунта и связи с другими игроками.',kb:[[B('Переименовать','p:uren:'+id),B('Друзья','p:ufr:'+id)],[B('Изменить пригласившего','p:uref:'+id),B('Уровень','p:ulvl:'+id)],[B(p?.banned?'Разбанить':'Забанить','p:uban:'+id),B('Удалить аккаунт','p:udel:'+id)],[B('Операции игрока','p:uh:'+id)],[B('‹ Карточка','p:u:'+id),...HOME]]});return answer('');}
   if(act==='gi'||act==='gp'||act==='gs'){const sku=act==='gi'?parts[3]:act==='gp'?'pass':'sub_owner';await edit(await assetConfirmation(env,id,{kind:'product',id:sku,action:'give'},from));return answer('');}
   if(['ulvl','uxp','usp'].includes(act)){const resource={ulvl:'level',uxp:'xp',usp:'sp'}[act];return wait('asset_amount',{id,data:{kind:'resource',id:resource,action:resource==='level'?'set':'give'}},ask('Изменить '+{level:'уровень',xp:'опыт',sp:'очки сезона'}[resource],'Пришли новое значение / количество. Далее будет подтверждение.','p:inv:'+id));}
   if(act==='um'){await edit(await vAssetDetail(env,id,'resources',0));return answer('');}
@@ -442,7 +507,9 @@ export async function adminCallback(env, cq) {
     case 'mz': await edit(confirm('Обнулить баланс игрока', 'p:mz2:' + id, 'p:um:' + id)); return answer('');
     case 'mz2': await addOp(env, id, 'set', 0, null, from); await edit(await vCard(env, id, 'Баланс будет обнулён')); return answer('Готово');
     case 'mc': { const op = parts[3]; const t = { give: 'Начислить свою сумму', take: 'Списать свою сумму', set: 'Поставить баланс ровно' }[op]; return wait('amt', { id, op }, ask(t, 'Пришли сумму: 50000, 250к, 1.5млн.', 'p:u:' + id)); }
-    case 'umsg': return wait('msg', { id }, ask('Сообщение игроку', 'Пришли текст. Он придёт в бота и покажется в игре.', 'p:u:' + id));
+    case 'umsg':
+      if(!await messageRecipient(env,id)){await edit(await vCard(env,id));return answer('Игрок не найден.');}
+      return wait('msg',{id},messagePrompt(id));
     case 'uren': return wait('ren', { id }, ask('Переименовать кофейню', 'Пришли новое название, до 28 символов.', 'p:u:' + id));
     case 'uh': await edit(await vHistory(env, id)); return answer('');
     case 'ufr': await edit(await vFriends(env, id)); return answer('');
@@ -481,8 +548,35 @@ export async function adminCallback(env, cq) {
       await addOp(env, id, 'wipe', null, null, from);
       await env.DB.batch([env.DB.prepare('UPDATE players SET money = 0, earned = 0, level = 1, rooms = 1, cafe = NULL WHERE tg_id = ?1').bind(id), env.DB.prepare('DELETE FROM reminders WHERE tg_id = ?1').bind(id)]);
       await edit({ text: `Аккаунт <code>${id}</code> удаляется. Запись исчезнет, когда игрок зайдёт в игру.`, kb: [[B('‹ Все игроки', 'p:pl:last:0'), ...HOME]] }); return answer('Готово');
-    case 'all': return wait('all', null, ask('Рассылка всем', 'Пришли текст. Кто в игре — увидит сразу. Остальным придёт в бота и покажется при входе. Перед отправкой будет превью.'));
-    case 'allgo': { const st = await getState(env, from); const d = st && st.data ? JSON.parse(st.data) : null; if (!st || st.mode !== 'allok' || !d) { await edit(await vHome(env)); return answer('Превью устарело'); } await clearState(env, from); await answer('Отправляю…'); await edit({ text: 'Отправляю рассылку…', kb: [] }); await edit({ text: await broadcast(env, d.text, from), kb: [HOME] }); return; }
+    case 'reports': await edit(vReports()); return answer('');
+    case 'messages': case 'allgo': await edit(vMessages()); return answer('');
+    case 'all': return wait('all',null,messagePrompt());
+    case 'msggo': {
+      const st=await getState(env,from);
+      const draft=st?.mode==='msg_ready'&&st.data?JSON.parse(st.data):null;
+      if(!draft||draft.token!==parts[2]||st.chat!==chat||st.msg_id!==mid||st.at<Date.now()-15*60000)
+        return answer('Сообщение уже отправлено или черновик устарел.',true);
+      const now=Date.now();
+      const [used,queued]=await env.DB.batch([
+        env.DB.prepare("UPDATE admin_state SET mode=NULL,data=NULL WHERE tg_id=?1 AND mode='msg_ready' AND data=?2")
+          .bind(from,st.data),
+        env.DB.prepare(`INSERT INTO admin_ops (tg_id,op,amount,text,created_at,by_admin)
+          SELECT tg_id,'msg',NULL,?1,?2,?3 FROM players
+          WHERE changes()=1 AND ((?4 IS NULL AND ${ACTIVE_PLAYER}) OR tg_id=?4)`)
+          .bind(draft.message,now,from,draft.id),
+      ]);
+      if(!used.meta?.changes)return answer('Черновик уже обработан.',true);
+      await answer('Отправляю…');
+      const total=Number(queued.meta?.changes)||0;
+      if(draft.id){
+        if(!total){await edit(await vCard(env,draft.id));return;}
+        const delivered=await deliverPlayerMessage(env,draft.id,draft.message);
+        await edit(await vCard(env,draft.id,delivered?'Доставлено в Telegram. В игре появится при синхронизации.':'Появится в игре при синхронизации. Telegram не доставил сообщение.'));
+      }else{
+        await edit({text:await broadcast(env,draft.message,now,total),kb:[[B('‹ Сообщения','p:messages')],HOME]});
+      }
+      return;
+    }
     case 'ch': await edit(await vChannel(env)); return answer('');
     case 'po': await edit(await vPost(env, parts.slice(2).join(':'))); return answer('');
     case 'pe': { const key = parts.slice(2).join(':'); return wait('pedit', { key }, ask('Изменить текст поста', 'Пришли новый текст целиком. Можно с переносами строк и HTML-тегами &lt;b&gt;.', 'p:po:' + key)); }
@@ -501,7 +595,7 @@ export async function adminCallback(env, cq) {
     }
     case 'tour': await edit(await vTour(env)); return answer('');
     case 'buy': await edit(await vBuys(env)); return answer('');
-    case 'log': await edit(await vLog(env)); return answer('');
+    case 'log': await edit(await vHome(env)); return answer('');
   }
   await answer('');
 }

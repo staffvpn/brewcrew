@@ -7,15 +7,17 @@ export function iconKey(data='',text=''){
  if(/^Обновить/.test(text))return'refresh';if(/^(‹|Назад|Отмена)/.test(text))return'back';
  if(act==='ap')return {give:'give',take:'take',set:'edit'}[parts[5]]||'assets';
  if(act==='agroup'||act==='ait')return {resources:'money',staff:'players',inventory:'assets',badges:'star',upgrades:'settings',features:'settings'}[parts[3]]||'assets';
- if(act==='home')return'home';if(/find/.test(act))return'search';if(/Подтвердить|Да,/.test(text)||act==='ago')return'ok';
+ if(act==='home')return'home';if(/find/.test(act))return'search';
+ if(['messages','all','umsg'].includes(act))return'news';if(act==='msggo')return'ok';
+ if(act==='reports'||act==='stats')return'stats';if(act==='supstats')return'assets';if(/Подтвердить|Да,/.test(text)||act==='ago')return'ok';
  if(/Отобрать|Изъять|Удалить|Списать|Обнулить/.test(text))return'take';if(/^uban/.test(act))return'lock';
  if(/pl|^u$|ufr|refs|account/.test(act))return'players';if(/^inv|^gv|^ust/.test(act))return'assets';if(/^mt(?:[01xd])?$/.test(act)||act==='ops')return'settings';if(/^um|^m[gctz]|Деньги/.test(act))return'money';
  if(/mt|ops/.test(act))return'settings';if(/buy|sz|Пропуск/.test(act))return'star';if(/log|uh/.test(act))return'history';if(/Канал|Рассылка|post|^ch$/.test(text+act))return'news';return'edit';
 }
 export async function loadAdminIcons(){return icons;}
 export function adminMarkup(v,custom=icons){
- const kb=(v.kb||[]).map(row=>row.map(b=>{const key=iconKey(b.callback_data,b.text),fallback=ICONS[key][0],id=custom[key];return {...b,text:b.text,...(id?{icon_custom_emoji_id:id}:{}),...(/Изъять|Отобрать|Удалить|Списать|Забанить/.test(b.text)?{style:'danger'}:/Подтвердить/.test(b.text)?{style:'success'}:b.callback_data==='p:find'?{style:'success'}:{})};}));
- let text=v.text.replace(/<b>([^<]+)<\/b>/,(_,title)=>{const key=/подтвер|проверь/i.test(title)?'ok':/поиск|найти/i.test(title)?'search':/игрок|команд|профиль/i.test(title)?'players':/деньги|баланс|ресурс/i.test(title)?'money':/сезон|пропуск|значк/i.test(title)?'star':/журнал|история/i.test(title)?'history':/настрой|техработ|инструмент/i.test(title)?'settings':/предмет|инвент|выдать|каталог|имуществ/i.test(title)?'assets':'home',fallback=ICONS[key][0];return(custom[key]?'<tg-emoji emoji-id="'+custom[key]+'">'+fallback+'</tg-emoji>':'')+' <b>'+title+'</b>';});
+ const kb=(v.kb||[]).map(row=>row.map(b=>{const key=iconKey(b.callback_data,b.text),fallback=ICONS[key][0],id=custom[key];return {...b,text:b.text,...(id?{icon_custom_emoji_id:id}:{}),...(/Изъять|Отобрать|Удалить|Списать|Забанить/.test(b.text)?{style:'danger'}:(/Подтвердить/.test(b.text)||b.callback_data?.startsWith('p:msggo:'))?{style:'success'}:b.callback_data==='p:messages'?{style:'primary'}:b.callback_data==='p:find'?{style:'success'}:{})};}));
+ let text=v.text.replace(/<b>([^<]+)<\/b>/,(_,title)=>{const key=/подтвер|проверь/i.test(title)?'ok':/поиск|найти/i.test(title)?'search':/игрок|команд|профиль/i.test(title)?'players':/деньги|баланс|ресурс/i.test(title)?'money':/сезон|пропуск|значк/i.test(title)?'star':/отчёт|статистик/i.test(title)?'stats':/сообщен|рассылк/i.test(title)?'news':/журнал|история/i.test(title)?'history':/настрой|техработ|инструмент/i.test(title)?'settings':/предмет|инвент|выдать|каталог|имуществ/i.test(title)?'assets':'home',fallback=ICONS[key][0];return(custom[key]?'<tg-emoji emoji-id="'+custom[key]+'">'+fallback+'</tg-emoji>':'')+' <b>'+title+'</b>';});
  const bodyIcons={'👥':'players','📅':'history','☕':'home','⭐':'star','💰':'money','📈':'stats','🕒':'history','🔑':'lock','📋':'assets','➕':'give','➖':'take','✏️':'edit','✅':'ok','⏳':'history'};
  text=text.split(/(<tg-emoji\b[^>]*>.*?<\/tg-emoji>|<[^>]*>)/g).map(part=>part.startsWith('<')?part:part.replace(/👥|📅|☕|⭐️?|💰|📈|🕒|🔑|📋|➕|➖|✏️|✅|⏳/gu,emoji=>{const key=bodyIcons[emoji.replace('⭐️','⭐')];return key&&custom[key]?'<tg-emoji emoji-id="'+custom[key]+'">'+ICONS[key][0]+'</tg-emoji>':emoji;})).join('');
  return{text,kb};

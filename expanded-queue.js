@@ -1,7 +1,7 @@
 /* A denser, furniture-aware queue uses only space from purchased expansions. */
 (function(){'use strict';
 const original=queuePos;let cacheKey='',cached=null;
-function geometry(){return window.BrewCrewNikita.geometry();}
+function geometry(){return window.BrewCrewQueueNavigation.geometry();}
 function active(id='main'){return !!(S&&id==='main'&&S.skinOwned?.['room:wide']&&geometry().width>300);}
 function tables(){const seen=new Set(),out=[];const limit=tableCount(room('main').upg.tables);for(const s of TABLE_SLOTS.slice(0,limit)){if(s[2]!=='table'||seen.has(s[3]))continue;const t=TABLES[s[3]];if(t){seen.add(s[3]);out.push(t);}}return window.BrewCrewLongTables?.active()?BrewCrewLongTables.obstacles(out):out;}
 function free(x,y,obstacles){return x>=8&&x<=geometry().width-8&&y>=244&&y<=geometry().height-12&&!obstacles.some(t=>Math.abs(x-t.x)<=41&&y>=t.y-12&&y<=t.y+24);}

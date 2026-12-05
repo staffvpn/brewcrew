@@ -57,10 +57,19 @@ async function main(){
     });
     const card = page.locator('#modalRoot .modal');
     const shift = card.getByLabel('График работы');
+    const settings = card.locator('.staff-settings');
+    assert.equal(await settings.locator('.staff-card-icon').count(),3);
+    assert.match(await settings.innerText(),/Темп\s+\d+%/);
+    assert.doesNotMatch(await card.innerText(),/Мастерство — скорость|Оплата по минутам/);
+    const rate = settings.getByRole('button',{name:/Отчисления в фонд/});
+    const oldRate = await page.evaluate(()=>S.bf.pct);
+    await page.waitForFunction(()=>performance.now()-MODAL_AT>=450);
+    await rate.click();
+    assert.equal(await page.evaluate(()=>S.bf.pct),({0:5,5:10,10:15,15:0})[oldRate]);
     const fullPay = await page.evaluate(()=>shiftPay(S.staff[1]));
     assert.equal(await shift.inputValue(),'full');
     await shift.selectOption('day');
-    assert.match(await card.innerText(),/Новый график с 11-го игрового дня/);
+    assert.match(await card.innerText(),/новый график с 11-го дня/);
     assert.deepEqual(await page.evaluate(()=>[staffShiftKey(S.staff[1]),staffShiftEstimate(S.staff[1],'day')]),['full',fullPay/2]);
 
     const rest = card.getByRole('button',{name:/^На перерыв/});

@@ -2,7 +2,6 @@
 // Вызывается фоном из /api/track и вебхука. Ничего не делает, пока не задан CHANNEL_ID.
 import { tgApi, getBot, mskDay, ADMINS, sezId, SEZ_NAMES } from './_lib.js';
 import { GOAL, goalInfo } from './_goal.js';
-import { nkWeek, nkCipher, nkTop } from './_nikita.js';
 import { REL10_AT, rel10Off } from './api/league.js';
 import { statsTick } from './_stats.js';
 import { feedTick } from './_feed.js';
@@ -133,9 +132,7 @@ export async function channelTick(env, origin) {
     if (await goal2PostTick(env, origin)) return;
     if (await winterPostTick(env, origin)) return;
     if (await leraPostTick(env, origin)) return;
-    if (await nikitaPostTick(env, origin)) return;
     if (await giftsPostTick(env, origin)) return;
-    if (await nkChannelTick(env, origin)) return;
     // особый гость недели: анонс в четверг, рассылка в пятницу, итоги в субботу
     if (await bossTick(env, origin)) return;
     // голосование в канале раз в неделю: что случится у всех
@@ -270,19 +267,6 @@ async function bossTick(env, origin) {
   return false;
 }
 
-// шифр Никиты: каждую неделю пост со вторым слогом ключа и первыми разгадавшими прошлой недели
-async function nkChannelTick(env, origin) {
-  const w = nkWeek(); if (w < 0) return false;
-  const key = 'nk_w' + w; if (await posted(env, key)) return false;
-  const c = nkCipher(w); const lines = [`<b>Шифр Никиты · неделя ${w + 1}</b>`, ''];
-  if (w === 0) lines.push('В Brew Crew пришёл Никита из «ЗаДРИПанного кофейника» с котом Филей. С третьего визита он оставляет салфетку с шифром, и каждую неделю шифр новый.', '');
-  lines.push(`Второй слог ключа этой недели: <b>${esc(c.s2)}</b>`, '', 'Первый слог ищи у Фили: он каждый день заглядывает в твою кофейню и сидит где-нибудь в зале. Нажми на него.', 'Собери ключ, расшифруй салфетку в карточке Никиты, разгадай загадку и впиши кодовое слово. Первые десять получат особую награду.');
-  if (w > 0) { const top = await nkTop(env, w - 1, 10); if (top.length) { lines.push('', '<b>Прошлую неделю разгадали первыми:</b>'); top.forEach(t => lines.push(`${t.rank}. ${esc(t.cafe || t.first_name || 'Кофейня')}`)); } else lines.push('', 'Прошлый шифр так никто и не разгадал.'); }
-  const ok = await post(env, origin, 'events.jpg', lines.join('\n'));
-  await mark(env, key, ok); return true;
-}
-// подарки первой недели и сундук возвращения: один пост (19.11.2026)
-// зимнее обновление: один пост (24.11.2026)
 async function officePostTick(env, origin) {
   if (await posted(env, 'office_1127')) return false;
   const ok = await post(env, origin, 'office_banner.jpg', [
@@ -374,26 +358,6 @@ async function giftsPostTick(env, origin) {
   await mark(env, 'gifts_1119', ok); return true;
 }
 // анонс Никиты с баннером: один пост (19.11.2026)
-async function nikitaPostTick(env, origin) {
-  if (await posted(env, 'nikita_post')) return false;
-  const ok = await post(env, origin, 'nikita_banner.jpg', [
-    "<b>Никита уже ходит по вашим кофейням</b>",
-    "",
-    "Никита из «ЗаДРИПанного кофейника» вместе с котом Филей собирает штампы в свой паспорт. Сегодня он начал обходить кофейни Brew Crew, так что держи свою открытой: он может зайти в любую минуту.",
-    "",
-    "За пять визитов Никита:",
-    "— поставит первый штамп, а Филя запрыгнет на стойку и будет ждать, пока его погладят;",
-    "— устроит слепую дегустацию: угадай страну зерна по трём нотам;",
-    "— оставит салфетку с шифром недели;",
-    "— подготовит твоего бариста к чемпионату: скорость или латте-арт на выбор;",
-    "— закроет паспорт и оставит в меню свой «Фильтр Фили».",
-    "",
-    "<b>Шифр недели</b> начинается с третьего визита. Первая часть ключа у Фили на ошейнике: найди кота в зале. Вторая часть в посте выше. Первые десять, кто разгадает, получат больше всех.",
-    "",
-    "Канал Никиты: t.me/CoffeejNik"
-  ].join('\n'));
-  await mark(env, 'nikita_post', ok); return true;
-}
 // запуск Леры: один пост в канал (17.11.2026)
 async function leraPostTick(env, origin) {
   if (await posted(env, 'lera_post')) return false;
