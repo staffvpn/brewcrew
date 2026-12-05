@@ -38,7 +38,7 @@ const { acceptLegal } = require('./legal-fixture.cjs');
       assert.equal(await p.locator('[data-shop-back]').count(),1);
       if(group==='lux')assert.deepEqual(values,['lux-interiors','lux']);
       if(group==='equipment')assert.deepEqual(values,['mach','grind','terminal']);
-      if(group==='furniture')assert.deepEqual(values,['table','chair','bstool','floor','backfloor','wall','win','bar','barf']);
+      if(group==='furniture')assert.deepEqual(values,['table','chair','floor','backfloor','wall','win','bar','barf']);
       if(group==='furniture')assert(await p.locator('.bc-shop-subnav').evaluate(n=>getComputedStyle(n).overflowX==='auto'&&n.scrollWidth>n.clientWidth),'Furniture categories lost horizontal scrolling');
       for(const cat of values){await p.locator('[data-shop-cat="'+cat+'"]').click();assert.equal(await p.evaluate(()=>window.__shopCat),cat);seen.push(cat);counts[cat]=await p.locator('#panel .u6it, #panel .sc29').count();assert(counts[cat]>0,'Empty catalog '+cat);}
     }else{seen.push(group);assert(await p.locator('#panel .sc29, #panel .u6it').count()>0,'Empty section '+group);}

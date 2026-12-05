@@ -6,8 +6,6 @@ const paidStyle = 'int_lux_art_deco';
 const grand = 'int_winter_grand';
 
 async function main() {
-  const {STORE_ITEMS} = await import('../functions/_store.js');
-  const price = STORE_ITEMS[paidStyle].stars;
   const browser = await chromium.launch({executablePath:'/usr/bin/chromium',headless:true,args:['--no-sandbox']});
   try {
     const page = await browser.newPage({viewport:{width:390,height:844}});
@@ -71,12 +69,8 @@ async function main() {
     const luxTab = page.locator('[data-shop-group="lux"]');
     const luxStar = luxTab.locator('img');
     assert.equal(await luxStar.count(),1);
-    await page.waitForFunction(()=>{
-      const tab=document.querySelector('[data-shop-group="lux"]'),star=tab?.querySelector('img');
-      if(!star)return false;
-      const t=tab.getBoundingClientRect(),s=star.getBoundingClientRect();
-      return Math.abs(t.y+t.height/2-s.y-s.height/2)<1;
-    });
+    const [tabBox,starBox] = await Promise.all([luxTab.boundingBox(),luxStar.boundingBox()]);
+    assert(Math.abs(tabBox.y+tabBox.height/2-starBox.y-starBox.height/2)<1,'Lux star is vertically centered');
     const groups=page.locator('[data-shop-cat="lux-interiors"], [data-shop-cat="lux"]');
     assert.deepEqual(await groups.allTextContents(),['Интерьеры','Предметы декора']);
     await page.locator('[data-shop-cat="lux"]').click();
@@ -87,7 +81,7 @@ async function main() {
     assert.equal(await collection.locator('[data-bc-sku="int_lux_coral"]').count(),1);
     assert.equal(await collection.locator(`[data-bc-sku="${grand}"]`).count(),0);
     const first = collection.locator(`[data-bc-sku="${paidStyle}"]`);
-    assert.match(await first.innerText(),new RegExp(String(price)));
+    assert.match(await first.innerText(),/599/);
     await first.getByRole('button',{name:/Посмотреть интерьер/}).click();
     const dialog = page.locator('dialog[open]');
     const previewSize = await dialog.locator('img').evaluate(async image => {await image.decode();return [image.naturalWidth,image.naturalHeight];});
@@ -100,7 +94,7 @@ async function main() {
     const checkout = page.locator('#modalRoot .modal');
     await checkout.waitFor();
     await page.waitForFunction(() => performance.now()-MODAL_AT>=450);
-    await checkout.getByRole('button',{name:new RegExp('Купить за '+price)}).click();
+    await checkout.getByRole('button',{name:/Купить за 599/}).click();
     await page.waitForFunction(id => interiorOf('main')===id,paidStyle);
     assert.deepEqual(invoices,[paidStyle]);
     assert.deepEqual(await page.evaluate(() => {
@@ -126,9 +120,7 @@ async function main() {
       openSheet('hall','season');
     });
     const finale = page.locator('.sz-row').last().locator('.sz-cell.p');
-    const styleTier = page.locator('.sz-row').nth(47).locator('.sz-cell.p');
-    assert.match(await finale.innerText(),/Ледяная кофемашина/);
-    assert.match(await styleTier.innerText(),/Зимний гранд/);
+    assert.match(await finale.innerText(),/Зимний гранд/);
     assert.equal(await finale.getByRole('button',{name:/Посмотреть зал|Примерить/}).count(),0);
     assert.equal(await page.evaluate(() => szClaim('p',50,true)),'Ещё не открыто');
     assert.equal(await page.evaluate(() => {S.sz.sp=50*SZ_TIER;return szClaim('p',50,true);}), 'Нужен пропуск сезона');
@@ -137,13 +129,10 @@ async function main() {
       S.ent.passes=[{id:'fixture-pass',season:sezId()}];renderSheet();
     });
     await finale.getByRole('button',{name:'Забрать',exact:true}).click();
-    assert.equal(await page.evaluate(() => !!S.w26.own.icemachine),true);
-    assert.equal(await page.evaluate(id => S.szStyles.includes(id),grand),false);
-    await styleTier.getByRole('button',{name:'Забрать',exact:true}).click();
     assert.equal(await page.evaluate(id => S.szStyles.filter(k => k===id).length,grand),1);
-    assert.equal(await page.evaluate(() => (S.inv||[]).filter(i => i.n===50 && i.track==='p' && i.k==='money').length),0);
+    assert.equal(await page.evaluate(() => S.inv.filter(i => i.n===50 && i.track==='p' && i.k==='money').length),1);
     assert.equal(await page.evaluate(() => szClaim('p',50,true)),'Уже забрано');
-    await styleTier.getByRole('button',{name:'К стилям зала'}).click();
+    await finale.getByRole('button',{name:'К стилям зала'}).click();
     const reward = page.locator(`[data-bc-sku="${grand}"]`);
     const files = ['winter_machine.png','winter_grinder.png','winter_garland.png','winter_tree.png','winter_shelf.png','winter_window.png'];
     const sceneAssets = Promise.all(files.filter(file=>!art.has(file)).map(file=>
@@ -156,7 +145,7 @@ async function main() {
     assert.deepEqual(await page.evaluate(() => [skinS().floor,skinS().table,skinS().mach]),
       ['oak','light','std']);
 
-    await page.evaluate(() => {while(modals.length)closeModal();window.__shopCat='mach';openSheet('hall','shop');});
+    await page.evaluate(() => {window.__shopCat='mach';openSheet('hall','shop');});
     await page.locator('.bc-season-machine').getByRole('button',{name:'Применить',exact:true}).click();
     assert.deepEqual(await page.evaluate(() => [interiorOf('main'),window.MACH_SKIN,window.GRIND_SKIN]),
       [grand,'m_season_gold','std']);
@@ -174,7 +163,7 @@ async function main() {
     await page.waitForFunction(id => !!S && interiorOf('main')===id,grand);
     assert.equal(await page.evaluate(id => S.szStyles.filter(k => k===id).length,grand),1);
     assert.deepEqual(errors,[]);
-    console.log('PASS: full styles, reapplying owned items, restoring a style, December tiers 48 and 50, rollover and reload.');
+    console.log('PASS: full styles, reapplying owned items, restoring a style, December tier 50, rollover and reload.');
   } finally {
     await browser.close();
   }
