@@ -24,18 +24,28 @@ export async function srcTrack(env, uid, initData, now) {
 async function subsAt(env, day) { const r = await env.DB.prepare('SELECT val FROM cache WHERE key = ?1').bind('subs_' + day).first(); return r ? Number(r.val) : null; }
 
 export async function statsText(env, days = 7) {
-  const now = Date.now(), since = now - days * 86400000, d0 = mskDay(since);
-  const subsNow = await subsAt(env, mskDay(now)), subsWas = await subsAt(env, d0);
-  const nw = await env.DB.prepare('SELECT COUNT(*) n FROM players WHERE created_at > ?1').bind(since).first();
-  const bySrc = (await env.DB.prepare("SELECT COALESCE(src, '') s, COUNT(*) n FROM players WHERE created_at > ?1 GROUP BY s ORDER BY n DESC").bind(since).all()).results || [];
-  const back = (await env.DB.prepare('SELECT src, COUNT(DISTINCT tg_id) n FROM src_log WHERE day >= ?1 AND is_new = 0 GROUP BY src ORDER BY n DESC').bind(d0).all()).results || [];
-  const dau = await env.DB.prepare('SELECT COUNT(*) * 1.0 / COUNT(DISTINCT day) a FROM days WHERE day >= ?1').bind(d0).first();
-  const lines = [`<b>Brew Crew за ${days} дн.</b>`, ''];
-  if (subsNow != null) lines.push(`Канал: ${fmt(subsNow)} подписчиков` + (subsWas != null ? ` (${subsNow - subsWas >= 0 ? '+' : ''}${subsNow - subsWas})` : ''));
+  const now = Date.now(), day = mskDay(now);
+  const end = Date.parse(day + 'T00:00:00+03:00') + 86400000;
+  const since = end - days * 86400000, first = mskDay(since);
+  const [subsNow, subsWas, nw, sources, returns, activity] = await Promise.all([
+    env.DB.prepare("SELECT key,val FROM cache WHERE key GLOB 'subs_????-??-??' AND key <= ?1 ORDER BY key DESC LIMIT 1").bind('subs_'+day).first(),
+    subsAt(env, first),
+    env.DB.prepare('SELECT COUNT(*) n FROM players WHERE created_at >= ?1 AND created_at <= ?2').bind(since,now).first(),
+    env.DB.prepare("SELECT COALESCE(src, '') s, COUNT(*) n FROM players WHERE created_at >= ?1 AND created_at <= ?2 GROUP BY s ORDER BY n DESC").bind(since,now).all(),
+    env.DB.prepare('SELECT src, COUNT(DISTINCT tg_id) n FROM src_log WHERE at >= ?1 AND at <= ?2 AND is_new = 0 GROUP BY src ORDER BY n DESC').bind(since,now).all(),
+    env.DB.prepare('SELECT COUNT(*) n FROM days WHERE day >= ?1 AND day <= ?2').bind(first,day).first()
+  ]);
+  const bySrc = sources.results || [], back = returns.results || [];
+  const lines = [`<b>Brew Crew за ${days} дн.</b>`, `${first} — ${day} · МСК`, ''];
+  if (subsNow && Number.isFinite(Number(subsNow.val))) {
+    const n = Number(subsNow.val), diff = subsWas != null ? n - subsWas : null;
+    const sampled = subsNow.key.slice(5);
+    lines.push(`Канал: ${fmt(n)} подписчиков` + (diff != null ? ` (${diff >= 0 ? '+' : ''}${diff})` : '') + (sampled !== day ? ` · снимок ${sampled}` : ''));
+  }
   lines.push(`Новых игроков: ${nw ? nw.n : 0}`);
   bySrc.forEach(r => lines.push(`— ${r.s ? (SRC_N[r.s] || r.s) : 'без ссылки (поиск, каталог, переслали бота)'}: ${r.n}`));
   if (back.length) { lines.push('', 'Вернулись в игру по ссылкам:'); back.forEach(r => lines.push(`— ${SRC_N[r.src] || r.src}: ${r.n}`)); }
-  if (dau && dau.a) lines.push('', `Игроков в день в среднем: ${Math.round(dau.a)}`);
+  lines.push('', `Игроков в день в среднем: ${Math.round((activity?.n || 0) / days)}`);
   return lines.join('\n');
 }
 

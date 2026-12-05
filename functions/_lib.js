@@ -3,7 +3,22 @@ import { STORE_ITEMS } from './_store.js';
 
 export const ADMINS = [929887068, 432943377];
 // сезон = календарный месяц по Москве; хвост октября 2026 — часть первого сезона «Осенняя хандра»
-export function sezId(ts) { const t = ts || Date.now(), id = new Date(t + 3 * 3600000).toISOString().slice(0, 7); if (id === '2026-10') return '2026-11'; if (id === '2026-12' && t < Date.parse('2026-12-05T08:28:43.325Z')) return '2026-11'; if (t >= Date.parse('2026-12-05T08:28:43.325Z') && t < Date.parse('2027-01-11T00:00:00+03:00')) return '2026-12'; return id; } // зимний пропуск с 5 декабря
+const WINTER_START = Date.parse('2026-12-05T08:28:43.325Z');
+const WINTER_END = Date.parse('2027-01-11T00:00:00+03:00');
+const MSK_OFFSET = 3 * 3600000;
+export function sezId(ts = Date.now()) {
+  const id = new Date(ts + MSK_OFFSET).toISOString().slice(0, 7);
+  if (ts >= WINTER_START && ts < WINTER_END) return '2026-12';
+  if (id === '2026-10' || id === '2026-12') return '2026-11';
+  return id;
+}
+export function sezBounds(id = sezId()) {
+  if (id === '2026-11') return [Date.parse('2026-10-01T00:00:00+03:00'), WINTER_START];
+  if (id === '2026-12') return [WINTER_START, WINTER_END];
+  const [year, month] = id.split('-').map(Number);
+  const start = id === '2027-01' ? WINTER_END : Date.UTC(year, month - 1, 1) - MSK_OFFSET;
+  return [start, Date.UTC(year, month, 1) - MSK_OFFSET];
+}
 export const SEZ_NAMES = { '2026-11': 'Осенняя хандра', '2026-12': 'Новогодняя запара' };
 
 export function json(data, status = 200) {

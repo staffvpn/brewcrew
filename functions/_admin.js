@@ -4,11 +4,12 @@ import {cafeNameExpr,cafeNameQuery} from './_cafe-public.js';
 // Админка в боте: одна панель-сообщение с кнопками, которое редактируется на месте.
 // Состояние игры хранится на устройстве игрока, поэтому изменения ставятся в очередь (admin_ops)
 // и применяются игрой при следующем выходе на связь.
-import { ADMINS, tgApi, mskDay, SHOP, bindReferrer, sezId, SEZ_NAMES } from './_lib.js';
+import { ADMINS, tgApi, mskDay, SHOP, bindReferrer, sezId, sezBounds, SEZ_NAMES } from './_lib.js';
 import { getMaint, setMaint, MAINT_TEXT } from './_maint.js';
 import { post as channelPost, tourWeek } from './_channel.js';
 import { promoCallback, promoInput, promoPostText } from './_promo.js';
 import { GUIDE } from './_guide.js';
+import { statsText } from './_stats.js';
 
 const fmt = n => Math.round(Number(n) || 0).toLocaleString('ru-RU').replace(/ |,/g, ' ');
 const esc = s => String(s ?? '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
@@ -22,6 +23,7 @@ const COVERS = [['updates.jpg', 'Обновления'], ['events.jpg', 'Соб�
 const PAGE = 10;
 const MONEY_LEGS = ['Зачисление от инвестора', 'Отправили шейхи', 'Возврат НДС', 'Наследство двоюродной тёти', 'Компенсация от поставщика'];
 const ONLINE_MS = 3 * 60000;
+const ACTIVE_PLAYER = 'COALESCE(banned,0) = 0';
 const B = (text, data) => ({ text, callback_data: data });
 const HOME = [B('Главное', 'p:home')];
 
@@ -57,15 +59,16 @@ async function vHome(env) {
   const now = Date.now(), today = Date.parse(mskDay(now) + 'T00:00:00+03:00');
   const q = (sql, ...b) => env.DB.prepare(sql).bind(...b).first();
   const [total, online, newT, actT, pay] = await Promise.all([
-    q('SELECT COUNT(*) n FROM players'), q('SELECT COUNT(*) n FROM players WHERE last_seen >= ?1', now - ONLINE_MS),
+    q('SELECT COUNT(*) n FROM players'), q('SELECT COUNT(*) n FROM players WHERE '+ACTIVE_PLAYER+' AND last_seen >= ?1', now - ONLINE_MS),
     q('SELECT COUNT(*) n FROM players WHERE created_at >= ?1', today), q('SELECT COUNT(*) n FROM players WHERE last_seen >= ?1', today),
     q('SELECT COALESCE(SUM(CASE WHEN created_at >= ?1 THEN stars ELSE 0 END),0) t, COALESCE(SUM(CASE WHEN created_at >= ?2 THEN stars ELSE 0 END),0) w, COALESCE(SUM(stars),0) a FROM purchases WHERE refunded = 0 AND stars > 0', today, now - 7 * 86400000)
   ]);
-  const lines=['<b>Brew Crew · управление</b>','',`👥 Сейчас в игре: <b>${online.n}</b>`,`📅 Сегодня: <b>${actT.n}</b> игроков · новых <b>${newT.n}</b>`,`☕ Всего игроков: <b>${total.n}</b>`,'',`⭐ Stars сегодня: <b>${pay.t}</b>`,`За неделю: <b>${pay.w}</b> · всего: <b>${pay.a}</b>`,'','Найди игрока, чтобы управлять его деньгами, командой и имуществом.'];
+  const lines=['<b>Brew Crew · управление</b>','',`👥 Активны за 3 мин: <b>${online.n}</b>`,`📅 Сегодня: <b>${actT.n}</b> игроков · новых <b>${newT.n}</b>`,`☕ Всего игроков: <b>${total.n}</b>`,'',`⭐ Stars сегодня: <b>${pay.t}</b>`,`За неделю: <b>${pay.w}</b> · всего: <b>${pay.a}</b>`,'','Найди игрока, чтобы управлять его деньгами, командой и имуществом.'];
   return {banner:'admin/home.png',text:lines.join('\n'),kb:[
     [B('Найти игрока','p:find')],
     [B('Игроки','p:pl:last:0'),B('Сейчас в игре','p:pl:on:0')],
     [B('Покупки','p:buy'),B('Сезон и пропуск','p:sz')],
+    [B('Статистика','p:stats:7'),B('Поставки','p:supstats')],
     [B('Журнал действий','p:log')],
     [B('Техработы','p:mt'),B('Настройки','p:ops')],
     [{text:'Админская',web_app:{url:'https://staging.brewcrew.pages.dev/'}}],
@@ -80,11 +83,12 @@ async function vMaint(env, note) {
     kb: [[m.on ? B('Выключить техработы', 'p:mt0') : B('Включить техработы', 'p:mt1')], [B('Изменить текст', 'p:mtx'), B('Текст по умолчанию', 'p:mtd')], HOME] };
 }
 async function vPlayers(env, sort, page) {
-  const s = SORTS[sort] ? sort : 'last'; page = Math.max(0, page | 0);
-  const where = s === 'on' ? 'WHERE last_seen >= ' + (Date.now() - ONLINE_MS) : '';
+  const s = Object.hasOwn(SORTS,sort) ? sort : 'last'; page = Math.max(0, page | 0);
+  const where = s === 'on' ? 'WHERE '+ACTIVE_PLAYER+' AND last_seen >= ' + (Date.now() - ONLINE_MS) : '';
   const total = (await env.DB.prepare(`SELECT COUNT(*) n FROM players ${where}`).first()).n;
-  const rows = (await env.DB.prepare(`SELECT * FROM players ${where} ${SORTS[s][1]} LIMIT ${PAGE} OFFSET ${page * PAGE}`).all()).results || [];
   const pages = Math.max(1, Math.ceil(total / PAGE));
+  page = Math.min(page,pages-1);
+  const rows = (await env.DB.prepare(`SELECT * FROM players ${where} ${SORTS[s][1]}, tg_id ASC LIMIT ${PAGE} OFFSET ${page * PAGE}`).all()).results || [];
   const kb = rows.map(p => [playerBtn(p)]);
   const nav = []; if (page > 0) nav.push(B('‹ Назад', `p:pl:${s}:${page - 1}`)); nav.push(B(`${page + 1} из ${pages}`, `p:pl:${s}:${page}`)); if (page < pages - 1) nav.push(B('Дальше ›', `p:pl:${s}:${page + 1}`));
   kb.push(nav);
@@ -95,17 +99,12 @@ async function vPlayers(env, sort, page) {
 async function vCard(env, id, note) {
   const p = await env.DB.prepare('SELECT * FROM players WHERE tg_id = ?1').bind(id).first();
   if (!p) return { text: `Игрок <code>${id}</code> не найден. Возможно, аккаунт удалён.`, kb: [[B('‹ К списку', 'p:pl:last:0'), ...HOME]] };
-  const [pend, pay, fr, sub, ints] = await Promise.all([
-    env.DB.prepare('SELECT op, amount FROM admin_ops WHERE tg_id = ?1 AND applied_at IS NULL ORDER BY id').bind(id).all(),
+  const [pend, pay, sub] = await Promise.all([
+    env.DB.prepare('SELECT COUNT(*) n FROM admin_ops WHERE tg_id = ?1 AND applied_at IS NULL').bind(id).first(),
     env.DB.prepare('SELECT COALESCE(SUM(stars),0) s, COUNT(*) n FROM purchases WHERE tg_id = ?1 AND refunded = 0 AND stars > 0').bind(id).first(),
-    env.DB.prepare('SELECT COUNT(*) n, COALESCE(SUM(ref_paid),0) paid, COALESCE(SUM(CASE WHEN level >= 3 THEN 1 ELSE 0 END),0) act FROM players WHERE referrer = ?1').bind(id).first(),
     env.DB.prepare("SELECT MAX(expires_at) e FROM purchases WHERE tg_id = ?1 AND item = 'sub_owner' AND refunded = 0").bind(id).first(),
-    env.DB.prepare("SELECT item FROM purchases WHERE tg_id = ?1 AND (item LIKE 'int_%' OR item LIKE 'frame_%') AND refunded = 0").bind(id).all()
   ]);
-  const pd = pend.results || []; let expected = p.money;
-  for (const o of pd) { if (o.op === 'give' || o.op === 'refgift') expected += o.amount; if (o.op === 'take') expected -= o.amount; if (o.op === 'set') expected = o.amount; }
-  const owned = (ints.results || []).map(r => r.item); const styles = STYLES.filter(s => owned.includes(s[0])).map(s => s[1]);
-  const lines=[note?'<i>'+esc(note)+'</i>':'','<b>'+esc(p.first_name||'Игрок')+'</b>'+(p.banned?' · ЗАБАНЕН':''),p.username?'@'+esc(p.username):'',`ID <code>${p.tg_id}</code>`,'',`☕ <b>«${esc(p.cafe||'?')}»</b>`,`💰 Баланс: <b>${fmt(p.money)} ₽</b>`+(pd.some(o=>['give','take','set'].includes(o.op))?' → '+fmt(expected)+' ₽':''),`📈 Уровень ${p.level} · залов ${p.rooms||1}`,`🕒 Был в игре: ${ago(p.last_seen)}`,`⭐ Оплачено: ${fmt(pay.s)} Stars · покупок ${pay.n}`,sub?.e>Date.now()?'🔑 Подписка до '+new Date(sub.e).toLocaleDateString('ru-RU'):'',pd.length?'📋 Ожидают применения: '+pd.length:''];
+  const lines=[note?'<i>'+esc(note)+'</i>':'','<b>'+esc(p.first_name||'Игрок')+'</b>'+(p.banned?' · ЗАБАНЕН':''),p.username?'@'+esc(p.username):'',`ID <code>${p.tg_id}</code>`,'',`☕ <b>«${esc(p.cafe||'?')}»</b>`,`💰 Баланс по последней синхронизации: <b>${fmt(p.money)} ₽</b>`,`📈 Уровень ${p.level} · залов ${p.rooms||1}`,`🕒 Был в игре: ${ago(p.last_seen)}`,`⭐ Оплачено: ${fmt(pay.s)} Stars · покупок ${pay.n}`,sub?.e>Date.now()?'🔑 Подписка до '+new Date(sub.e).toLocaleDateString('ru-RU',{timeZone:'Europe/Moscow'}):'',pend.n?'📋 Ожидают применения: '+pend.n:''];
   return { banner:'admin/account.png',text: lines.join('\n'), kb: [
     [B('Деньги', 'p:um:' + id), B('Написать', 'p:umsg:' + id)],
     [B('Имущество: выдать / изъять','p:inv:'+id)],
@@ -122,34 +121,63 @@ async function vFriends(env, id) {
   kb.push([B('‹ Карточка', 'p:u:' + id), ...HOME]);
   return { text: lines.join('\n'), kb };
 }
+const SEASON_PURCHASES = "item IN ('pass','pass15') AND refunded = 0 AND created_at >= ?2 AND created_at < ?3";
+const ACTIVE_SEASON_PASSES = `WITH active_passes AS (
+  SELECT u.tg_id, MAX(u.item = 'pass15') plus
+  FROM purchases u
+  LEFT JOIN cache b ON b.key = 'admin_entitlements_' || u.tg_id
+  WHERE ${SEASON_PURCHASES}
+    AND NOT COALESCE(json_extract(CASE WHEN json_valid(b.val) THEN b.val ELSE '{}' END, '$.' || u.item), 0)
+  GROUP BY u.tg_id
+)`;
+function seasonPlayerButtons(rows) {
+  const kb = [];
+  for (let i = 0; i < Math.min(rows.length, 10); i += 2)
+    kb.push(rows.slice(i, i + 2).map(r => B((r.first_name || '?').slice(0, 16) + ' · ' + r.sp, 'p:u:' + r.tg_id)));
+  return kb;
+}
 async function vSeason(env) {
-  const sz = sezId(), now = Date.now();
-  const rows = (await env.DB.prepare(`SELECT s.tg_id, s.sp, s.cafe, s.first_name, p.badge_name, (SELECT COUNT(*) FROM purchases u WHERE u.tg_id = s.tg_id AND u.item IN ('pass','pass15') AND u.refunded = 0 AND u.created_at >= ?2) pass FROM season s LEFT JOIN players p ON p.tg_id = s.tg_id WHERE s.season = ?1 ORDER BY s.sp DESC LIMIT 20`).bind(sz, Date.parse(sz + '-01T00:00:00+03:00') - 40 * 86400000).all()).results || [];
-  const passN = rows.filter(r => r.pass).length;
-  const all = await env.DB.prepare("SELECT COUNT(*) n, COALESCE(SUM(stars),0) st FROM purchases WHERE item IN ('pass','pass15') AND refunded = 0 AND created_at >= ?1").bind(Date.parse(sz + '-01T00:00:00+03:00') - 40 * 86400000).first();
-  const lines = [`<b>Сезон «${esc(SEZ_NAMES[sz] || sz)}»</b>`, '', `Пропусков куплено: ${all.n} · звёзд: ${all.st}`, `В топ-20 с пропуском: ${passN}`, '', '<b>Топ по очкам сезона</b>'];
+  const sz = sezId(), [start, end] = sezBounds(sz);
+  const [rank, totals] = await Promise.all([
+    env.DB.prepare(`${ACTIVE_SEASON_PASSES}
+      SELECT s.tg_id,s.sp,s.cafe,s.first_name,p.badge_name,a.tg_id IS NOT NULL pass
+      FROM season s LEFT JOIN players p ON p.tg_id=s.tg_id LEFT JOIN active_passes a ON a.tg_id=s.tg_id
+      WHERE s.season=?1 ORDER BY s.sp DESC,s.tg_id LIMIT 20`).bind(sz,start,end).all(),
+    env.DB.prepare(`${ACTIVE_SEASON_PASSES}
+      SELECT COUNT(CASE WHEN stars > 0 THEN 1 END) paid,
+        COUNT(CASE WHEN stars = 0 THEN 1 END) granted, COALESCE(SUM(stars),0) stars,
+        (SELECT COUNT(*) FROM active_passes) owners,
+        (SELECT COUNT(*) FROM season WHERE season = ?1) players
+      FROM purchases WHERE ${SEASON_PURCHASES}`).bind(sz,start,end).first()
+  ]);
+  const rows = rank.results || [];
+  const lines = [`<b>Сезон «${esc(SEZ_NAMES[sz] || sz)}»</b>`, '',
+    `Оплачено: ${fmt(totals.paid)} · Stars: ${fmt(totals.stars)}`,
+    `Выдано без оплаты: ${fmt(totals.granted)} · действующих владельцев: ${fmt(totals.owners)}`,
+    `Игроков в рейтинге: ${fmt(totals.players)} · в топ-20 с пропуском: ${rows.filter(r=>r.pass).length}`, '',
+    '<b>Топ по очкам сезона</b>'];
   if (!rows.length) lines.push('Пока пусто.');
   rows.forEach((r, i) => lines.push(`${i + 1}. «${esc(r.cafe || '?')}» — ${esc(r.first_name || '')} · ${fmt(r.sp)} оч. · ступень ${Math.min(50, Math.floor(r.sp / 160))}${r.pass ? ' · <b>пропуск</b>' : ''}${r.badge_name ? ' · ' + esc(r.badge_name) : ''}`));
-  const kb = []; for (let i = 0; i < Math.min(rows.length, 10); i += 2) kb.push(rows.slice(i, i + 2).map(r => B((r.first_name || '?').slice(0, 16) + ' · ' + r.sp, 'p:u:' + r.tg_id)));
-  kb.push([B('Только с пропуском', 'p:szp'), B('Обновить', 'p:sz')], HOME);
-  return { text: lines.join('\n'), kb };
+  return { text: lines.join('\n'), kb: [...seasonPlayerButtons(rows),[B('Только с пропуском','p:szp'),B('Обновить','p:sz')],HOME] };
 }
 async function vSeasonPass(env) {
-  const sz = sezId();
-  const rows = (await env.DB.prepare(`SELECT p.tg_id, p.first_name, p.cafe, COALESCE(s.sp, 0) sp, GROUP_CONCAT(u.item) items FROM purchases u JOIN players p ON p.tg_id = u.tg_id LEFT JOIN season s ON s.tg_id = u.tg_id AND s.season = ?1 WHERE u.item IN ('pass','pass15') AND u.refunded = 0 AND u.created_at >= ?2 GROUP BY p.tg_id ORDER BY sp DESC LIMIT 30`).bind(sz, Date.parse(sz + '-01T00:00:00+03:00') - 40 * 86400000).all()).results || [];
-  const lines = ['<b>Владельцы пропуска сезона</b>', ''];
-  if (!rows.length) lines.push('Пока никто не купил.');
-  rows.forEach((r, i) => lines.push(`${i + 1}. «${esc(r.cafe || '?')}» — ${esc(r.first_name || '')} · ${fmt(r.sp)} оч. · ступень ${Math.min(50, Math.floor(r.sp / 160))}${String(r.items).includes('pass15') ? ' · +15' : ''}`));
-  const kb = []; for (let i = 0; i < Math.min(rows.length, 10); i += 2) kb.push(rows.slice(i, i + 2).map(r => B((r.first_name || '?').slice(0, 16) + ' · ' + r.sp, 'p:u:' + r.tg_id)));
-  kb.push([B('‹ Сезон', 'p:sz')], HOME);
-  return { text: lines.join('\n'), kb };
+  const sz = sezId(), [start, end] = sezBounds(sz);
+  const rows = (await env.DB.prepare(`${ACTIVE_SEASON_PASSES}
+    SELECT a.tg_id, p.first_name, p.cafe, COALESCE(s.sp, 0) sp, a.plus
+    FROM active_passes a LEFT JOIN players p ON p.tg_id=a.tg_id
+    LEFT JOIN season s ON s.tg_id=a.tg_id AND s.season=?1
+    ORDER BY sp DESC,a.tg_id LIMIT 30`).bind(sz,start,end).all()).results || [];
+  const lines = [`<b>Владельцы пропуска «${esc(SEZ_NAMES[sz] || sz)}»</b>`, ''];
+  if (!rows.length) lines.push('Действующих пропусков пока нет.');
+  rows.forEach((r, i) => lines.push(`${i + 1}. «${esc(r.cafe || '?')}» — ${esc(r.first_name || r.tg_id)} · ${fmt(r.sp)} оч. · ступень ${Math.min(50, Math.floor(r.sp / 160))}${r.plus ? ' · +15' : ''}`));
+  return { text:lines.join('\n'),kb:[...seasonPlayerButtons(rows),[B('‹ Сезон','p:sz'),B('Обновить','p:szp')],HOME] };
 }
 async function vRefs(env) {
-  const rows = (await env.DB.prepare('SELECT r.referrer id, COUNT(*) n, COALESCE(SUM(CASE WHEN r.level >= 3 THEN 1 ELSE 0 END),0) act, COALESCE(SUM(r.ref_paid),0) paid, p.first_name, p.cafe FROM players r LEFT JOIN players p ON p.tg_id = r.referrer WHERE r.referrer IS NOT NULL GROUP BY r.referrer ORDER BY n DESC LIMIT 20').all()).results || [];
+  const rows = (await env.DB.prepare('SELECT r.referrer id, COUNT(*) n, COALESCE(SUM(CASE WHEN r.level >= 3 OR r.ref_paid = 1 THEN 1 ELSE 0 END),0) act, COALESCE(SUM(r.ref_paid),0) paid, p.first_name, p.cafe FROM players r LEFT JOIN players p ON p.tg_id = r.referrer WHERE r.referrer IS NOT NULL GROUP BY r.referrer ORDER BY n DESC LIMIT 20').all()).results || [];
   const last = (await env.DB.prepare('SELECT tg_id, first_name, cafe, level, created_at, referrer FROM players WHERE referrer IS NOT NULL ORDER BY created_at DESC LIMIT 10').all()).results || [];
   const lines = ['<b>Рефералы</b>', '', '<b>Кто больше привёл</b>'];
   if (!rows.length) lines.push('Пока никто никого не привёл.');
-  rows.forEach((r, i) => lines.push(`${i + 1}. ${esc(r.first_name || '?')} («${esc(r.cafe || '?')}») — ${r.n}, до 3 ур.: ${r.act}, наград ${r.paid}`));
+  rows.forEach((r, i) => lines.push(`${i + 1}. ${esc(r.first_name || '?')} («${esc(r.cafe || '?')}») — ${r.n}, достигли 3 ур.: ${r.act}, наград ${r.paid}`));
   if (last.length) { lines.push('', '<b>Последние пришедшие по ссылке</b>'); last.forEach(f => lines.push(`${esc(f.first_name || '?')} · ур. ${f.level} · ${when(f.created_at)} · от <code>${f.referrer}</code>`)); }
   let log = []; try { log = (await env.DB.prepare('SELECT l.tg_id, l.ref, l.src, l.res, l.at, p.first_name FROM ref_log l LEFT JOIN players p ON p.tg_id = l.tg_id ORDER BY l.id DESC LIMIT 10').all()).results || []; } catch {}
   const RES = { ok: 'засчитан', self: 'своя ссылка', no_inviter: 'пригласивший не найден', circular: 'пригласивший сам пришёл от него', has_other: 'уже от другого', too_old: 'старый игрок' };
@@ -194,9 +222,29 @@ async function vTour(env) {
   const pr = (await env.DB.prepare('SELECT * FROM tour WHERE week = ?1 ORDER BY profit DESC LIMIT 3').bind(prev).all()).results || [];
   return { text: [`<b>Турнир района · неделя с ${w}</b>`, '', ...(cur.length ? cur.map((t, i) => `${i + 1}. «${esc(t.cafe || '?')}» — ${esc(t.first_name || '')}, ${fmt(t.profit)} ₽`) : ['Пока пусто.']), '', '<b>Прошлая неделя</b>', ...(pr.length ? pr.map((t, i) => `${i + 1}. «${esc(t.cafe || '?')}» — ${fmt(t.profit)} ₽`) : ['Пусто.'])].join('\n'), kb: [[B('Обновить', 'p:tour'), ...HOME]] };
 }
+const SUPPLIER_STATE = `WITH saves AS (
+  SELECT at, CASE WHEN json_valid(val) THEN val ELSE '{}' END AS doc
+  FROM cache WHERE key GLOB 'full_save_*_current'
+), wallets AS (
+  SELECT at, json_extract(doc,'$.data.supplierDrops.cupBalance') cups,
+    json_extract(doc,'$.data.supplierDrops.opened') opened
+  FROM saves WHERE json_type(doc,'$.data.supplierDrops.cupBalance')='integer'
+)`;
+async function vSupplierStats(env) {
+  const row=await env.DB.prepare(`${SUPPLIER_STATE}
+    SELECT count(*) players, COALESCE(sum(max(cups,0)),0) cups,
+      COALESCE(sum(max(COALESCE(opened,0),0)),0) opened, max(at) last
+    FROM wallets`).first();
+  const lines=['<b>Поставки с сюрпризом</b>','',
+    `Кофеен с данными о поставках: ${fmt(row.players)}`,
+    `Мешков открыто за всё время: ${fmt(row.opened)}`,
+    `Стаканов на балансах: ${fmt(row.cups)}`,
+    '',row.last?`Последнее сохранение: ${when(row.last)} МСК. Цифры по последним серверным сохранениям.`:'Сохранений с общим балансом пока нет.'];
+  return {text:lines.join('\n'),kb:[[B('Обновить','p:supstats'),...HOME]]};
+}
 async function vBuys(env) {
-  const r = (await env.DB.prepare('SELECT b.*, p.first_name, p.cafe FROM purchases b LEFT JOIN players p ON p.tg_id = b.tg_id ORDER BY b.created_at DESC LIMIT 15').all()).results || [];
-  return { text: '<b>Покупки</b>\n\n' + (r.length ? r.map(b => `${when(b.created_at)} · ${esc(b.first_name || b.tg_id)} · ${esc((SHOP[b.item] || {}).title || b.item)} · ${b.stars ? b.stars + ' звёзд' : 'выдал админ'}${b.refunded ? ' · возврат' : ''}`).join('\n') : 'Пока ничего.'), kb: [[B('Обновить', 'p:buy'), ...HOME]] };
+  const r = (await env.DB.prepare('SELECT b.*, p.first_name, p.cafe FROM purchases b LEFT JOIN players p ON p.tg_id = b.tg_id ORDER BY b.created_at DESC,b.charge_id LIMIT 15').all()).results || [];
+  return { text: '<b>Покупки</b>\n\n' + (r.length ? r.map(b => `${when(b.created_at)} · ${esc(b.first_name || b.tg_id)} · ${esc((SHOP[b.item] || {}).title || b.item)} · ${b.stars > 0 ? fmt(b.stars) + ' Stars' : 'без оплаты'}${b.gift_from ? ' · подарок' : ''}${b.refunded ? ' · возврат' : ''}`).join('\n') : 'Пока ничего.'), kb: [[B('Обновить', 'p:buy'), ...HOME]] };
 }
 async function vLog(env){const rows=(await env.DB.prepare('SELECT o.*,p.first_name FROM admin_ops o LEFT JOIN players p ON p.tg_id=o.tg_id WHERE o.by_admin!=0 ORDER BY o.id DESC LIMIT 12').all()).results||[];return {text:'<b>Журнал админов</b>\n\n'+(rows.length?rows.map(o=>when(o.created_at)+' · '+esc(o.first_name||o.tg_id)+'\n'+opSummary(o)+'\nАдмин '+o.by_admin+' · '+(o.applied_at?'✅ применено':'⏳ ожидает')).join('\n\n'):'Пока нет действий.'),kb:[[B('Обновить','p:log'),...HOME]]};}
 
@@ -221,8 +269,16 @@ async function broadcast(env, msg, by) {
 
 /* Current catalogue and an explicit review step for every inventory change. */
 async function vInventory(env,id,note){
- const snap=await adminSnapshot(env,id);const p=await env.DB.prepare('SELECT cafe FROM players WHERE tg_id=?1').bind(id).first();
- return {banner:'admin/inventory.png',text:'<b>Имущество · «'+esc(p?.cafe||id)+'»</b>\n\n'+(note?esc(note)+'\n\n':'')+'Выбери раздел, затем предмет и действие. Перед изменением появится подтверждение с игроком и точным количеством.\n\n'+(snap?'Снимок инвентаря: '+when(snap.at)+'. Сотрудники: '+snap.staff.length+' · предметы в рюкзаке: '+snap.inventory.length:'Игрок ещё не прислал инвентарь. Каталог выдачи доступен; личные предметы появятся после его входа.')+'\n\nИзъятие покупки отзывает доступ. Звёзды игроку автоматически не возвращаются.',kb:[...Object.entries(ASSET_GROUPS).reduce((rows,[k,n],i)=>{if(i%2===0)rows.push([]);rows.at(-1).push(B(n,'p:agroup:'+id+':'+k+':0'));return rows;},[]),[B('Найти предмет','p:afind:'+id),B('Выдать сотрудника','p:glmenu:'+id)],[B('‹ Карточка','p:u:'+id),...HOME]]};
+ const [snap,p,wallet]=await Promise.all([
+   adminSnapshot(env,id),
+   env.DB.prepare('SELECT cafe FROM players WHERE tg_id=?1').bind(id).first(),
+   env.DB.prepare(`SELECT at, json_extract(val,'$.data.supplierDrops.cupBalance') cups,
+     json_extract(val,'$.data.supplierDrops.opened') opened FROM cache WHERE key=?1
+     AND json_type(CASE WHEN json_valid(val) THEN val ELSE '{}' END,'$.data.supplierDrops.cupBalance')='integer'`)
+     .bind('full_save_'+id+'_current').first(),
+ ]);
+ const supplierLine=wallet?'\n\nПоставки: '+fmt(wallet.cups)+' стаканов · открыто '+fmt(wallet.opened)+' · сохранение '+when(wallet.at)+' МСК.':'';
+ return {banner:'admin/inventory.png',text:'<b>Имущество · «'+esc(p?.cafe||id)+'»</b>\n\n'+(note?esc(note)+'\n\n':'')+'Выбери раздел, затем предмет и действие. Перед изменением появится подтверждение с игроком и точным количеством.\n\n'+(snap?'Снимок инвентаря: '+when(snap.at)+'. Сотрудники: '+snap.staff.length+' · предметы в рюкзаке: '+snap.inventory.length:'Игрок ещё не прислал инвентарь. Каталог выдачи доступен; личные предметы появятся после его входа.')+supplierLine+'\n\nИзъятие покупки отзывает доступ. Звёзды игроку автоматически не возвращаются.',kb:[...Object.entries(ASSET_GROUPS).reduce((rows,[k,n],i)=>{if(i%2===0)rows.push([]);rows.at(-1).push(B(n,'p:agroup:'+id+':'+k+':0'));return rows;},[]),[B('Найти предмет','p:afind:'+id),B('Выдать сотрудника','p:glmenu:'+id)],[B('‹ Карточка','p:u:'+id),...HOME]]};
 }
 async function vAssetPage(env,id,group,page=0){
  if(!ASSET_GROUPS[group])return vInventory(env,id);const entries=await assetEntries(env,id,group);page=Math.max(0,Math.min(Math.ceil(entries.length/8)-1,Number(page)||0));
@@ -235,7 +291,7 @@ async function vAssetDetail(env,id,group,index){
  if(a.kind==='product'){const p=SHOP[a.id];const row=await env.DB.prepare('SELECT 1 x FROM purchases WHERE tg_id=?1 AND item=?2 AND refunded=0').bind(id,a.id).first();const own=!!row||snap?.owned?.includes(a.id)||p.category&&snap?.owned?.includes(p.category+':'+p.skin);state=block[a.id]?'Доступ отозван':own?'Есть у игрока':'Не найден в последнем снимке';}
  if(a.kind==='reward')state=block[a.id]?'Доступ отозван':Object.hasOwn(block,a.id)||snap?.owned?.includes(a.id)?'Выдано игроку':'Не найдено в снимке';
  if(a.kind==='resource'){if(a.id==='money'||a.id==='level'){const p=await env.DB.prepare('SELECT money,level FROM players WHERE tg_id=?1').bind(id).first();state='По последнему снимку: '+fmt(a.id==='money'&&snap?snap.cash:p?.[a.id]||0);}else state='По снимку: '+fmt(snap?.[a.id]||0);}
- if(a.kind==='supplier')state='Бесплатных открытий по снимку: '+fmt(snap?.suppliers?.[a.id]||0);
+ if(a.kind==='supplier')state='Архивные открытия: '+fmt(snap?.suppliers?.[a.id]||0)+'. Текущий баланс стаканов отображается в карточке имущества.';
  if(a.kind==='stock')state='По снимку: '+fmt(snap?.stock?.[a.id]||0);
  const amount=['resource','stock','upgrade','supplier'].includes(a.kind);const onlyTake=['staff','inventory','badge'].includes(a.kind);const choices=['staffgift','consumable','badgegift'].includes(a.kind)?['give']:a.kind==='resource'&&a.id==='level'?['set']:onlyTake?['take']:amount?['give','take','set']:['give','take'];
  return{banner:'admin/'+({resources:'resources',staff:'staff',inventory:'items',badges:'badges'}[group]||'inventory')+'.png',text:'<b>'+esc(a.title)+'</b>\n\n'+state+'\n\n'+(onlyTake?'Будет удалён именно выбранный объект.':amount?'Можно добавить, списать или установить точное значение.':a.kind==='product'?'Выдача бесплатная. Отзыв доступа не делает возврат платежа.':'Изменение применится при следующем выходе игры на связь.'),kb:[...choices.map(action=>[B({give:'Выдать',take:'Изъять',set:'Установить значение'}[action],'p:ap:'+id+':'+group+':'+index+':'+action)]),[B('‹ Назад','p:agroup:'+id+':'+group+':'+Math.floor(index/8)),...HOME]]};
@@ -387,6 +443,15 @@ export async function adminCallback(env, cq) {
     case 'uh': await edit(await vHistory(env, id)); return answer('');
     case 'ufr': await edit(await vFriends(env, id)); return answer('');
     case 'refs': await edit(await vRefs(env)); return answer('');
+    case 'stats': {
+      const days = [1,7,30].includes(Number(parts[2])) ? Number(parts[2]) : 7;
+      await edit({text:await statsText(env,days),kb:[
+        [B('Сегодня','p:stats:1'),B('7 дней','p:stats:7'),B('30 дней','p:stats:30')],
+        [B('Обновить','p:stats:'+days),...HOME]
+      ]});
+      return answer('');
+    }
+    case 'supstats': await edit(await vSupplierStats(env)); return answer('');
     case 'sz': await edit(await vSeason(env)); return answer('');
     case 'szp': await edit(await vSeasonPass(env)); return answer('');
     case 'uref': return wait('ref', { id }, ask('Привязать к пригласившему', 'Пришли ID игрока, который пригласил. Другу придёт 100 000 ₽, пригласившему 150 000 ₽, когда друг дойдёт до 3 уровня (если уже дошёл — сразу).', 'p:u:' + id));

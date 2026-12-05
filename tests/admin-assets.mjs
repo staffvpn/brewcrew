@@ -4,7 +4,8 @@ import {applyAssetAction,restrictions,safeAdminSnapshot,assetEntries,validateAss
 import {purchaseState} from '../functions/_purchases.js';
 import {adminCallback,adminInput,adminCommand,opsFor} from '../functions/_admin.js';
 import {adminMarkup,plainAdmin} from '../functions/_admin-ui.js';
-import {ADMINS} from '../functions/_lib.js';
+import {ADMINS,sezBounds,sezId} from '../functions/_lib.js';
+import {statsText} from '../functions/_stats.js';
 const sql=new DatabaseSync(':memory:');sql.exec(`CREATE TABLE players(tg_id INTEGER PRIMARY KEY,cafe TEXT,first_name TEXT,username TEXT,money INTEGER DEFAULT 1000,level INTEGER DEFAULT 5,last_seen INTEGER DEFAULT 0,banned INTEGER DEFAULT 0,created_at INTEGER DEFAULT 0,referrer INTEGER,ref_paid INTEGER DEFAULT 0);CREATE TABLE cache(key TEXT PRIMARY KEY,val TEXT,at INTEGER);CREATE TABLE admin_ops(id INTEGER PRIMARY KEY AUTOINCREMENT,tg_id INTEGER,op TEXT,amount INTEGER,text TEXT,created_at INTEGER,by_admin INTEGER,applied_at INTEGER);CREATE TABLE purchases(charge_id TEXT PRIMARY KEY,tg_id INTEGER,item TEXT,stars INTEGER,created_at INTEGER,expires_at INTEGER,refunded INTEGER DEFAULT 0);CREATE TABLE admin_state(tg_id INTEGER PRIMARY KEY,mode TEXT,data TEXT,chat INTEGER,msg_id INTEGER,at INTEGER);INSERT INTO players(tg_id,cafe,first_name,username)VALUES(100,'ЁЖИК КОФЕ','Анна','anna'),(101,'Другая','Олег','oleg');`);
 const DB={prepare(q){let a=[];return{bind(...b){a=b;return this;},async all(){return{results:sql.prepare(q).all(...a)};},async first(){return sql.prepare(q).get(...a)||null;},async run(){const r=sql.prepare(q).run(...a);return{meta:{changes:Number(r.changes)}};}};},async batch(xs){sql.exec('BEGIN');try{const r=[];for(const x of xs)r.push(await x.run());sql.exec('COMMIT');return r;}catch(e){sql.exec('ROLLBACK');throw e;}}};
 const env={DB,BOT_TOKEN:'fixture'},calls=[];globalThis.fetch=async(url,opts)=>{const body=JSON.parse(opts.body);calls.push({method:String(url).split('/').at(-1),body:{...body,text:body.text||body.caption||body.media?.caption}});return new Response(JSON.stringify({ok:true,result:String(url).endsWith('getStickerSet')?{stickers:[{emoji:'🏠',custom_emoji_id:'123456789',needs_repainting:true},{emoji:'🎁',custom_emoji_id:'987654321',needs_repainting:true}]}:{message_id:55}}));};
@@ -34,3 +35,61 @@ assert.equal((await opsFor(env,100)).filter(o=>o.op==='manage').length,0,'old cl
 for(const id of ['first','hall','author']){assert(validateAssetAction({kind:'supplier',id,action:'give',amount:123}));assert.equal(validateAssetAction({kind:'supplier',id,action:'give',amount:1.5}),null);await change({kind:'supplier',id,action:'give',amount:123});}assert.equal((await assetEntries(env,100,'inventory')).filter(a=>a.kind==='supplier').length,3);
 assert(!(await opsFor(env,100,1)).some(o=>{try{return JSON.parse(o.text).kind==='supplier';}catch{return false;}}));assert.equal((await opsFor(env,100,2)).filter(o=>{try{return JSON.parse(o.text).kind==='supplier';}catch{return false;}}).length,3);
 console.log('PASS: admin-only asset changes, typed validation, exact confirmation, replay protection, queue/audit, no fake refunds, revocation and regrant survive receipts, private inventory filtering, catalogue pagination and Telegram icons.');
+
+const [winterStart,winterEnd]=sezBounds('2026-12');
+assert.equal(sezId(winterStart-1),'2026-11');
+assert.equal(sezId(winterStart),'2026-12');
+assert.equal(sezId(winterEnd-1),'2026-12');
+assert.equal(sezId(winterEnd),'2027-01');
+assert.equal(sezBounds('2027-01')[0],winterEnd);
+sql.exec(`ALTER TABLE players ADD COLUMN badge_name TEXT;
+  ALTER TABLE players ADD COLUMN src TEXT;
+  CREATE TABLE season(season TEXT,tg_id INTEGER,sp INTEGER,cafe TEXT,first_name TEXT);
+  CREATE TABLE src_log(day TEXT,src TEXT,tg_id INTEGER,is_new INTEGER,at INTEGER);
+  CREATE TABLE days(day TEXT,tg_id INTEGER);
+  INSERT INTO season VALUES
+  ('2026-12',100,159,'ЁЖИК КОФЕ','Анна'),('2026-12',101,400,'Другая','Олег');`);
+const receipt=sql.prepare('INSERT INTO purchases(charge_id,tg_id,item,stars,created_at,refunded) VALUES(?,?,?,?,?,?)');
+receipt.run('old-pass',100,'pass',700,winterStart-1,0);
+receipt.run('winter-purchase',101,'pass15',999,winterStart,0);
+receipt.run('winter-gift',100,'pass',0,winterStart+1,0);
+receipt.run('winter-refund',100,'pass',499,winterStart+2,1);
+receipt.run('next-pass',100,'pass15',999,winterEnd,0);
+const writeCache=sql.prepare('INSERT OR REPLACE INTO cache(key,val,at) VALUES(?,?,?)');
+writeCache.run('admin_entitlements_100',JSON.stringify({pass:1}),winterStart);
+writeCache.run('full_save_100_current',JSON.stringify({user:100,data:{supplierDrops:{cupBalance:215,opened:3}}}),winterStart+10);
+writeCache.run('full_save_100_previous',JSON.stringify({user:100,data:{supplierDrops:{cupBalance:999,opened:9}}}),winterStart+5);
+const realNow=Date.now;
+try {
+  const reportNow=Date.parse('2026-12-10T12:00:00+03:00');
+  Date.now=()=>reportNow;
+  const panelText=()=>calls.filter(c=>c.method==='editMessageText').at(-1).body.text;
+  await cb('p:sz');
+  assert.match(panelText(), /Оплачено: 1 · Stars: 999/);
+  assert.match(panelText(), /Выдано без оплаты: 1 · действующих владельцев: 1/);
+  assert.match(panelText(), /в топ-20 с пропуском: 1/);
+  await cb('p:szp');
+  assert.match(panelText(), /Олег.*\+15/);
+  assert(!panelText().includes('Анна'));
+  await cb('p:supstats');
+  assert.match(panelText(), /Мешков открыто за всё время: 3/);
+  assert.match(panelText(), /Стаканов на балансах: 215/);
+  await cb('p:inv:100');
+  assert.match(panelText(), /Поставки: 215 стаканов · открыто 3/);
+
+  const first=Date.parse('2026-12-09T00:00:00+03:00');
+  sql.prepare("UPDATE players SET src='channel',created_at=? WHERE tg_id=100").run(first);
+  sql.prepare("UPDATE players SET src='old',created_at=? WHERE tg_id=101").run(first-1);
+  sql.prepare("INSERT INTO src_log VALUES('2026-12-09','upd',101,0,?)").run(first);
+  sql.exec("INSERT INTO days VALUES('2026-12-09',100),('2026-12-09',101),('2026-12-08',100)");
+  writeCache.run('subs_2026-12-09','27',first);
+  const stats=await statsText(env,2);
+  assert.match(stats,/2026-12-09 — 2026-12-10/);
+  assert.match(stats,/Новых игроков: 1/);
+  assert.match(stats,/снимок 2026-12-09/);
+  assert.match(stats,/пост об обновлении: 1/);
+  assert.match(stats,/Игроков в день в среднем: 1/);
+  await cb('p:stats:7');
+  assert.match(panelText(), /Brew Crew за 7 дн/);
+} finally { Date.now=realNow; }
+console.log('PASS: exact season windows, paid versus granted passes, revoked and refunded access, current supplier saves, and synchronized statistics period.');
