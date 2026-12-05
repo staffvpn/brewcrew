@@ -20,7 +20,7 @@ const start=await p.evaluate(()=>{BrewCrewSupplier.grantTest();const old=crypto.
 await p.reload();await p.waitForFunction(()=>S?.c.resaleProbe&&BrewCrewSupplier?.ready());await p.evaluate(()=>{while(modals.length)closeModal();BrewCrewSupplier.open();});assert.equal(await p.getByRole('button',{name:'Выбрать место в кафе',exact:true}).count(),0);await p.getByRole('button',{name:'Продать за 3 000 ₽',exact:true}).count();
 const sale=await p.evaluate(id=>{const before=S.money,d=BrewCrewSupplier.state(),old=BrewCrewSaves.writeLocal;BrewCrewSaves.writeLocal=()=>false;const failed=BrewCrewSupplier.sellPending(id);BrewCrewSaves.writeLocal=old;if(failed.ok||S.money!==before||!BrewCrewSupplier.state().owned['cassette-cat']||!BrewCrewSupplier.state().pending)throw Error('Failed sale not rolled back');const r=BrewCrewSupplier.sellPending(id);return{ok:r.ok,delta:S.money-before,present:!!BrewCrewSupplier.state().owned['cassette-cat'],inventory:S.inv.some(i=>i.k==='supplier'&&i.item==='cassette-cat'),again:BrewCrewSupplier.sellPending(id).ok};},start.id);assert.deepEqual(sale,{ok:true,delta:3000,present:false,inventory:false,again:false});
 const duplicate=await p.evaluate(()=>{
- const d=BrewCrewSupplier.state();d.gifts.first.tickets=2;
+ const d=BrewCrewSupplier.state();d.cupBalance=120;
  const old=crypto.getRandomValues;crypto.getRandomValues=a=>{a[0]=0;return a;};
  try{
    const one=BrewCrewSupplier.opening('first');BrewCrewSupplier.acknowledge();

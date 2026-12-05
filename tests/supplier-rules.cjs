@@ -24,18 +24,24 @@ assert(R.tiers[0].pool.includes('shop-owl')&&R.tiers[2].pool.includes('shop-rivi
 assert.throws(()=>R.pick(R.tiers[0],1,.5,.5));
 
 const s=R.fresh();
-R.sale(s,59);assert.deepEqual(s.gifts.first,{progress:59,tickets:0});
-R.sale(s,1);assert.deepEqual(s.gifts.first,{progress:0,tickets:1});
-R.sale(s,80);assert.deepEqual(s.gifts.hall,{progress:0,tickets:1});
-R.sale(s,160);
-assert.deepEqual(s.gifts,{first:{progress:0,tickets:5},hall:{progress:20,tickets:2},author:{progress:0,tickets:1}});
-const before=JSON.stringify(s.gifts);
+R.sale(s,59);assert.equal(s.cupBalance,59);
+R.sale(s,1);assert.equal(s.cupBalance,60);
+R.sale(s,80);assert.equal(s.cupBalance,140);
+R.sale(s,160);assert.equal(s.cupBalance,300);
 for(const n of [NaN,-1,1.5,Infinity])R.sale(s,n);
-assert.equal(JSON.stringify(s.gifts),before);
+assert.equal(s.cupBalance,300);
 const old={...R.fresh(),version:2,giftProgress:59,giftTickets:4,owned:{cups:{at:10}},seals:17};
-delete old.gifts;R.migrate(old);
-assert.equal(old.version,4);
-assert.deepEqual(old.gifts.first,{progress:59,tickets:4});
+delete old.cupBalance;
+R.migrate(old);
+assert.equal(old.version,5);
+assert.equal(old.cupBalance,299);
 assert(old.owned.cups);
-R.migrate(old);assert.equal(old.gifts.first.tickets,4);
-console.log('PASS supplier: cup thresholds, current drop table, legendary equipment, duplicate fallback and legacy migration.');
+R.migrate(old);assert.equal(old.cupBalance,299);
+const sameSales={
+ ...old,cupBalance:undefined,version:4,
+ gifts:{first:{progress:0,tickets:4},hall:{progress:20,tickets:2},author:{progress:0,tickets:1}}
+};
+R.migrate(sameSales);
+assert.equal(sameSales.cupBalance,300);
+assert(!('gifts' in sameSales));
+console.log('PASS supplier: shared cup balance, current drop table, legendary equipment, duplicate fallback and legacy migration.');

@@ -53,15 +53,25 @@ const currencies=['cash','xp'].flatMap(kind=>rarities.map((_,rarity)=>({
 })));
 const rewards=items.concat(currencies);
 for(const tier of tiers)tier.pool=rewards.filter(i=>!i.archived&&tier.weights[i.rarity]>0).map(i=>i.id);
+function cupCount(value){
+ const n=Math.floor(Number(value));
+ return Number.isSafeInteger(n)&&n>0?n:0;
+}
 function migrate(s){
  s.equipped=s.equipped||{};s.equipped.table=s.equipped.table||null;
- s.gifts=s.gifts||{};for(const t of tiers)if(!s.gifts[t.id])s.gifts[t.id]={progress:t.id==='first'?Math.max(0,Math.floor(Number(s.giftProgress)||0)):0,tickets:t.id==='first'?Math.max(0,Math.floor(Number(s.giftTickets)||0)):0};
- for(const t of tiers){const g=s.gifts[t.id];g.tickets=Math.max(0,Math.floor(Number(g.tickets)||0));g.progress=Math.max(0,Math.floor(Number(g.progress)||0));g.tickets+=Math.floor(g.progress/t.cups);g.progress%=t.cups;}
- delete s.giftProgress;delete s.giftTickets;s.version=4;return s;
+ if(s.cupBalance==null){
+   // Each old meter counted the same sales. Carry its highest remainder once.
+   const legacy=cupCount(s.giftProgress)+cupCount(s.giftTickets)*tiers[0].cups;
+   s.cupBalance=Math.max(legacy,...tiers.map(t=>{
+     const g=s.gifts?.[t.id];
+     return cupCount(g?.progress)+cupCount(g?.tickets)*t.cups;
+   }));
+ }
+ s.cupBalance=cupCount(s.cupBalance);
+ delete s.gifts;delete s.giftProgress;delete s.giftTickets;s.version=5;return s;
 }
 function fresh(){
- return {version:4,gifts:Object.fromEntries(tiers.map(t=>[t.id,{progress:0,tickets:0}])),
-   owned:{},equipped:{},opened:0,history:[],pending:null};
+ return {version:5,cupBalance:0,owned:{},equipped:{},opened:0,history:[],pending:null};
 }
 function pick(t,r1,r2,r3,owned=()=>false){
  if(![r1,r2,r3].every(n=>Number.isFinite(n)&&n>=0&&n<1))throw Error('Некорректная случайная выборка');
@@ -83,7 +93,11 @@ function award(s,item,record){
  s.history.unshift(row);s.history=s.history.slice(0,60);s.pending=row;s.opened++;
  return row;
 }
-function sale(s,n=1){if(!Number.isSafeInteger(n)||n<1)return;migrate(s);for(const t of tiers){const g=s.gifts[t.id],total=g.progress+n;g.tickets+=Math.floor(total/t.cups);g.progress=total%t.cups;}}
+function sale(s,n=1){
+ if(!Number.isSafeInteger(n)||n<1)return;
+ migrate(s);
+ s.cupBalance=Math.min(Number.MAX_SAFE_INTEGER,s.cupBalance+n);
+}
 function resale(item,t){return item?.kind==='item'&&!item.sku&&t?Math.floor(t.cashBase*[.12,.2,.32,.45,.6][item.rarity]/100)*100:0;}
-return{version:4,rarities,items,rewards,tiers,fresh,migrate,pick,value,award,sale,resale};
+return{version:5,rarities,items,rewards,tiers,fresh,migrate,pick,value,award,sale,resale};
 });

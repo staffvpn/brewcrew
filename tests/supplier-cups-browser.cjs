@@ -15,14 +15,54 @@ const {acceptLegal}=require('./legal-fixture.cjs');
 
 
 
- const result=await p.evaluate(()=>{const d=BrewCrewSupplier.state();S.isOpen=false;S.level=30;S.money=50000000;S.staff=S.staff.filter(s=>s.isYou);S.staff[0].mood=100;S.staff[0].fatigue=0;S.staff[0].pat=100;Object.assign(d,BrewCrewSupplier.rules.fresh());d.seconds=21*3600;d.testExpansion=true;d.freeUsed=true;const sale=()=>{for(const[k,v]of Object.entries(STOCK))S.stock[k]=v.perish?[{q:1000000,exp:S.day+100}]:1000000;const r=sellOne('main');if(r.fail||!r.item.need.cups)throw Error('Cup was not sold');};
- for(let i=0;i<59;i++)sale();const first59=structuredClone(d.gifts);taskProg('sell',200,'espresso');if(JSON.stringify(first59)!==JSON.stringify(d.gifts))throw Error('Task-only progress credited cups');sale();const first=BrewCrewSupplier.opening('first','gift');if(!first.ok||first.result.tier!=='first'||d.gifts.first.tickets!==0)throw Error('First cup reward failed');BrewCrewSupplier.acknowledge();
- for(let i=0;i<80;i++)sale();if(d.gifts.hall.tickets!==1)throw Error('140 cup reward missing');const low=d.gifts.first.tickets,high=d.gifts.author.tickets,m=S.money;const hall=BrewCrewSupplier.opening('hall','gift');if(!hall.ok||hall.result.cost!==0||d.gifts.first.tickets!==low||d.gifts.author.tickets!==high||d.gifts.hall.tickets!==0)throw Error('Typed reward consumed wrong wallet');BrewCrewSupplier.acknowledge();
- for(let i=0;i<160;i++)sale();if(d.gifts.author.tickets!==1||d.gifts.author.progress!==0)throw Error('300 cup reward missing');
- const gifts=JSON.stringify(d.gifts);HOOK.quiet=true;try{sale();}finally{HOOK.quiet=false;}if(JSON.stringify(d.gifts)!==gifts)throw Error('Quiet/offline cup counted');Object.defineProperty(document,'hidden',{configurable:true,value:true});try{sale();}finally{delete document.hidden;}if(JSON.stringify(d.gifts)!==gifts)throw Error('Hidden cup counted');Telegram.WebApp.isActive=false;try{sale();}finally{delete Telegram.WebApp.isActive;}if(JSON.stringify(d.gifts)!==gifts)throw Error('Inactive Telegram cup counted');
- S.isOpen=true;simulateOffline(180000);S.isOpen=false;if(JSON.stringify(d.gifts)!==gifts)throw Error('Offline simulation counted cups');
- const next=newState('Новая кофейня');if(JSON.stringify(next.supplierDrops.gifts)!==gifts)throw Error('Cafe sale lost progress');S.c.cupsProbe=1;save();return{first59,gifts:d.gifts};});assert.deepEqual(result.first59,{first:{progress:59,tickets:0},hall:{progress:59,tickets:0},author:{progress:59,tickets:0}});
- await p.reload();await p.waitForFunction(()=>S?.c.cupsProbe&&window.BrewCrewSupplier?.ready());assert.deepEqual(await p.evaluate(()=>BrewCrewSupplier.state().gifts),result.gifts);await p.evaluate(()=>{while(modals.length)closeModal();openSheet(null);BrewCrewSupplier.open();});
- for(const [id,goal]of [['first',60],['hall',140],['author',300]]){await p.locator('[data-tier="'+id+'"]').click();assert.equal(await p.locator('.sup-progress [role="progressbar"]').getAttribute('aria-valuemax'),String(goal));assert((await p.locator('.sup-progress').innerText()).includes(String(goal)));}
- await p.screenshot({path:'/tmp/bc-supplier-cup-goals.png'});assert.deepEqual(errors,[]);await b.close();console.log('PASS supplier cup goals: actual cup sales only, independent 60/140/300 goals and typed gifts, no task-only/quiet/hidden/Telegram-inactive/offline progress, exact wallet use, cafe sale and reload retained, all three UI meters.');
+ await p.evaluate(()=>{const d=BrewCrewSupplier.state();S.isOpen=false;S.level=30;S.money=50000000;S.staff=S.staff.filter(s=>s.isYou);S.staff[0].mood=100;S.staff[0].fatigue=0;S.staff[0].pat=100;Object.assign(d,BrewCrewSupplier.rules.fresh());d.seconds=21*3600;d.testExpansion=true;d.freeUsed=true;const sale=()=>{for(const[k,v]of Object.entries(STOCK))S.stock[k]=v.perish?[{q:1000000,exp:S.day+100}]:1000000;const r=sellOne('main');if(r.fail||!r.item.need.cups)throw Error('Cup was not sold');};
+ for(let i=0;i<59;i++)sale();
+ taskProg('sell',200,'espresso');
+ if(d.cupBalance!==59||BrewCrewSupplier.opening('first').ok)throw Error('A task or insufficient balance allowed a bag');
+ sale();BrewCrewSupplier.open();
+ window.sellSupplierTestCup=sale;
+ });
+ const checkMeters=async(balance)=>{
+   for(const [id,goal]of [['first',60],['hall',140],['author',300]]){
+     await p.locator('[data-tier="'+id+'"]').click();
+     const progress=p.locator('.sup-progress [role="progressbar"]');
+     assert.equal(await progress.getAttribute('aria-valuemax'),String(goal));
+     assert.equal(await progress.getAttribute('aria-valuenow'),String(Math.min(goal,balance)));
+     assert.equal(await p.locator('.sup-balance').innerText(),'Всего стаканов: '+balance);
+     assert.equal(await p.locator('[data-supplier-buy="'+id+'"]').isEnabled(),balance>=goal);
+   }
+ };
+ await checkMeters(60);
+ await p.locator('[data-tier="first"]').click();
+ const before=await p.evaluate(()=>S.money);
+ await p.getByRole('button',{name:'Открыть за 60 стаканов',exact:true}).click();
+ await p.getByRole('button',{name:'Пропустить',exact:true}).click();
+ await p.getByRole('button',{name:'Забрать',exact:true}).click();
+ assert.equal(await p.evaluate(()=>S.money),before);
+ await checkMeters(0);
+ const balance=await p.evaluate(()=>{
+   const d=BrewCrewSupplier.state(),sale=window.sellSupplierTestCup;
+   for(let i=0;i<80;i++)sale();
+   if(d.cupBalance!==80||BrewCrewSupplier.opening('hall').ok)throw Error('The 60 cups still count toward the 140 bag');
+   for(let i=0;i<60;i++)sale();
+   if(!BrewCrewSupplier.opening('hall').ok||d.cupBalance!==0)throw Error('140 cup price was not deducted');
+   BrewCrewSupplier.acknowledge();
+   for(let i=0;i<325;i++)sale();
+   if(!BrewCrewSupplier.opening('author').ok||d.cupBalance!==25)throw Error('300 cup price did not preserve excess');
+   BrewCrewSupplier.acknowledge();
+   HOOK.quiet=true;try{sale();}finally{HOOK.quiet=false;}
+   Object.defineProperty(document,'hidden',{configurable:true,value:true});try{sale();}finally{delete document.hidden;}
+   Telegram.WebApp.isActive=false;try{sale();}finally{delete Telegram.WebApp.isActive;}
+   S.isOpen=true;simulateOffline(180000);S.isOpen=false;
+   if(d.cupBalance!==25)throw Error('Inactive or offline sale credited cups');
+   if(newState('Новая кофейня').supplierDrops.cupBalance!==25)throw Error('Cafe sale lost progress');
+   S.c.cupsProbe=1;save();return d.cupBalance;
+ });
+ await p.reload();await p.waitForFunction(()=>S?.c.cupsProbe&&window.BrewCrewSupplier?.ready());
+ assert.equal(await p.evaluate(()=>BrewCrewSupplier.state().cupBalance),balance);
+ await p.evaluate(()=>{while(modals.length)closeModal();openSheet(null);BrewCrewSupplier.open();});
+ await checkMeters(25);
+ await p.screenshot({path:'/tmp/bc-supplier-cup-goals.png'});
+ assert.deepEqual(errors,[]);await b.close();
+ console.log('PASS supplier cup goals: actual sales, shared balance across 60/140/300 bags, excess preserved, inactive sales excluded, cafe sale and reload retained.');
 })().catch(e=>{console.error(e);process.exit(1);});

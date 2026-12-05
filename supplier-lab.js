@@ -27,11 +27,11 @@ function opening(tierId,source='gift'){
  if(!d||!t)return{ok:false,error:'Неизвестная поставка.'};
  if(source!=='gift')return{ok:false,error:'Мешки открываются за проданные стаканы.'};
  if(d.pending)return{ok:false,error:'Сначала забери предыдущий подарок.'};
- if(!d.gifts[t.id].tickets)return{ok:false,error:'До мешка осталось '+(t.cups-d.gifts[t.id].progress)+' стаканов.'};
+ if(d.cupBalance<t.cups)return{ok:false,error:'До мешка осталось '+(t.cups-d.cupBalance)+' стаканов.'};
  return atomic(()=>{
    const item=R.pick(t,random(),random(),random(),i=>d.owned[i.id]||i.sku&&BrewCrewSupplierShop.unavailable(i.sku));
    const dropId=crypto.randomUUID(),value=R.value(item,t);
-   d.gifts[t.id].tickets--;
+   d.cupBalance-=t.cups;
    if(item.kind==='item'){
      if(item.sku)BrewCrewSupplierShop.grant(item.sku);
      invAdd({k:'supplier',item:item.id,t:item.name,src:t.name,source:'supplier',permanent:true});
@@ -98,19 +98,21 @@ function open(){if(!S)return;const focus=document.activeElement;close();lastFocu
 function draw(){if(!overlay)return;stopFX?.();stopFX=null;activeRow=null;const body=overlay.querySelector('.sup-body'),footer=overlay.querySelector('.sup-footer'),nav=overlay.querySelector('.sup-tabs');body.replaceChildren();footer.replaceChildren();nav.replaceChildren();body.className='sup-body';if(state().pending){nav.hidden=true;resultView(body,state().pending);return;}nav.hidden=false;
 for(const [id,label]of [['delivery','Мешки'],['collection','Коллекция'],['history','История']]){const b=button(label,()=>{tab=id;draw();},tab===id?'on':'');b.setAttribute('aria-pressed',String(tab===id));nav.append(b);}if(tab==='delivery')deliveryView(body,footer);else if(tab==='collection')collectionView(body,footer);else historyView(body,footer);}
 function progress(parent){
- const d=state(),t=R.tiers.find(t=>t.id===currentTier),g=d.gifts[t.id];
+ const {cupBalance}=state(),t=R.tiers.find(t=>t.id===currentTier);
+ const ready=cupBalance>=t.cups, filled=Math.min(cupBalance,t.cups);
  const box=node('section','sup-progress'),line=node('div','sup-progress-label');
- line.append(node('b','',g.tickets?'Мешки готовы: '+g.tickets:'Стаканы до мешка'),node('span','',g.progress+' / '+t.cups));
+ line.append(node('b','sup-balance','Всего стаканов: '+cupBalance),node('span','','Цена: '+t.cups));
  const meter=node('div','sup-meter'),fill=node('i');
- meter.setAttribute('role','progressbar');meter.setAttribute('aria-label','Проданные стаканы до следующего мешка');
- meter.setAttribute('aria-valuemin','0');meter.setAttribute('aria-valuemax',String(t.cups));meter.setAttribute('aria-valuenow',String(g.progress));
- fill.style.width=g.progress/t.cups*100+'%';meter.append(fill);
- box.append(line,meter,node('small','',g.tickets?'Готовый мешок можно открыть сейчас.':'Ещё '+(t.cups-g.progress)+' стаканов до мешка. Офлайн не засчитывается.'));
+ meter.setAttribute('role','progressbar');meter.setAttribute('aria-label','Стаканы на выбранный мешок');
+ meter.setAttribute('aria-valuemin','0');meter.setAttribute('aria-valuemax',String(t.cups));meter.setAttribute('aria-valuenow',String(filled));
+ fill.style.width=filled/t.cups*100+'%';meter.append(fill);
+ const detail=ready?'После открытия останется '+(cupBalance-t.cups)+'.':'До мешка ещё '+(t.cups-cupBalance)+'.';
+ box.append(line,meter,node('small','','Баланс общий для всех мешков. '+detail));
  parent.append(box);
 }
-function refreshOpening(b,g,t){
- b.textContent=g.tickets?'Открыть мешок':'Мешок за '+t.cups+' стаканов';
- b.disabled=!canWrite()||!g.tickets;
+function refreshOpening(b,cupBalance,t){
+ b.textContent=(cupBalance>=t.cups?'Открыть за ':'Мешок за ')+t.cups+' стаканов';
+ b.disabled=!canWrite()||cupBalance<t.cups;
 }
 function deliveryView(body,footer){
  body.classList.add('sup-home');
@@ -129,7 +131,7 @@ function deliveryView(body,footer){
  for(const id of pictured[t.id])line.append(art(id));
  line.append(node('span','','Декор, игровые рубли и опыт'));body.append(line);progress(body);
  const open=button('',()=>{const result=opening(t.id);if(say(result))animate(result.result);});
- open.dataset.supplierBuy=t.id;refreshOpening(open,s.gifts[t.id],t);footer.append(open,button('Что внутри',()=>oddsView(t),'sup-link'));
+ open.dataset.supplierBuy=t.id;refreshOpening(open,s.cupBalance,t);footer.append(open,button('Что внутри',()=>oddsView(t),'sup-link'));
 }
 function oddsView(t){const body=overlay.querySelector('.sup-body'),footer=overlay.querySelector('.sup-footer');body.className='sup-body sup-scroll';body.replaceChildren();footer.replaceChildren();body.append(node('h3','',t.name),node('p','sup-muted','Внутри — предметы для кофейни, валюта и опыт. Полученное сохраняется в инвентаре.'));const list=node('div','sup-probabilities');for(const id of t.pool){const i=itemOf(id),r=R.rarities[i.rarity],row=node('div');row.append(art(id),node('span','',i.kind==='item'?i.name:i.name+' · '+rewardAmount(i,R.value(i,t))),node('small','',r.name));row.style.setProperty('--rarity',r.color);list.append(row);}body.append(list);footer.append(button('Назад к мешку',draw));}
 function rewardAmount(i,value){return i.kind==='cash'?money(value):value+' XP';}
@@ -213,7 +215,24 @@ function entry(p){
    button('Открыть поставки',()=>{tab='delivery';open();}));p.prepend(box);
 }
 const oldStock=renderStock;renderStock=function(p){const result=oldStock.apply(this,arguments);entry(p);return result;};
-function updateDock(){document.querySelectorAll('#scene>.sup-dock').forEach(n=>n.remove());const money=document.querySelector('#hud2 .h2money');if(!S||!money)return;let dock=document.querySelector('#hud2 .sup-dock');if(!dock){dock=button('',()=>{tab='delivery';open();},'sup-dock');dock.setAttribute('aria-label','Подарки поставщика');dock.append(art('delivery'),node('span','sup-dock-count'),node('span','sup-dock-meter'));money.before(dock);}dock.hidden=!!sheet;const s=state(),g=s.gifts[currentTier],tier=R.tiers.find(t=>t.id===currentTier),gifts=Object.values(s.gifts).reduce((a,g)=>a+g.tickets,0),available=s.pending||gifts;dock.classList.toggle('ready',!!available);const total=gifts;dock.querySelector('.sup-dock-count').textContent=String(total);dock.setAttribute('aria-label','Подарки поставщика: '+total+' открытий');dock.querySelector('.sup-dock-meter').style.setProperty('--progress',(available?100:g.progress/tier.cups*100)+'%');dock.title=available?'Подарок готов':tier.name+': ещё '+(tier.cups-g.progress)+' стаканов в игре';}
+function updateDock(){
+ document.querySelectorAll('#scene>.sup-dock').forEach(n=>n.remove());
+ const money=document.querySelector('#hud2 .h2money');
+ if(!S||!money)return;
+ let dock=document.querySelector('#hud2 .sup-dock');
+ if(!dock){
+   dock=button('',()=>{tab='delivery';open();},'sup-dock');
+   dock.append(art('delivery'),node('span','sup-dock-count'),node('span','sup-dock-meter'));
+   money.before(dock);
+ }
+ dock.hidden=!!sheet;
+ const {cupBalance,pending}=state(),price=R.tiers[0].cups,ready=cupBalance>=price;
+ dock.classList.toggle('ready',!!pending||ready);
+ dock.querySelector('.sup-dock-count').textContent=cupBalance>9999?'10к+':String(cupBalance);
+ dock.setAttribute('aria-label','Подарки поставщика · стаканов на балансе: '+cupBalance);
+ dock.querySelector('.sup-dock-meter').style.setProperty('--progress',(pending?100:Math.min(cupBalance/price,1)*100)+'%');
+ dock.title=pending?'Подарок открыт':ready?'Можно открыть мешок':'До первого мешка ещё '+(price-cupBalance)+' стаканов';
+}
 
 const supplierSheet=openSheet;openSheet=function(){const r=supplierSheet.apply(this,arguments);updateDock();return r;};
 const supplierHud=renderHud;renderHud=function(){const result=supplierHud.apply(this,arguments);updateDock();return result;};
@@ -243,9 +262,9 @@ for(const [id,path]of [['delivery','bag.png'],['bagFrames','bag-frames.png'],['b
 setInterval(()=>{
  updateDock();
  if(!overlay||state()?.pending||!overlay.querySelector('.sup-home'))return;
- const t=R.tiers.find(t=>t.id===currentTier),g=state().gifts[t.id];
+ const t=R.tiers.find(t=>t.id===currentTier),{cupBalance}=state();
  const b=overlay.querySelector('[data-supplier-buy]');
- if(b)refreshOpening(b,g,t);
+ if(b)refreshOpening(b,cupBalance,t);
  const old=overlay.querySelector('.sup-progress');
  if(old){const host=document.createElement('div');progress(host);old.replaceWith(host.firstChild);}
 },1000);
