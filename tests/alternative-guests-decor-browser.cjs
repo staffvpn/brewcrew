@@ -127,13 +127,14 @@ async function main() {
 
     const review=await page.evaluate(()=>{
       const rng=Math.random;
-      const wasOpen=S.isOpen;
-      S.rep=4.9;S.isOpen=true;
+      const wasOpen=S.isOpen, minute=S.gm, hours=S.hours;
+      S.rep=4.9;S.isOpen=true;S.hours={open:8,close:20};S.gm=600;
       try{
-        Math.random=()=>.01;
+        let first=true;
+        Math.random=()=>{if(first){first=false;return .8;}return .01;};
         reviewTick();
         return S.reviews[0];
-      }finally{Math.random=rng;S.isOpen=wasOpen;}
+      }finally{Math.random=rng;S.isOpen=wasOpen;S.gm=minute;S.hours=hours;}
     });
     assert(catalog.some(item=>item.review===review.text));
     assert(review.stars>=3);

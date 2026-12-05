@@ -14,7 +14,12 @@ const {acceptLegal}=require('./legal-fixture.cjs');
  await p.waitForFunction(()=>S&&window.BrewCrewSupplier?.ready());
  await p.evaluate(()=>{while(modals.length)closeModal();openSheet(null);S.isOpen=false;S.hours={open:20,close:22};S.gm=600;});
  if(original){
-   assert.deepEqual(await p.evaluate(()=>[!!window.BrewCrewLab,typeof BrewCrewSupplier.grantTest]),[false,'undefined']);
+   const live=await p.evaluate(()=>({
+     lab:!!window.BrewCrewLab,grant:typeof BrewCrewSupplier.grantTest,
+     season:sezId(Date.parse('2026-12-05T12:00:00+03:00')),
+     final:W26N.reward('p',50).w,story:EV.ok1?.t,guests:bcAlternativeGuestSprites.size
+   }));
+   assert.deepEqual(live,{lab:false,grant:'undefined',season:'2026-12',final:'icemachine',story:'Окно напротив',guests:3});
    await p.evaluate(()=>{BrewCrewSupplier.open();});
    await p.getByRole('button',{name:'История',exact:true}).click();
    await p.getByRole('button',{name:'О поставках',exact:true}).click();
