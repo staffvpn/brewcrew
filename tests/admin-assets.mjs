@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
+import {createHmac} from 'node:crypto';
+import {onRequestPost as invoice} from '../functions/api/invoice.js';
+import {onRequestPost as webhook} from '../functions/tg/webhook.js';
+
 import {applyAssetAction,restrictions,safeAdminSnapshot,assetEntries,validateAssetAction} from '../functions/_admin-assets.js';
 import {purchaseState} from '../functions/_purchases.js';
 import {adminCallback,adminInput,adminCommand,opsFor} from '../functions/_admin.js';
@@ -93,3 +97,52 @@ try {
   assert.match(panelText(), /Brew Crew за 7 дн/);
 } finally { Date.now=realNow; }
 console.log('PASS: exact season windows, paid versus granted passes, revoked and refunded access, current supplier saves, and synchronized statistics period.');
+
+sql.exec('ALTER TABLE purchases ADD COLUMN gift_from INTEGER');
+env.WEBHOOK_SECRET='fixture-webhook';
+const validDate=Date.parse('2026-12-10T12:00:00+03:00');
+Date.now=()=>validDate;
+try {
+  function signed(uid) {
+    const params=new URLSearchParams({auth_date:String(Math.floor(Date.now()/1000)),user:JSON.stringify({id:uid})});
+    const key=createHmac('sha256','WebAppData').update(env.BOT_TOKEN).digest();
+    const data=[...params].map(([key,value])=>key+'='+value).join('\n');
+    params.set('hash',createHmac('sha256',key).update(data).digest('hex'));
+    return params.toString();
+  }
+  async function getInvoice(item,uid=100,gift=0){
+    const req=new Request('https://test/api/invoice',{method:'POST',body:JSON.stringify({initData:signed(uid),shopVersion:2,item,gift})});
+    return invoice({env,request:req});
+  }
+  const callback=async update=>webhook({env,request:new Request('https://test/tg/webhook',{
+    method:'POST',headers:{'X-Telegram-Bot-Api-Secret-Token':env.WEBHOOK_SECRET},body:JSON.stringify(update)
+  })});
+  const precheck=async (id,payment)=>{
+    await callback({pre_checkout_query:{id,from:{id:100},...payment}});
+    return calls.filter(c=>c.method==='answerPreCheckoutQuery').at(-1).body.ok;
+  };
+  assert.equal((await getInvoice('pass_boost15')).status,409,'Blocked or expired base pass cannot activate boost');
+  assert.equal((await getInvoice('pass_boost15',101)).status,409,'Legacy bundle already included 15 tiers');
+  assert.equal((await getInvoice('pass15')).status,400,'No new bundled invoices');
+  writeCache.run('admin_entitlements_100',JSON.stringify({pass:0}),winterStart);
+  assert.equal((await getInvoice('pass_boost15',100,101)).status,400,'Boost cannot be gifted');
+  assert.equal((await getInvoice('pass_boost15')).status,200);
+  const quote=calls.filter(c=>c.method==='createInvoiceLink').at(-1).body;
+  assert.equal(quote.prices[0].amount,500);
+  assert.equal(quote.currency,'XTR');
+  const payment={invoice_payload:quote.payload,currency:'XTR',total_amount:500,telegram_payment_charge_id:'boost-charge'};
+  assert.equal(await precheck('boost-testing',{...payment,total_amount:499}),false);
+  assert.equal(await precheck('boost-testing',payment),true);
+  assert.equal(await precheck('boost-testing',payment),true);
+  assert.equal(await precheck('boost-duplicate',payment),false);
+  const paid={message:{from:{id:100},chat:{id:100},successful_payment:payment}};
+  assert.equal((await callback(paid)).status,200);
+  assert.equal((await callback(paid)).status,200);
+  assert.equal((await getInvoice('pass_boost15')).status,409);
+  assert.equal(sql.prepare("SELECT count(*) n FROM purchases WHERE item='pass_boost15'").get().n,1);
+  const state=await purchaseState(env,100);
+  assert.deepEqual(state.passes.filter(p=>p.upgrade),[{id:'boost15:2026-12',season:'2026-12',plus:15,upgrade:true}]);
+  await cb('p:sz');
+  assert.match(calls.filter(c=>c.method==='editMessageText').at(-1).body.text,/Апгрейдов \+15 куплено: 1 · Stars: 500/);
+} finally { Date.now=realNow; }
+console.log('PASS: pass upgrade ownership, no gifts, server price, concurrent checkout guard, one receipt and separate reporting.');

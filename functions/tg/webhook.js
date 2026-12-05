@@ -1,6 +1,7 @@
+import {seasonBoostError} from '../_purchases.js';
 import {paymentPayload} from '../_payment.js';
 // POST /tg/webhook — сюда Telegram присылает сообщения боту. Команды: /start, /admin (только для админов).
-import { ADMINS, json, mskDay, tgApi, SHOP, dispatchReminders, parseRef, bindReferrer, GIFTABLE } from '../_lib.js';
+import { ADMINS, json, mskDay, tgApi, SHOP, dispatchReminders, parseRef, bindReferrer, GIFTABLE, sezId } from '../_lib.js';
 import { adminCommand, adminCallback, adminInput } from '../_admin.js';
 import { channelTick } from '../_channel.js';
 import { inlineAnswer } from '../_inline.js';
@@ -18,9 +19,30 @@ export async function onRequestPost({ request, env, waitUntil }) {
   try { upd = await request.json(); } catch { return json({ ok: true }); }
   // оплата звёздами: подтверждаем счёт и записываем покупку
   if (upd.pre_checkout_query) {
-    const q = upd.pre_checkout_query; let ok = false;
-    if(env.WEBHOOK_SECRET){try{const p=await paymentPayload(env,q,q.from.id);ok=!!p&&(!p.g||((GIFTABLE(p.i)||p.n&&SHOP[p.i].currency==='GAME')&&p.g!==p.u));}catch{}}
-    await tgApi(env, 'answerPreCheckoutQuery', ok ? { pre_checkout_query_id: q.id, ok: true } : { pre_checkout_query_id: q.id, ok: false, error_message: 'Товар не найден, попробуй ещё раз из игры' });
+    const q = upd.pre_checkout_query;
+    let error = 'Товар не найден, попробуй ещё раз из игры';
+    if(env.WEBHOOK_SECRET){
+      try{
+        const p=await paymentPayload(env,q,q.from.id);
+        // Pre-issued legacy pass bundles remain payable, including existing gift invoices.
+        if(p&&(!p.g||((GIFTABLE(p.i)||p.n&&(SHOP[p.i].currency==='GAME'||p.i==='pass15'))&&p.g!==p.u))){
+          error=null;
+          if(p.i==='pass_boost15'){
+            const now=Date.now(),season=sezId(now);
+            error=sezId(p.seasonAt)===season?await seasonBoostError(env,p.u,now):'Счёт относится к завершённому сезону.';
+            if(!error){
+              const key='pass_boost_checkout_'+season+'_'+p.u;
+              const lock=await env.DB.prepare(`INSERT INTO cache(key,val,at) VALUES(?1,?2,?3)
+                ON CONFLICT(key) DO UPDATE SET val=excluded.val,at=excluded.at
+                WHERE cache.at<?4 OR cache.val=excluded.val`).bind(key,String(q.id),now,now-10*60000).run();
+              if(!lock.meta?.changes)error='Оплата дополнительных ступеней уже открыта.';
+            }
+          }
+        }
+      }catch{error='Не удалось проверить покупку. Попробуй ещё раз из игры.';}
+    }
+    await tgApi(env,'answerPreCheckoutQuery',error?
+      {pre_checkout_query_id:q.id,ok:false,error_message:error}:{pre_checkout_query_id:q.id,ok:true});
     return json({ ok: true });
   }
   if (upd.inline_query) { try { await inlineAnswer(env, upd.inline_query, new URL(request.url).origin); } catch {} return json({ ok: true }); }
@@ -35,9 +57,9 @@ export async function onRequestPost({ request, env, waitUntil }) {
     const p=msg.successful_payment,pl=await paymentPayload(env,p,msg.from.id);
     if(!pl)return json({ok:false,error:'invalid payment'},400);
     const item=pl.i,gift=Number(pl.g)||0,owner=gift||msg.from.id,now=Date.now();
-    if(gift&&!GIFTABLE(item)&&!(pl.n&&SHOP[item].currency==='GAME'))return json({ok:false},400);
+    if(gift&&!GIFTABLE(item)&&!(pl.n&&(SHOP[item].currency==='GAME'||item==='pass15')))return json({ok:false},400);
     const exp=item==='sub_owner'?(p.subscription_expiration_date?p.subscription_expiration_date*1000:now+30*86400000):null;
-    const writes=[env.DB.prepare('INSERT OR IGNORE INTO purchases (charge_id,tg_id,item,stars,created_at,expires_at,gift_from) VALUES (?1,?2,?3,?4,?5,?6,?7)').bind(p.telegram_payment_charge_id,owner,item,p.total_amount,now,exp,gift?msg.from.id:null)];
+    const writes=[env.DB.prepare('INSERT OR IGNORE INTO purchases (charge_id,tg_id,item,stars,created_at,expires_at,gift_from) VALUES (?1,?2,?3,?4,?5,?6,?7)').bind(p.telegram_payment_charge_id,owner,item,p.total_amount,pl.seasonAt??now,exp,gift?msg.from.id:null)];
     if(SHOP[item].cash)writes.push(env.DB.prepare("INSERT INTO admin_ops (tg_id,op,amount,text,created_at,by_admin) SELECT ?1,?2,?3,?4,?5,0 WHERE changes()=1").bind(owner,pl.fixedCash?'give':'cash',pl.fixedCash||SHOP[item].cash,(pl.fixedCash?'Stars · ':'')+SHOP[item].title,now));
     const result=await env.DB.batch(writes);if(result[0]?.meta?.changes===0)return json({ok:true});
     if(gift){

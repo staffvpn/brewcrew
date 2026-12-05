@@ -1,4 +1,5 @@
 // POST /api/invoice — создаёт ссылку на оплату звёздами для товара из каталога.
+import { seasonBoostError } from '../_purchases.js';
 import { json, verifyInitData, tgApi, SHOP, giftCheck, weekendStart } from '../_lib.js';
 
 export async function onRequestPost({ request, env }) {
@@ -11,6 +12,12 @@ export async function onRequestPost({ request, env }) {
   const item = Object.hasOwn(SHOP, body.item) ? SHOP[body.item] : null;
   if (!item) return json({ ok: false, error: 'unknown item' }, 400);
   if (item.archived) return json({ ok: false, error: 'Предмет снят с продажи' }, 400);
+  const now=Date.now();
+  if (body.item==='pass_boost15') {
+    if (body.gift) return json({ok:false,error:'Дополнительные ступени доступны владельцу пропуска.'},400);
+    const error=await seasonBoostError(env,user.id,now);
+    if(error) return json({ok:false,error},409);
+  }
   if(body.shopVersion!==2)return json({ok:false,error:'Цены магазина обновились. Перезапусти игру перед покупкой.'},409);
   if (item.weekend) {
     const ws = weekendStart(); if (!ws) return json({ ok: false, error: 'Набор выходных продаётся с пятницы 18:00 до воскресенья 23:59' });
@@ -30,7 +37,7 @@ export async function onRequestPost({ request, env }) {
   }
   const n=crypto.randomUUID().replaceAll('-','').slice(0,16);
   const payload=JSON.stringify(g?{u:user.id,i:body.item,g,n}:{u:user.id,i:body.item,n});
-  await env.DB.prepare('INSERT OR REPLACE INTO cache (key,val,at) VALUES (?1,?2,?3)').bind('invoice_'+n,JSON.stringify({u:user.id,i:body.item,g,amount:item.stars,...(item.cashAmount?{cashVersion:2,cashAmount:item.cashAmount}:{})}),Date.now()).run();
+  await env.DB.prepare('INSERT OR REPLACE INTO cache (key,val,at) VALUES (?1,?2,?3)').bind('invoice_'+n,JSON.stringify({u:user.id,i:body.item,g,amount:item.stars,...(body.item==='pass_boost15'?{seasonAt:now}:{}),...(item.cashAmount?{cashVersion:2,cashAmount:item.cashAmount}:{})}),Date.now()).run();
   const title = g ? ('Подарок: ' + item.title).slice(0, 32) : item.title;
   const desc = g ? ('Подарок для кофейни «' + gName + '». ' + item.desc).slice(0, 255) : item.desc;
   const req = { title, description: desc, payload, currency: 'XTR', prices: [{ label: title, amount: item.stars }] };

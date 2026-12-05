@@ -2,7 +2,7 @@ const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const { acceptLegal } = require('./legal-fixture.cjs');
 
-async function check(browser, sku, stars, plus) {
+async function check(browser) {
   const page = await browser.newPage({ignoreHTTPSErrors:true,viewport:{width:390,height:844}});
   const errors = [], invoices = [];
   let passes = [];
@@ -31,7 +31,7 @@ async function check(browser, sku, stars, plus) {
     await page.getByRole('button',{name:'Поехали',exact:true}).click();
     await page.waitForFunction(()=>S&&BrewCrewSaves.canWrite());
 
-    if(!plus) {
+    {
       const probe=await page.evaluate(()=>{
         while(modals.length)closeModal();
         S.gm=600;S.hours={open:0,close:24};S.isOpen=true;
@@ -77,32 +77,41 @@ async function check(browser, sku, stars, plus) {
       openSheet('hall','season');
     });
     await page.getByRole('button',{name:'Перейти в магазин',exact:true}).click();
-    const card=page.locator('[data-bc-sku="'+sku+'"]');
-    assert.match(await card.innerText(),new RegExp(String(stars)));
-    await card.getByRole('button',{name:'Купить',exact:true}).click();
-    const checkout=page.getByRole('button',{name:new RegExp('Купить за.*'+stars)});
-    await page.waitForFunction(()=>performance.now()-MODAL_AT>=450);
-    await checkout.click();
-    await page.waitForFunction(()=>typeof purchaseCallback==='function');
-    assert.equal(invoices.length,1);
-    assert.equal(invoices[0].item,sku);
-    assert.equal(invoices[0].shopVersion,2);
-    assert.equal(await page.evaluate(()=>passOwned()),false);
-    passes=[{id:'paid-'+sku,season:'2026-12',plus}];
+    assert.equal(await page.locator('[data-bc-sku="pass15"],[data-bc-sku="pass_boost15"]').count(),0);
+    async function buy(item,price,previousOwnership){
+      const card=page.locator('[data-bc-sku="'+item+'"]');
+      assert.match(await card.innerText(),new RegExp(String(price)));
+      await card.getByRole('button',{name:'Купить',exact:true}).click();
+      const checkout=page.getByRole('button',{name:new RegExp('Купить за.*'+price)});
+      await page.waitForFunction(()=>performance.now()-MODAL_AT>=450);
+      await checkout.click();
+      await page.waitForFunction(()=>typeof purchaseCallback==='function');
+      assert.equal(invoices.at(-1).item,item);
+      assert.equal(invoices.at(-1).shopVersion,2);
+      assert.equal(await page.evaluate(()=>passOwned()),previousOwnership);
+    }
+    await buy('pass',499,false);
+    passes=[{id:'paid-pass',season:'2026-12',plus:0}];
+    await page.evaluate(()=>{purchaseCallback('paid');delete window.purchaseCallback;});
+    await page.waitForFunction(()=>passOwned()&&szState().claimed.p.length===2);
+    await page.evaluate(()=>{while(modals.length)closeModal();openShop('pass');});
+    assert.equal(await page.locator('[data-bc-sku="pass_boost15"] .gift').count(),0);
+    await buy('pass_boost15',500,true);
+    passes.push({id:'boost15:2026-12',season:'2026-12',plus:15,upgrade:true});
     await page.evaluate(()=>purchaseCallback('paid'));
-    await page.waitForFunction(()=>passOwned()&&szState().claimed.p.length>0);
-    const after=await page.evaluate(()=>[sezId(),szState().sp,szState().claimed.p.length]);
-    assert.deepEqual(after,['2026-12',(2+plus)*160,2+plus]);
+    await page.waitForFunction(()=>szState().claimed.p.length===17);
+    assert.deepEqual(await page.evaluate(()=>[sezId(),szState().sp,szState().claimed.p.length]),['2026-12',17*160,17]);
     await page.reload();
     await page.waitForFunction(()=>S&&passOwned()&&BrewCrewSaves.canWrite());
-    assert.deepEqual(await page.evaluate(()=>[szState().sp,szState().claimed.p.length]),after.slice(1));
+    assert.deepEqual(await page.evaluate(()=>[szState().sp,szState().claimed.p.length]),[17*160,17]);
+    assert.equal(invoices.length,2);
     assert.deepEqual(errors,[]);
   } finally {await page.close();}
 }
 
 (async()=>{
   const browser=await chromium.launch({executablePath:'/usr/bin/chromium',headless:true,args:['--no-sandbox']});
-  try {await check(browser,'pass',499,0);await check(browser,'pass15',999,15);}
+  try {await check(browser);}
   finally {await browser.close();}
-  console.log('PASS season: offline and background sales excluded; online progress, both store checkout prices, paid track, additional tiers and reload.');
+  console.log('PASS season: offline and background sales excluded; online progress, pass followed by separate paid upgrade, additional tiers and reload.');
 })().catch(error=>{console.error(error);process.exit(1);});

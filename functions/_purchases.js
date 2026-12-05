@@ -1,10 +1,25 @@
 import {restrictions,adminSnapshot} from './_admin-assets.js';
 import { STORE_ITEMS } from './_store.js';
-import { ADMINS, sezId } from './_lib.js';
+import { ADMINS, sezId, sezBounds } from './_lib.js';
 
 export function adminTestEnabled(env, userId) {
   // Отключено 16.11: админы покупают как обычные игроки. Включить: env.ADMIN_TEST_PURCHASES === '1'.
   return env.ADMIN_TEST_PURCHASES === '1' && ADMINS.includes(userId);
+}
+
+export async function seasonBoostError(env, userId, now = Date.now()) {
+  const [start,end] = sezBounds(sezId(now));
+  const [block, {results = []}] = await Promise.all([
+    restrictions(env,userId),
+    env.DB.prepare("SELECT item FROM purchases WHERE tg_id=?1 AND item IN ('pass','pass15','pass_boost15') AND (refunded=0 OR item='pass_boost15') AND created_at>=?2 AND created_at<?3")
+      .bind(userId,start,end).all(),
+  ]);
+  if (block.pass_boost15) return 'Доступ к дополнительным ступеням отозван.';
+  if (results.some(r=>r.item==='pass_boost15'||r.item==='pass15'&&!block.pass15)) return 'Дополнительные ступени уже куплены в этом сезоне.';
+  if (!results.some(r=>r.item==='pass'&&!block.pass)) return 'Сначала активируй пропуск текущего сезона.';
+  const rank = await env.DB.prepare('SELECT sp FROM season WHERE season=?1 AND tg_id=?2').bind(sezId(now),userId).first();
+  if (Number(rank?.sp)>=8000) return 'Ты уже на 50-й ступени.';
+  return null;
 }
 
 export async function purchaseState(env, userId) {
@@ -21,6 +36,10 @@ export async function purchaseState(env, userId) {
   const renames = rows.filter(r => r.item === 'rename').length;
   const frames = [...new Set(rows.filter(r => r.item.startsWith('frame_')).map(r => r.item))];
   const passes = rows.filter(r => r.item === 'pass' || r.item === 'pass15').map(r => ({ id: String(r.charge_id).slice(-24), season: sezId(r.created_at), plus: r.item === 'pass15' ? 15 : 0 }));
+  for(const season of new Set(active.filter(r=>r.item==='pass_boost15').map(r=>sezId(r.created_at)))){
+    if(passes.some(p=>p.season===season)&&!passes.some(p=>p.season===season&&p.plus>0))
+      passes.push({id:'boost15:'+season,season,plus:15,upgrade:true});
+  }
   if (adminTestEnabled(env, userId)&&!blocked.pass&&!blocked.pass15) passes.push({ id: 'admin_full:' + userId + ':' + sezId(now), season: sezId(now), plus: 0, full: true });
   const extras = [...new Set(rows.filter(r => ['flagship', 'uniform', 'music', 'starter'].includes(r.item)).map(r => r.item))];
   const skins = [...new Set(rows.map(r=>r.item))].map(k=>STORE_ITEMS[k]).filter(p=>p&&p.category!=='style'&&p.category!=='lux').map(p=>({category:p.category,id:p.skin,at:Math.max(0,...rows.filter(r=>STORE_ITEMS[r.item]===p).map(r=>r.created_at||0))}));

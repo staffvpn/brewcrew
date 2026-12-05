@@ -6,7 +6,7 @@ import { TEST_SKINS, TEST_UPGRADES } from '../_test-catalog.js';
 async function grantPremium(env, userId, item, style = false) {
   const now = Date.now(), product = style ? {} : SHOP[item];
   const consumable = !product.once && (product.cash || item === 'rename');
-  const period = ['pass', 'pass15', 'sub_owner'].includes(item) ? ':' + sezId(now) : '';
+  const period = ['pass', 'pass15', 'pass_boost15', 'sub_owner'].includes(item) ? ':' + sezId(now) : '';
   const charge = 'admin_test:' + userId + ':' + item + (consumable ? ':' + crypto.randomUUID() : period);
   const expires = item === 'sub_owner' ? now + 30 * 86400000 : null;
   const writes = [env.DB.prepare('INSERT OR IGNORE INTO purchases (charge_id, tg_id, item, stars, created_at, expires_at) VALUES (?1, ?2, ?3, 0, ?4, ?5)').bind(charge, userId, item, now, expires)];

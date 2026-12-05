@@ -81,7 +81,8 @@ export const SHOP = {
   int_neon: { title: 'Интерьер «Не спим»', desc: 'Вечерний сиреневый зал и мягкий неон. После 20:00 гостей +30%.', stars: 150 },
   rename: { title: 'Новое название кофейни', desc: 'Одна смена названия. Новое название должно быть свободным.', stars: 50 },
   pass: { title: 'Пропуск сезона', desc: 'Платная ветка наград сезона: стиль зала, кот-бариста, легенда сезона, напиток сезона, золотая кофемашина, значок и дивиденды каждый день. Всё пройденное забирается сразу.', stars: 200 },
-  pass15: { title: 'Пропуск сезона +15 ступеней', desc: 'Пропуск сезона и сразу 15 ступеней вперёд: награды падают мгновенно.', stars: 500 },
+  pass15: { title: 'Пропуск сезона +15 ступеней', desc: 'Пропуск сезона и сразу 15 ступеней вперёд.', stars: 999, archived: true },
+  pass_boost15: { title: '+15 ступеней пропуска', desc: 'Добавляет до 15 ступеней к активному пропуску, максимум до 50-й. Один раз за сезон.', stars: 500, noGift: true },
   frame_fire: { title: 'Рамка «Огонь»', desc: 'Анимированная рамка: пиксельное пламя над вывеской, огненная строка в рейтингах и дуэлях. Навсегда.', stars: 1000 },
   frame_bulbs: { title: 'Рамка «Огни кинотеатра»', desc: 'Анимированная рамка: лампочки бегут по кругу вывески. Видна в рейтингах и дуэлях. Навсегда.', stars: 1000 },
   frame_spark: { title: 'Рамка «Золотые искры»', desc: 'Анимированная рамка: блик по золоту и падающие монетки. Видна в рейтингах и дуэлях. Навсегда.', stars: 1000 },
@@ -119,7 +120,7 @@ export function weekendStart(ts = Date.now()) {
   const back = dow === 5 ? 0 : dow === 6 ? 1 : 2;
   return Date.UTC(m.getUTCFullYear(), m.getUTCMonth(), m.getUTCDate() - back, 18) - 3 * 3600000;
 }
-export const GIFTABLE = id => id !== 'weekend' && !!SHOP[id] && !SHOP[id].archived && SHOP[id].currency!=='GAME' && !SHOP[id].sub && id !== 'rename' && id !== 'flagship' && id !== 'starter';
+export const GIFTABLE = id => id !== 'weekend' && !!SHOP[id] && !SHOP[id].archived && !SHOP[id].noGift && SHOP[id].currency!=='GAME' && !SHOP[id].sub && id !== 'rename' && id !== 'flagship' && id !== 'starter';
 export async function giftCheck(env, from, to, item) {
   if (!GIFTABLE(item)) return { ok: false, error: 'Это нельзя подарить' };
   if (!to || to === from) return { ok: false, error: 'Выбери другую кофейню' };

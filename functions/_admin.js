@@ -121,14 +121,14 @@ async function vFriends(env, id) {
   kb.push([B('‹ Карточка', 'p:u:' + id), ...HOME]);
   return { text: lines.join('\n'), kb };
 }
-const SEASON_PURCHASES = "item IN ('pass','pass15') AND refunded = 0 AND created_at >= ?2 AND created_at < ?3";
+const SEASON_PURCHASES = "item IN ('pass','pass15','pass_boost15') AND refunded = 0 AND created_at >= ?2 AND created_at < ?3";
 const ACTIVE_SEASON_PASSES = `WITH active_passes AS (
-  SELECT u.tg_id, MAX(u.item = 'pass15') plus
+  SELECT u.tg_id, MAX(u.item IN ('pass15','pass_boost15')) plus
   FROM purchases u
   LEFT JOIN cache b ON b.key = 'admin_entitlements_' || u.tg_id
   WHERE ${SEASON_PURCHASES}
     AND NOT COALESCE(json_extract(CASE WHEN json_valid(b.val) THEN b.val ELSE '{}' END, '$.' || u.item), 0)
-  GROUP BY u.tg_id
+  GROUP BY u.tg_id HAVING MAX(u.item IN ('pass','pass15'))=1
 )`;
 function seasonPlayerButtons(rows) {
   const kb = [];
@@ -144,8 +144,11 @@ async function vSeason(env) {
       FROM season s LEFT JOIN players p ON p.tg_id=s.tg_id LEFT JOIN active_passes a ON a.tg_id=s.tg_id
       WHERE s.season=?1 ORDER BY s.sp DESC,s.tg_id LIMIT 20`).bind(sz,start,end).all(),
     env.DB.prepare(`${ACTIVE_SEASON_PASSES}
-      SELECT COUNT(CASE WHEN stars > 0 THEN 1 END) paid,
-        COUNT(CASE WHEN stars = 0 THEN 1 END) granted, COALESCE(SUM(stars),0) stars,
+      SELECT COUNT(CASE WHEN item!='pass_boost15' AND stars > 0 THEN 1 END) paid,
+        COUNT(CASE WHEN item!='pass_boost15' AND stars = 0 THEN 1 END) granted,
+        COALESCE(SUM(CASE WHEN item!='pass_boost15' THEN stars END),0) stars,
+        COUNT(CASE WHEN item='pass_boost15' AND stars > 0 THEN 1 END) boosts,
+        COALESCE(SUM(CASE WHEN item='pass_boost15' THEN stars END),0) boost_stars,
         (SELECT COUNT(*) FROM active_passes) owners,
         (SELECT COUNT(*) FROM season WHERE season = ?1) players
       FROM purchases WHERE ${SEASON_PURCHASES}`).bind(sz,start,end).first()
@@ -154,6 +157,7 @@ async function vSeason(env) {
   const lines = [`<b>Сезон «${esc(SEZ_NAMES[sz] || sz)}»</b>`, '',
     `Оплачено: ${fmt(totals.paid)} · Stars: ${fmt(totals.stars)}`,
     `Выдано без оплаты: ${fmt(totals.granted)} · действующих владельцев: ${fmt(totals.owners)}`,
+    `Апгрейдов +15 куплено: ${fmt(totals.boosts)} · Stars: ${fmt(totals.boost_stars)}`,
     `Игроков в рейтинге: ${fmt(totals.players)} · в топ-20 с пропуском: ${rows.filter(r=>r.pass).length}`, '',
     '<b>Топ по очкам сезона</b>'];
   if (!rows.length) lines.push('Пока пусто.');
