@@ -1352,7 +1352,7 @@ function sellOne(roomId, opt){
   if(item.coffee) rm.eq.machine = Math.max(0, rm.eq.machine - 0.018*wear);
   if(card) rm.eq.terminal = Math.max(0, rm.eq.terminal - 0.007*wear*(roomId==='main' ? q.term/q.wear : 1));
   rm.eq.kkt = Math.max(0, rm.eq.kkt - 0.005*wear);
-  if(!HOOK.quiet){ if(S.c.liveDay!==S.day){ S.c.liveDay=S.day; S.c.liveServed=0; } S.c.liveServed=(S.c.liveServed||0)+1; }
+  if(szActivePlay()){ if(S.c.liveDay!==S.day){ S.c.liveDay=S.day; S.c.liveServed=0; } S.c.liveServed=(S.c.liveServed||0)+1; }
   addXp(1); taskProg('serve', 1); taskProg('earn', amount);
   if(opt.delivery) taskProg('delivery', 1);
   if(item.kitchen) taskProg('kitchen', 1);
@@ -1522,7 +1522,7 @@ function taskProg(kind, v, item){
     if(t.done || t.failed || t.kind !== kind) continue;
     if(kind==='sell' && t.item !== item) continue;
     t.prog += v;
-    if(t.prog >= t.goal){ t.prog = t.goal; t.done = true; income(t.reward); HOOK.toast('Задание выполнено: +'+fmtR(t.reward)); HOOK.sfx('level'); addXp(30); }
+    if(t.prog >= t.goal){ t.prog = t.goal; t.done = true; if(!szActivePlay()) t.seasonOffline = true; income(t.reward); HOOK.toast('Задание выполнено: +'+fmtR(t.reward)); HOOK.sfx('level'); addXp(30); }
   }
 }
 function fmtR(n){ n = Math.round(n); return (n<0?'−':'')+Math.abs(n).toLocaleString('ru-RU').replace(/ |,/g,' ')+' ₽'; }
@@ -3345,7 +3345,8 @@ function szArchive(z){
   S.szHist=(S.szHist||[]).concat(entry).slice(-12);
 }
 function szTier(z){ z = z || S.sz; return z ? Math.min(SZ_TIERS, Math.floor(z.sp / SZ_TIER)) : 0; }
-function szAdd(v, why){ if(!S) return; const z = szState(); const t0 = szTier(z); z.sp += v; const t1 = szTier(z); if(t1 > t0){ HOOK.toast('Сезон: ступень '+t1+'. Забери награду во вкладке «Сезон»'); HOOK.sfx('level'); HOOK.struct(); } }
+function szActivePlay(){ return !!S && !REP_OFF && !HOOK.quiet && !document.hidden && tg?.isActive !== false && navigator.onLine !== false; }
+function szAdd(v, why){ if(!szActivePlay()) return; const z = szState(); const t0 = szTier(z); z.sp += v; const t1 = szTier(z); if(t1 > t0){ HOOK.toast('Сезон: ступень '+t1+'. Забери награду во вкладке «Сезон»'); HOOK.sfx('level'); HOOK.struct(); } }
 function passOwned(id){ id = id || sezId(); return ((S.ent && S.ent.passes) || []).some(p=>p.season===id); }
 function dayBase(){ const h = (S.fin.hist||[]).slice(0,7).map(f=>f.rev||0); const avg = h.length ? h.reduce((a,b)=>a+b,0)/h.length : 0; return Math.max(50000, Math.round(avg*0.3/1000)*1000); }
 function szReward(track, n){ // n: 1..30
@@ -3420,7 +3421,12 @@ const _sellOne14 = sellOne;
 sellOne = function(roomId, opt){
   SALE_NEXT = true; let res;
   try{ res = _sellOne14(roomId, opt); } finally { SALE_NEXT = false; }
-  if(res && !res.fail){ const f = S.fin.today; f.byRoom = f.byRoom || {}; f.byRoom[roomId] = (f.byRoom[roomId]||0) + res.amount; if(!(opt && opt.delivery)) cashTick(roomId, res.amount, opt?.cashier); const z = szState(); z.acc = (z.acc||0) + 1; if(z.acc >= 40){ z.acc -= 40; szAdd(1, 'guests'); } }
+  if(res && !res.fail){ const f = S.fin.today; f.byRoom = f.byRoom || {}; f.byRoom[roomId] = (f.byRoom[roomId]||0) + res.amount; if(!(opt && opt.delivery)) cashTick(roomId, res.amount, opt?.cashier); }
+  if(res && !res.fail && szActivePlay()){
+    const z = szState();
+    z.acc = (z.acc||0) + 1;
+    if(z.acc >= 40){ z.acc -= 40; szAdd(1, 'guests'); }
+  }
   return res;
 };
 
@@ -3434,13 +3440,13 @@ closeDay = function(){
   passDaily();
   successPrice(f);
   tensionDecay();
-  if((f.guests||0) > 20 && (S.c.angry - (S.c._angryDay||0)) <= 0) szAdd(15, 'clean');
-  if(S.tasks && S.tasks.every(t=>t.done)) szAdd(20, 'tasks');
+  if(S.c.liveDay === S.day && (S.c.liveServed||0) > 20 && (S.c.angry - (S.c._angryDay||0)) <= 0) szAdd(15, 'clean');
+  if(S.tasks?.length && S.tasks.every(t=>t.done && !t.seasonOffline)) szAdd(20, 'tasks');
   INCOME_DEF = 'tasks'; try{ _closeDay14(); } finally { INCOME_DEF = null; }
   if(S.fin.today.open == null) S.fin.today.open = S.money;
 };
 const _midnight14 = midnight;
-midnight = function(){ _midnight14(); const z = szState(); const today = new Date(Date.now()+3*3600000).toISOString().slice(0,10); if(z.login !== today){ z.login = today; szAdd(25, 'login'); } };
+midnight = function(){ _midnight14(); if(!szActivePlay()) return; const z = szState(); const today = new Date(Date.now()+3*3600000).toISOString().slice(0,10); if(z.login !== today){ z.login = today; szAdd(25, 'login'); } };
 const _hourly14 = hourly;
 hourly = function(){ _hourly14(); pianoHour(); };
 
@@ -8368,7 +8374,7 @@ function renderSeason(p){
   const winterClass = winter ? ' winter-pass' : '';
   const end = new Date(sezEnd()+1); const left = Math.max(0, Math.ceil((end - Date.now())/86400000));
   const into = tier >= SZ_TIERS ? 100 : (z.sp % SZ_TIER) / SZ_TIER * 100;
-  p.appendChild(el(`<div class="card chalkboard sz-head${winterClass}"><div class="eyebrow">Сезон · осталось ${left} дн.</div><div class="t chalk">${esc(info.n)}</div><div class="d">${esc(info.d)}</div><div class="mood">Ступень <b class="num">${tier}</b> из ${SZ_TIERS} ${bar(into,winter?'#8ce2d0':'var(--caramel)')}<span class="num">${tier>=SZ_TIERS?'всё':Math.floor(z.sp%SZ_TIER)+'/'+SZ_TIER}</span></div><div class="d">Очки сезона: заход в игру за день +25, все задания дня +20, день без злых гостей +15, решённое событие +5, каждые 40 гостей +1, разборка на ковре +10.</div></div>`));
+  p.appendChild(el(`<div class="card chalkboard sz-head${winterClass}"><div class="eyebrow">Сезон · осталось ${left} дн.</div><div class="t chalk">${esc(info.n)}</div><div class="d">${esc(info.d)}</div><div class="mood">Ступень <b class="num">${tier}</b> из ${SZ_TIERS} ${bar(into,winter?'#8ce2d0':'var(--caramel)')}<span class="num">${tier>=SZ_TIERS?'всё':Math.floor(z.sp%SZ_TIER)+'/'+SZ_TIER}</span></div><div class="d">Очки сезона: заход в игру за день +25, все задания дня +20, день без злых гостей +15, решённое событие +5, каждые 40 гостей +1, разборка на ковре +10. Очки начисляются, пока игра открыта и есть связь.</div></div>`));
   const pc = el(`<div class="card sz-pass${own?' own':''}${winterClass}"><div class="row"><span class="t">${winter?'Зимний пропуск':'Пропуск сезона'}</span><span class="sp"></span>${own?'<span class="tag g">Активен</span>':''}</div><div class="d">${own?'Платные награды открыты, каждый день капают дивиденды инвестора.':'Открывает платную ветку: всё, что уже пройдено, забирается сразу.'}</div>
     <div class="sz-best">${(info.id==='2026-12'?[2,6,20,30,48,50]:[1,5,10,20,30,50]).map(n=>{ const rw = szReward('p', n); return `<div><b>${n}</b><span>${esc(rw.finalStyle ? INTERIORS[rw.finalStyle].n : rw.t)}</span></div>`; }).join('')}</div><div class="row wrap"></div></div>`);
   if(!own){const row=pc.querySelector('.row.wrap');row.appendChild(el('<div class="d">Пропуск можно купить в магазине, в разделе «Пропуск».</div>'));const b=el('<button class="btn">Перейти в магазин</button>');b.onclick=function(){openShop('pass');};row.appendChild(b);}
@@ -10147,7 +10153,7 @@ function decorGoneFix(){ if(!S || !S.decor || !S.decor.items) return; const gone
 
 /* сезон: очки за гостей и рутину ограничены в игровой день */
 const _szAdd25 = szAdd;
-szAdd = function(v, why){ if(!S) return; const z = szState();
+szAdd = function(v, why){ if(!szActivePlay()) return; const z = szState();
   if(why==='guests' || why==='clean' || why==='tasks' || why==='event' || why==='carpet'){
     if(z.dDay !== S.day){ z.dDay = S.day; z.dG = 0; z.dR = 0; }
     if(why==='guests'){ if(z.dG >= 25) return; z.dG += v; }
