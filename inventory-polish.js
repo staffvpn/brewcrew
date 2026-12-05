@@ -40,7 +40,7 @@ function renderStoredRewards(items,rewards){
     row.dataset.inventoryUid=String(it.uid);
     if(item){
       row.dataset.supplierInventory=it.item;
-      const placed=Object.values(BrewCrewSupplier.state().equipped).includes(it.item);
+      const placed=BrewCrewSupplier.placed(it.item);
       if(placed)row.append(button('Убрать',()=>{
         const result=BrewCrewSupplier.unequip(it.item);
         if(!result.ok)toast(result.error);
@@ -195,7 +195,7 @@ function renderBadges(section){
 }
 
 renderInv=function(p){
-  const supplier=BrewCrewSupplier.state();
+  BrewCrewSupplier.state();
   const root=n('section','bc-inventory'),tabs=n('nav','bc-inv-tabs');
   tabs.setAttribute('aria-label','Категории инвентаря');
   const sections=new Map();
@@ -217,9 +217,6 @@ renderInv=function(p){
   renderWinterCollection(items,rewards);
   if(!items.children.length)items.append(n('p','empty','Полученные предметы появятся здесь.'));
   if(!rewards.children.length)rewards.append(n('p','empty','Полученные награды появятся здесь.'));
-  const seals=n('div','card bc-inv-seals','Печати поставщика: '+supplier.seals);
-  seals.append(button('Выбрать предмет за печати',()=>BrewCrewSupplier.open(),'ghost'));
-  rewards.append(seals);
   renderBadges(sections.get('badges'));
   root.append(tabs,...sections.values());
   p.append(root);

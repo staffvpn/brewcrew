@@ -185,7 +185,9 @@ window.BrewCrewWinterLiving = (() => {
   function hallObstacles(state,layout){
     const obstacles=[];
     const tree=treeSpot(layout);
-    if(has(state,'tree'))obstacles.push({x:tree.x,y:tree.y-13});
+    if(has(state,'tree')){
+      obstacles.push({x:tree.x,y:tree.y-13},{x:tree.x,y:tree.y+8});
+    }
     if(has(state,'sled'))obstacles.push(sledSpot(tree));
     if(has(state,'ded')){
       const ded=dedSpot(layout);
@@ -201,7 +203,7 @@ window.BrewCrewWinterLiving = (() => {
     if(has(state,'sled'))items.push({y:sled.y,f:()=>pose(ctx,'sled',sled.x,sled.y,49,32)});
     if(has(state,'tree')){
       const {x,y}=tree;
-      items.push({y:y-32,f:()=>drawTree(ctx,state,x,y,w.tree.fall,now)});
+      items.push({y,f:()=>drawTree(ctx,state,x,y,w.tree.fall,now)});
     }
     if(has(state,'husky')){
       const dog=w.husky;
@@ -222,7 +224,7 @@ window.BrewCrewWinterLiving = (() => {
     if(layout.open&&has(state,'ded')){
       const d=w.ded;
       Object.assign(d,dedSpot(layout));
-      items.push({y:d.y-9,f:()=>{
+      items.push({y:d.y,f:()=>{
         layout.drawDedChair(d.x+3,d.y-5);
         const smoking=d.smoke>0;
         const frame=smoking?Math.floor((12-d.smoke)*5):Math.min(8,Math.floor((d.time%10)*5));

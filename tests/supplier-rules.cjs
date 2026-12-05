@@ -1,14 +1,41 @@
-const assert=require('node:assert/strict'),R=require('../supplier-rules.js');
-assert.equal(R.items.length,19);assert.equal(R.rewards.length,29);assert.equal(new Set(R.rewards.map(i=>i.id)).size,29);
-for(const t of R.tiers){assert.equal(t.weights.reduce((a,b)=>a+b),100);assert(t.pool.every(id=>R.rewards.some(i=>i.id===id)));const counts=[0,0,0,0,0];for(let n=0;n<10000;n++){counts[R.pick(t,0,(n+.5)/10000,.5).rarity]++;assert(R.pick(t,10,(n+.5)/10000,.5).rarity>=2);}assert.deepEqual(counts,t.weights.map(w=>w*100));assert(Math.abs(t.pool.reduce((sum,id)=>sum+R.probability(t,0,R.rewards.find(i=>i.id===id)),0)-100)<1e-9);
- const types={item:0,cash:0,xp:0};for(let n=0;n<1000;n++)types[R.pick(t,0,.5,.5,(n+.5)/1000).kind]++;assert.deepEqual(types,{item:700,cash:200,xp:100});for(const k of ['cash','xp']){const r=R.pick(t,0,0,.5,k==='cash'?.75:.95);assert(R.value(r,t)>0);}assert.throws(()=>R.pick(t,0,1,.5));}
-const s=R.fresh();assert.equal(R.unlocked(R.tiers[1],s,false),false);s.seconds=20*3600;assert.equal(R.unlocked(R.tiers[2],s,false),false);assert.equal(R.unlocked(R.tiers[2],s,true),true);
-for(const cat of ['donate','admin','promo','pass','refunds','misc','credit','supplier'])R.account(s,100000,cat);assert.equal(s.earned,0);R.account(s,1200,'sales');R.account(s,100,'tips');assert.equal(s.earned,1300);R.account(s,-300,'wages');assert.equal(s.earned,1000);R.account(s,-5000,'tax');assert.equal(s.earned,0);
-for(const item of R.items){assert.equal(R.award(s,item,{at:1,id:item.id,tier:'first',cost:0}).duplicate,false);const n=s.seals;assert.equal(R.award(s,item,{at:2,id:item.id+'-repeat',tier:'first',cost:0}).seals,R.rarities[item.rarity].seals);assert.equal(s.seals,n+R.rarities[item.rarity].seals);}for(const i of R.rewards.filter(i=>i.kind!=='item')){assert.equal(R.award(s,i,{at:1,tier:'first'}).duplicate,false);assert.equal(s.owned[i.id],undefined);}assert.equal(Object.keys(s.owned).length,19);
-assert.deepEqual(R.tiers.map(t=>t.cups),[60,140,300]);
-R.sale(s,59);assert.deepEqual(s.gifts.first,{progress:59,tickets:0});R.sale(s,1);assert.deepEqual(s.gifts.first,{progress:0,tickets:1});R.sale(s,80);assert.deepEqual(s.gifts.hall,{progress:0,tickets:1});assert.deepEqual(s.gifts.author,{progress:140,tickets:0});R.sale(s,160);assert.deepEqual(s.gifts,{first:{progress:0,tickets:5},hall:{progress:20,tickets:2},author:{progress:0,tickets:1}});
-const before=JSON.stringify(s.gifts);for(const n of [NaN,-1,1.5,Infinity])R.sale(s,n);assert.equal(JSON.stringify(s.gifts),before);
-const old={...R.fresh(),version:2,giftProgress:59,giftTickets:4,owned:{cups:{at:10}},seals:17};delete old.gifts;R.migrate(old);assert.equal(old.version,3);assert.deepEqual(old.gifts.first,{progress:59,tickets:4});assert.deepEqual(old.gifts.hall,{progress:0,tickets:0});assert.equal(old.seals,17);assert(old.owned.cups);R.migrate(old);assert.equal(old.gifts.first.tickets,4);
-console.log('PASS supplier v3: prize odds, guarantees, budgets and duplicate rewards; independent 60/140/300-cup goals, typed tickets and idempotent legacy migration.');
+const assert=require('node:assert/strict');
+const R=require('../supplier-rules.js');
 
-for(const t of R.tiers)for(const i of R.items){const price=R.resale(i,t);assert(price>0&&price<t.cost);}
+assert.equal(new Set(R.rewards.map(i=>i.id)).size,R.rewards.length);
+assert.deepEqual(R.tiers.map(t=>t.cups),[60,140,300]);
+for(const tier of R.tiers){
+  assert.equal(tier.weights.reduce((a,b)=>a+b,0),100);
+  assert(!('cost' in tier));
+  const counts=[0,0,0,0,0];
+  for(let n=0;n<10000;n++){
+    const reward=R.pick(tier,(n+.5)/10000,.5,.1);
+    assert(tier.pool.includes(reward.id)&&!reward.archived);
+    assert.equal(reward.kind,'item');
+    counts[reward.rarity]++;
+  }
+  assert.deepEqual(counts,tier.weights.map(w=>w*100));
+  assert.equal(R.pick(tier,.2,.5,.75).kind,'cash');
+  assert.equal(R.pick(tier,.2,.5,.95).kind,'xp');
+  assert.equal(R.pick(tier,.2,.5,.1,()=>true).kind,'cash','Owned stock must fall back to small rewards');
+}
+const legendary=R.items.filter(i=>R.tiers[2].pool.includes(i.id)&&i.rarity===4).map(i=>i.id).sort();
+assert.deepEqual(legendary,['machine','royalgrinder']);
+assert(R.tiers[0].pool.includes('shop-owl')&&R.tiers[2].pool.includes('shop-riviera'));
+assert.throws(()=>R.pick(R.tiers[0],1,.5,.5));
+
+const s=R.fresh();
+R.sale(s,59);assert.deepEqual(s.gifts.first,{progress:59,tickets:0});
+R.sale(s,1);assert.deepEqual(s.gifts.first,{progress:0,tickets:1});
+R.sale(s,80);assert.deepEqual(s.gifts.hall,{progress:0,tickets:1});
+R.sale(s,160);
+assert.deepEqual(s.gifts,{first:{progress:0,tickets:5},hall:{progress:20,tickets:2},author:{progress:0,tickets:1}});
+const before=JSON.stringify(s.gifts);
+for(const n of [NaN,-1,1.5,Infinity])R.sale(s,n);
+assert.equal(JSON.stringify(s.gifts),before);
+const old={...R.fresh(),version:2,giftProgress:59,giftTickets:4,owned:{cups:{at:10}},seals:17};
+delete old.gifts;R.migrate(old);
+assert.equal(old.version,4);
+assert.deepEqual(old.gifts.first,{progress:59,tickets:4});
+assert(old.owned.cups);
+R.migrate(old);assert.equal(old.gifts.first.tickets,4);
+console.log('PASS supplier: cup thresholds, current drop table, legendary equipment, duplicate fallback and legacy migration.');

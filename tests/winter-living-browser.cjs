@@ -28,6 +28,7 @@ async function main(){
         }
         const key=image.src?.match(/\/img\/w26\/living\/([^/.]+)\.png(?:\?|$)/)?.[1];
         if(key&&this.canvas.id==='cv'){
+          window.winterDepthProbe?.push(key);
           const entry=winterDraws[key]||(winterDraws[key]={frames:[],rows:[],h:0});
           if(!entry.frames.includes(args[0]))entry.frames.push(args[0]);
           if(!entry.rows.includes(args[1]))entry.rows.push(args[1]);
@@ -181,6 +182,25 @@ async function main(){
     });
     assert(contrast.checked>200&&contrast.stylesLink&&contrast.locked,JSON.stringify(contrast));
     assert.deepEqual(contrast.low,[]);
+    const depth=await page.evaluate(()=>{
+      const live=BrewCrewWinterLiving;
+      const targets=W26POS();
+      const layout={width:W26Width(),height:H,open:true,queueX:QUEUE_X,queueY:QUEUE_Y,window:W26Window(),drawDedChair(){},drawDedTable(){}};
+      const probes=[targets.yeti,targets.pen],saved=probes.map(({x,y})=>({x,y}));
+      for(const actor of probes){actor.x=layout.width/2;actor.y=layout.height-30;}
+      const items=[];
+      live.indoors(ctx,S,rt('main'),layout,items,performance.now()/1000);
+      window.winterDepthProbe=[];
+      try{
+        for(const item of items.sort((a,b)=>a.y-b.y))item.f();
+        return window.winterDepthProbe.filter(key=>['tree','penguin','yeti'].includes(key));
+      }finally{
+        window.winterDepthProbe=null;
+        probes.forEach((actor,i)=>Object.assign(actor,saved[i]));
+      }
+    });
+    assert.equal(depth.at(-1),'tree');
+    assert(depth.includes('yeti')&&depth.includes('penguin'));
     const signSnow=await page.evaluate(()=>{
       const surface=document.createElement('canvas');
       surface.width=300;surface.height=45;
