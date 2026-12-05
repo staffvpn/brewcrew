@@ -1,4 +1,5 @@
 import {seasonBoostError} from '../_purchases.js';
+import {reserveSeasonLevel,seasonLevelLockKey,seasonLevelUsedKey} from '../_season-levels.js';
 import {paymentPayload} from '../_payment.js';
 // POST /tg/webhook — сюда Telegram присылает сообщения боту. Команды: /start, /admin (только для админов).
 import { ADMINS, json, mskDay, tgApi, SHOP, dispatchReminders, parseRef, bindReferrer, GIFTABLE, sezId } from '../_lib.js';
@@ -27,6 +28,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
         // Pre-issued legacy pass bundles remain payable, including existing gift invoices.
         if(p&&(!p.g||((GIFTABLE(p.i)||p.n&&(SHOP[p.i].currency==='GAME'||p.i==='pass15'))&&p.g!==p.u))){
           error=null;
+          if(p.i==='pass_level') error=await reserveSeasonLevel(env,p,q.id,Date.now());
           if(p.i==='pass_boost15'){
             const now=Date.now(),season=sezId(now);
             error=sezId(p.seasonAt)===season?await seasonBoostError(env,p.u,now):'Счёт относится к завершённому сезону.';
@@ -59,7 +61,22 @@ export async function onRequestPost({ request, env, waitUntil }) {
     const item=pl.i,gift=Number(pl.g)||0,owner=gift||msg.from.id,now=Date.now();
     if(gift&&!GIFTABLE(item)&&!(pl.n&&(SHOP[item].currency==='GAME'||item==='pass15')))return json({ok:false},400);
     const exp=item==='sub_owner'?(p.subscription_expiration_date?p.subscription_expiration_date*1000:now+30*86400000):null;
-    const writes=[env.DB.prepare('INSERT OR IGNORE INTO purchases (charge_id,tg_id,item,stars,created_at,expires_at,gift_from) VALUES (?1,?2,?3,?4,?5,?6,?7)').bind(p.telegram_payment_charge_id,owner,item,p.total_amount,pl.seasonAt??now,exp,gift?msg.from.id:null)];
+    const columns='(charge_id,tg_id,item,stars,created_at,expires_at,gift_from)';
+    const receipt=[p.telegram_payment_charge_id,owner,item,p.total_amount,pl.seasonAt??now,exp,gift?msg.from.id:null];
+    const writes=[];
+    if(item==='pass_level'){
+      const used=seasonLevelUsedKey(pl.n);
+      writes.push(env.DB.prepare(`INSERT OR IGNORE INTO purchases ${columns}
+        SELECT ?1,?2,?3,?4,?5,?6,?7 WHERE NOT EXISTS (SELECT 1 FROM cache WHERE key=?8)`).bind(...receipt,used));
+      writes.push(env.DB.prepare('INSERT INTO cache(key,val,at) SELECT ?1,?2,?3 WHERE changes()=1')
+        .bind('pass_level_receipt_'+p.telegram_payment_charge_id,String(pl.levelPoints),now));
+      writes.push(env.DB.prepare('INSERT INTO cache(key,val,at) SELECT ?1,?2,?3 WHERE changes()=1')
+        .bind(used,p.telegram_payment_charge_id,now));
+      writes.push(env.DB.prepare('DELETE FROM cache WHERE key=?1 AND substr(val,1,?2)=?3')
+        .bind(seasonLevelLockKey(sezId(pl.seasonAt),owner),pl.n.length+1,pl.n+':'));
+    }else{
+      writes.push(env.DB.prepare(`INSERT OR IGNORE INTO purchases ${columns} VALUES (?1,?2,?3,?4,?5,?6,?7)`).bind(...receipt));
+    }
     if(SHOP[item].cash)writes.push(env.DB.prepare("INSERT INTO admin_ops (tg_id,op,amount,text,created_at,by_admin) SELECT ?1,?2,?3,?4,?5,0 WHERE changes()=1").bind(owner,pl.fixedCash?'give':'cash',pl.fixedCash||SHOP[item].cash,(pl.fixedCash?'Stars · ':'')+SHOP[item].title,now));
     const result=await env.DB.batch(writes);if(result[0]?.meta?.changes===0)return json({ok:true});
     if(gift){

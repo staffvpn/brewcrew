@@ -4,8 +4,24 @@ import {TEST_UPGRADES} from './_test-catalog.js';
 export const ASSET_GROUPS={interior:'Оформление',equipment:'Оборудование',premium:'Пропуск и покупки',resources:'Ресурсы',staff:'Сотрудники',inventory:'Инвентарь',upgrades:'Улучшения',badges:'Значки',features:'Возможности'};
 const group=p=>['mach','grind','terminal','room'].includes(p.category)?'equipment':p.category?'interior':'premium';
 const hidden=/^frame_(fire|bulbs|spark|aurora|cat)$/;
-export const ADMIN_ASSETS=Object.entries(SHOP).filter(([k,p])=>!hidden.test(k)&&!p.cash&&k!=='rename').map(([id,p])=>({id,kind:'product',title:p.title,group:group(p)}));
-for(const [id,title]of [['first','Утренний завоз'],['hall','Барная поставка'],['author','Поставка шефа']])ADMIN_ASSETS.push({id,kind:'supplier',title:'Открытия: '+title,max:1000000,group:'inventory'});
+export const ADMIN_ASSETS=Object.entries(SHOP).filter(([k,p])=>!hidden.test(k)&&!p.cash&&!p.archived&&!p.dynamicPrice&&k!=='rename').map(([id,p])=>({id,kind:'product',title:p.title,group:group(p)}));
+ADMIN_ASSETS.push({id:'cups',kind:'supplier',title:'Стаканы для мешков поставщиков',max:1000000,group:'inventory'});
+const winterTitles={
+ tree:'Ёлка',wgarland:'Хвойная гирлянда',balls:'Шары на ёлку',frost:'Иней на стёклах',samovar:'Самовар',
+ cuptoys:'Кофейные игрушки',ded:'Дед в тулупе',sled:'Санки',star:'Звезда на ёлку',clock:'Куранты',
+ lights:'Бегущие огни',penguin:'Пингвин-курьер',snowball:'Снежки',cat:'Кот на подоконнике',gifts:'Подарки под ёлкой',
+ yeti:'Йети-стажёр',signDrift:'Вывеска «С сугробом»',cocoa:'Какао с зефиром',husky:'Хаски у кассы',
+ aurora:'Северное сияние',frostDeep:'Заледеневшее стекло',candles:'Свечи на столиках',signIce:'Вывеска «Ледяная»',
+ bean:'Золотое зерно',icemachine:'Ледяная кофемашина',grand:'Интерьер «Зимний гранд»',
+};
+ASSET_GROUPS.winter='Новогодняя запара';
+export const WINTER_REWARD_IDS=Object.keys(winterTitles).map(id=>'winter_'+id);
+for(const [id,title] of Object.entries(winterTitles))
+ ADMIN_ASSETS.push({id:'winter_'+id,kind:'reward',title,group:'winter'});
+
+for(const [id,title] of Object.entries({machine:'Кофемашина «Медный мастер»',royalgrinder:'Кофемолка «Изумрудный монарх»',
+ 'cassette-cat':'Кот на кассете',terrarium:'Оранжерея в миниатюре','neon-moon':'Неон «Кофе после полуночи»'}))
+ ADMIN_ASSETS.push({id,kind:'supplieritem',title,group:'inventory'});
 ADMIN_ASSETS.push({id:'newbadge',kind:'badgegift',title:'Выдать новый значок',group:'badges'});
 for(const level of [10,20,30])ADMIN_ASSETS.push({id:'legend'+level,kind:'staffgift',title:'Выдать легенду '+level+' уровня',group:'staff'});
 for(const[id,title]of [['giftcash','Сертификат на 50 000 ₽'],['giftxp','Сертификат на 500 опыта'],['giftboost','Бонус: гостей +15% на сутки']])ADMIN_ASSETS.push({id,kind:'consumable',title,group:'inventory'});

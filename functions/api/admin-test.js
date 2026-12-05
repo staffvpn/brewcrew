@@ -43,7 +43,7 @@ export async function onRequestPost({ request, env }) {
     return json({ ok: true, adminTest: true, grant: { kind: 'upgrade', id: body.id, count: body.count } });
   }
   if (body.kind === 'premium') {
-    if (typeof body.item !== 'string' || !Object.hasOwn(SHOP, body.item)) return json({ ok: false, error: 'unknown item' }, 400);
+    if (typeof body.item !== 'string' || !Object.hasOwn(SHOP, body.item) || SHOP[body.item].dynamicPrice) return json({ ok: false, error: 'unknown item' }, 400);
     if (!env.DB) return json({ ok: false, error: 'not configured' }, 503);
     return json({ ok: true, adminTest: true, grant: { kind: 'premium', item: body.item }, entitlements: await grantPremium(env, user.id, body.item) });
   }

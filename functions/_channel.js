@@ -124,14 +124,11 @@ export async function channelTick(env, origin) {
         }
         const ok = true; // итоги сезона без поста в канал: значки и легенды приходят в игру
         await mark(env, skey, ok); return; } }
-    // Елизавета из «кофеРУинер»: пост и рассылка в момент запуска
     if (await feedTick(env, origin)) return;
-    if (await lizaTick(env, origin)) return;
     if (await officePostTick(env, origin)) return;
     if (await goalPushTick(env, origin)) return;
     if (await goal2PostTick(env, origin)) return;
     if (await winterPostTick(env, origin)) return;
-    if (await leraPostTick(env, origin)) return;
     if (await giftsPostTick(env, origin)) return;
     // особый гость недели: анонс в четверг, рассылка в пятницу, итоги в субботу
     if (await bossTick(env, origin)) return;
@@ -358,47 +355,6 @@ async function giftsPostTick(env, origin) {
   await mark(env, 'gifts_1119', ok); return true;
 }
 // анонс Никиты с баннером: один пост (19.11.2026)
-// запуск Леры: один пост в канал (17.11.2026)
-async function leraPostTick(env, origin) {
-  if (await posted(env, 'lera_post')) return false;
-  const ok = await post(env, origin, 'lera_banner.jpg', [
-    "<b>В Brew Crew пришла Лера</b>",
-    "",
-    "Новый особый гость: Лера, миксолог кофейни «Просвет». Ходит с фоксом, пьёт эспрессо в два глотка и говорит коротко.",
-    "",
-    "Лера заглянет к тебе пять раз, раз в 2–3 игровых дня:",
-    "— <b>Знакомство.</b> Закажет двойной эспрессо и честно скажет, что с ним не так.",
-    "— <b>Слои.</b> Зайдёт за стойку и покажет бариста, как налить эспрессо поверх тоника.",
-    "— <b>Лёд и пена.</b> Принесёт томатно-огуречный лёд, поставит план на день и вечером проверит.",
-    "— <b>Стажировка.</b> Заберёт бариста на день в «Просвет». Вернётся уровнем выше.",
-    "— <b>Яблоко дьявола.</b> Соберёт свой фирменный напиток и оставит рецепт.",
-    "",
-    "«Яблоко дьявола» остаётся в меню навсегда, 690 ₽. Томатный тоник, земляничный соус, томатно-огуречный лёд, эспрессо, земляничная пена с болгарским перцем и чипс из бекона. Без алкоголя.",
-    "",
-    "Карточка Леры в «Особых гостях», её канал: t.me/spartgallery",
-    "",
-    "Лера придёт сама. Держи кофейню открытой."
-  ].join('\n'));
-  await mark(env, 'lera_post', ok); return true;
-}
-// запуск Елизаветы: один пост в канал и одно сообщение игрокам
-const LIZA_AT = Date.parse('2026-11-05T18:00:00+03:00');
-async function lizaTick(env, origin) {
-  if (Date.now() < LIZA_AT) return false;
-  if (!(await posted(env, 'liza_post'))) {
-    const ok = await post(env, origin, 'liza_card.png', ['<b>В районе новая гостья: Елизавета из «кофеРУинер»</b>', '', 'Она ходит по кофейням с котом на плече и пишет обзоры. Смешные, честные и добрые. У каждой кофейни свой: она смотрит, какая вы, а не сколько вы потратили.', '', 'Пять визитов, раз в три дня. Между визитами можно что-то поменять и поднять оценку. После пятого — личный значок по типу вашей кофейни.', '', 'Её канал: <a href="https://t.me/eve_channel777">кофеРУинер</a>'].join('\n'));
-    await mark(env, 'liza_post', ok); return true;
-  }
-  const k = 'liza_bc'; const st = await posted(env, k); if (st && st.info === 'done') return false;
-  const after = st ? Number(st.info) || 0 : 0;
-  const rows = (await env.DB.prepare('SELECT tg_id FROM players WHERE tg_id > ?1 AND COALESCE(banned,0) = 0 AND level >= 2 ORDER BY tg_id LIMIT 25').bind(after).all()).results || [];
-  if (!rows.length) { await env.DB.prepare('INSERT OR REPLACE INTO posts (key, at, ok, info) VALUES (?1, ?2, 1, ?3)').bind(k, Date.now() - 3 * 60000, 'done').run(); return false; }
-  const bot = await getBot(env); const app = bot ? `https://t.me/${bot.username}${env.APP_SHORT ? '/' + env.APP_SHORT : ''}?${env.APP_SHORT ? 'startapp' : 'start'}=liza` : origin;
-  for (const r of rows) { try { await tgApi(env, 'sendMessage', { chat_id: r.tg_id, text: '<b>Елизавета из «кофеРУинер» вышла в район</b>\n\nСкоро она зайдёт и к тебе с котом на плече и напишет обзор твоей кофейни. У каждого он свой.', parse_mode: 'HTML', reply_markup: { inline_keyboard: [[{ text: 'Открыть кофейню', url: app }], [{ text: 'Канал кофеРУинер', url: 'https://t.me/eve_channel777' }]] } }); } catch {} }
-  await env.DB.prepare('INSERT OR REPLACE INTO posts (key, at, ok, info) VALUES (?1, ?2, 1, ?3)').bind(k, Date.now() - 3 * 60000, String(rows[rows.length - 1].tg_id)).run();
-  return false;
-}
-
 // раз в день в 21:00 по Москве: три самые крупные дуэли за день, только если ставки по-настоящему большие
 const DIGEST_MIN_STAKE = 200000;
 async function duelDigest(env, origin) {

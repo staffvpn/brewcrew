@@ -5,7 +5,7 @@ const { acceptLegal } = require('./legal-fixture.cjs');
 async function check(browser) {
   const page = await browser.newPage({ignoreHTTPSErrors:true,viewport:{width:390,height:844}});
   const errors = [], invoices = [];
-  let passes = [];
+  let passes = [], credits = 0;
   page.on('pageerror',error=>errors.push(error.message));
   try {
     await page.clock.setFixedTime(new Date('2026-12-10T12:00:00+03:00'));
@@ -22,7 +22,7 @@ async function check(browser) {
       if(isInvoice)invoices.push(route.request().postDataJSON());
       return route.fulfill({contentType:'application/json',body:JSON.stringify(isInvoice?
         {ok:true,link:'https://t.me/fixture-pass'}:
-        {ok:true,exists:false,adminTest:false,ops:[],maint:{on:false},interiors:[],skins:[],passes,frames:[],extras:[],lux:[],top:[]})});
+        {ok:true,exists:false,adminTest:false,ops:[],maint:{on:false},interiors:[],skins:[],passes,seasonCredits:{season:'2026-12',points:credits},frames:[],extras:[],lux:[],top:[]})});
     });
     await page.goto(process.env.BC_TEST_URL||'http://127.0.0.1:8797/');
     await page.locator('#own').fill('Зимний тест');
@@ -70,6 +70,21 @@ async function check(browser) {
       assert.equal(probe.online[1],0);
     }
 
+    const rush = await page.evaluate(()=>{
+      const previousQuiet=HOOK.quiet;
+      S.isOpen=true; S.closedUntil=0;
+      const ratio=(level,minute)=>{
+        S.level=level; S.gm=minute;
+        HOOK.quiet=false;
+        const live=stats('main').lambda;
+        HOOK.quiet=true;
+        return live/stats('main').lambda;
+      };
+      try{return [ratio(4,720),ratio(4,1080),ratio(4,900),ratio(3,720)];}
+      finally{HOOK.quiet=previousQuiet;}
+    });
+    assert.deepEqual(rush.map(n=>Math.round(n*100)),[125,125,100,100]);
+
     await page.evaluate(()=>{
       while(modals.length)closeModal();
       S.isOpen=false;
@@ -90,20 +105,31 @@ async function check(browser) {
       assert.equal(invoices.at(-1).shopVersion,2);
       assert.equal(await page.evaluate(()=>passOwned()),previousOwnership);
     }
-    await buy('pass',499,false);
+    await buy('pass',500,false);
     passes=[{id:'paid-pass',season:'2026-12',plus:0}];
     await page.evaluate(()=>{purchaseCallback('paid');delete window.purchaseCallback;});
     await page.waitForFunction(()=>passOwned()&&szState().claimed.p.length===2);
-    await page.evaluate(()=>{while(modals.length)closeModal();openShop('pass');});
-    assert.equal(await page.locator('[data-bc-sku="pass_boost15"] .gift').count(),0);
-    await buy('pass_boost15',500,true);
-    passes.push({id:'boost15:2026-12',season:'2026-12',plus:15,upgrade:true});
+    await page.evaluate(()=>{
+      while(modals.length)closeModal();
+      szState().sp=440;
+      openSheet('hall','season');
+    });
+    const upgrade=page.locator('.sz-next-level');
+    assert.match(await upgrade.innerText(),/До неё 40 оч\./);
+    assert.match(await upgrade.innerText(),/Купить ступень · 4/);
+    if(process.env.BC_SEASON_SCREENSHOT)await page.screenshot({path:process.env.BC_SEASON_SCREENSHOT});
+    await upgrade.getByRole('button',{name:/Купить ступень/}).click();
+    await page.waitForFunction(()=>typeof purchaseCallback==='function');
+    assert.deepEqual(invoices.at(-1),{initData:'fixture',item:'pass_level',season:'2026-12',earned:440,level:3,points:40,stars:4,shopVersion:2});
+    assert.equal(await page.evaluate(()=>szTier()),2);
+    credits=40;
     await page.evaluate(()=>purchaseCallback('paid'));
-    await page.waitForFunction(()=>szState().claimed.p.length===17);
-    assert.deepEqual(await page.evaluate(()=>[sezId(),szState().sp,szState().claimed.p.length]),['2026-12',17*160,17]);
+    await page.waitForFunction(()=>szTier()===3);
+    assert.deepEqual(await page.evaluate(()=>[sezId(),szState().sp,szState().paid,szTier(),szState().claimed.p.length]),['2026-12',440,40,3,2]);
+    await upgrade.getByRole('button',{name:/Купить ступень · 14/}).waitFor();
     await page.reload();
     await page.waitForFunction(()=>S&&passOwned()&&BrewCrewSaves.canWrite());
-    assert.deepEqual(await page.evaluate(()=>[szState().sp,szState().claimed.p.length]),[17*160,17]);
+    assert.deepEqual(await page.evaluate(()=>[szState().sp,szState().paid,szTier()]),[440,40,3]);
     assert.equal(invoices.length,2);
     assert.deepEqual(errors,[]);
   } finally {await page.close();}
@@ -113,5 +139,5 @@ async function check(browser) {
   const browser=await chromium.launch({executablePath:'/usr/bin/chromium',headless:true,args:['--no-sandbox']});
   try {await check(browser);}
   finally {await browser.close();}
-  console.log('PASS season: offline and background sales excluded; online progress, pass followed by separate paid upgrade, additional tiers and reload.');
+  console.log('PASS season: offline and background sales excluded; online progress, individual discounted tier, premium access separated, points preserved across reload.');
 })().catch(error=>{console.error(error);process.exit(1);});

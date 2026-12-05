@@ -9,6 +9,7 @@ import {purchaseState} from '../functions/_purchases.js';
 import {adminCallback,adminInput,adminCommand,opsFor} from '../functions/_admin.js';
 import {adminMarkup,plainAdmin} from '../functions/_admin-ui.js';
 import {ADMINS,sezBounds,sezId} from '../functions/_lib.js';
+import {nextSeasonLevel} from '../functions/_season-levels.js';
 import {statsText} from '../functions/_stats.js';
 const sql=new DatabaseSync(':memory:');sql.exec(`CREATE TABLE players(tg_id INTEGER PRIMARY KEY,cafe TEXT,first_name TEXT,username TEXT,money INTEGER DEFAULT 1000,level INTEGER DEFAULT 5,last_seen INTEGER DEFAULT 0,banned INTEGER DEFAULT 0,created_at INTEGER DEFAULT 0,referrer INTEGER,ref_paid INTEGER DEFAULT 0);CREATE TABLE cache(key TEXT PRIMARY KEY,val TEXT,at INTEGER);CREATE TABLE admin_ops(id INTEGER PRIMARY KEY AUTOINCREMENT,tg_id INTEGER,op TEXT,amount INTEGER,text TEXT,created_at INTEGER,by_admin INTEGER,applied_at INTEGER);CREATE TABLE purchases(charge_id TEXT PRIMARY KEY,tg_id INTEGER,item TEXT,stars INTEGER,created_at INTEGER,expires_at INTEGER,refunded INTEGER DEFAULT 0);CREATE TABLE admin_state(tg_id INTEGER PRIMARY KEY,mode TEXT,data TEXT,chat INTEGER,msg_id INTEGER,at INTEGER);INSERT INTO players(tg_id,cafe,first_name,username)VALUES(100,'ЁЖИК КОФЕ','Анна','anna'),(101,'Другая','Олег','oleg');`);
 const DB={prepare(q){let a=[];return{bind(...b){a=b;return this;},async all(){return{results:sql.prepare(q).all(...a)};},async first(){return sql.prepare(q).get(...a)||null;},async run(){const r=sql.prepare(q).run(...a);return{meta:{changes:Number(r.changes)}};}};},async batch(xs){sql.exec('BEGIN');try{const r=[];for(const x of xs)r.push(await x.run());sql.exec('COMMIT');return r;}catch(e){sql.exec('ROLLBACK');throw e;}}};
@@ -36,8 +37,23 @@ await cb('p:find');await adminInput(env,ADMINS[0],ADMINS[0],91,'ЕЖИК');
 assert(calls.filter(c=>c.method==='editMessageText').at(-1).body.text.includes('ЁЖИК КОФЕ'));
 
 assert.equal((await opsFor(env,100)).filter(o=>o.op==='manage').length,0,'old clients must never acknowledge unsupported commands');assert((await opsFor(env,100,true)).some(o=>o.op==='manage'));
-for(const id of ['first','hall','author']){assert(validateAssetAction({kind:'supplier',id,action:'give',amount:123}));assert.equal(validateAssetAction({kind:'supplier',id,action:'give',amount:1.5}),null);await change({kind:'supplier',id,action:'give',amount:123});}assert.equal((await assetEntries(env,100,'inventory')).filter(a=>a.kind==='supplier').length,3);
-assert(!(await opsFor(env,100,1)).some(o=>{try{return JSON.parse(o.text).kind==='supplier';}catch{return false;}}));assert.equal((await opsFor(env,100,2)).filter(o=>{try{return JSON.parse(o.text).kind==='supplier';}catch{return false;}}).length,3);
+const cups={kind:'supplier',id:'cups',action:'give',amount:123};
+assert(validateAssetAction(cups));
+assert.equal(validateAssetAction({...cups,amount:1.5}),null);
+assert.equal(validateAssetAction({...cups,id:'first'}),null);
+await change(cups);
+const winter={kind:'reward',id:'winter_icemachine',action:'give'};
+assert((await assetEntries(env,100,'winter')).some(item=>item.id===winter.id));
+assert.equal(validateAssetAction({...winter,id:'winter_fireplace'}),null);
+assert.equal(validateAssetAction({kind:'product',id:'pass_boost15',action:'give'}),null);
+await change(winter);
+assert((await purchaseState(env,100)).rewards.includes(winter.id));
+await change({...winter,action:'take'});
+assert(!(await purchaseState(env,100)).rewards.includes(winter.id));
+assert((await purchaseState(env,100)).blocked.includes(winter.id));
+function newManagement(ops){return ops.filter(o=>o.op==='manage'&&(/"id":"(?:winter_|cups)/).test(o.text));}
+assert.equal(newManagement(await opsFor(env,100,2)).length,0);
+assert.equal(newManagement(await opsFor(env,100,3)).length,3);
 console.log('PASS: admin-only asset changes, typed validation, exact confirmation, replay protection, queue/audit, no fake refunds, revocation and regrant survive receipts, private inventory filtering, catalogue pagination and Telegram icons.');
 
 const messagePanel=()=>calls.filter(c=>c.method==='editMessageText').at(-1).body;
@@ -143,8 +159,8 @@ try {
     params.set('hash',createHmac('sha256',key).update(data).digest('hex'));
     return params.toString();
   }
-  async function getInvoice(item,uid=100,gift=0){
-    const req=new Request('https://test/api/invoice',{method:'POST',body:JSON.stringify({initData:signed(uid),shopVersion:2,item,gift})});
+  async function getInvoice(item,uid=100,gift=0,progress={}){
+    const req=new Request('https://test/api/invoice',{method:'POST',body:JSON.stringify({initData:signed(uid),shopVersion:2,item,gift,...progress})});
     return invoice({env,request:req});
   }
   const callback=async update=>webhook({env,request:new Request('https://test/tg/webhook',{
@@ -154,28 +170,63 @@ try {
     await callback({pre_checkout_query:{id,from:{id:100},...payment}});
     return calls.filter(c=>c.method==='answerPreCheckoutQuery').at(-1).body.ok;
   };
-  assert.equal((await getInvoice('pass_boost15')).status,409,'Blocked or expired base pass cannot activate boost');
-  assert.equal((await getInvoice('pass_boost15',101)).status,409,'Legacy bundle already included 15 tiers');
-  assert.equal((await getInvoice('pass15')).status,400,'No new bundled invoices');
+  const lastInvoice=()=>calls.filter(c=>c.method==='createInvoiceLink').at(-1).body;
+  const progress=(earned,paid=0)=>({season:'2026-12',earned,...nextSeasonLevel(earned+paid)});
+  const success=payment=>callback({message:{from:{id:100},chat:{id:100},successful_payment:payment}});
+  const paymentFor=(quote,id)=>({invoice_payload:quote.payload,currency:'XTR',total_amount:quote.prices[0].amount,telegram_payment_charge_id:id});
+
+  assert.equal(Array.from({length:50},(_,i)=>nextSeasonLevel(160*i).stars).reduce((a,b)=>a+b),700);
+  assert.deepEqual(nextSeasonLevel(319),{level:2,points:1,stars:1});
+  assert.equal(nextSeasonLevel(8000),null);
+  assert.equal((await getInvoice('pass')).status,200);
+  assert.equal(lastInvoice().prices[0].amount,500);
+  assert.equal((await getInvoice('pass15')).status,400);
+  assert.equal((await getInvoice('pass_boost15')).status,400);
+
+  // A legacy upgrade quoted before the shop change remains payable and restorable.
   writeCache.run('admin_entitlements_100',JSON.stringify({pass:0}),winterStart);
-  assert.equal((await getInvoice('pass_boost15',100,101)).status,400,'Boost cannot be gifted');
-  assert.equal((await getInvoice('pass_boost15')).status,200);
-  const quote=calls.filter(c=>c.method==='createInvoiceLink').at(-1).body;
-  assert.equal(quote.prices[0].amount,500);
-  assert.equal(quote.currency,'XTR');
-  const payment={invoice_payload:quote.payload,currency:'XTR',total_amount:500,telegram_payment_charge_id:'boost-charge'};
-  assert.equal(await precheck('boost-testing',{...payment,total_amount:499}),false);
-  assert.equal(await precheck('boost-testing',payment),true);
-  assert.equal(await precheck('boost-testing',payment),true);
-  assert.equal(await precheck('boost-duplicate',payment),false);
-  const paid={message:{from:{id:100},chat:{id:100},successful_payment:payment}};
-  assert.equal((await callback(paid)).status,200);
-  assert.equal((await callback(paid)).status,200);
-  assert.equal((await getInvoice('pass_boost15')).status,409);
-  assert.equal(sql.prepare("SELECT count(*) n FROM purchases WHERE item='pass_boost15'").get().n,1);
-  const state=await purchaseState(env,100);
-  assert.deepEqual(state.passes.filter(p=>p.upgrade),[{id:'boost15:2026-12',season:'2026-12',plus:15,upgrade:true}]);
+  const nonce='oldboost';
+  writeCache.run('invoice_'+nonce,JSON.stringify({u:100,i:'pass_boost15',g:0,amount:500,seasonAt:validDate}),validDate);
+  const oldPayment={invoice_payload:JSON.stringify({u:100,i:'pass_boost15',n:nonce}),currency:'XTR',total_amount:500,telegram_payment_charge_id:'boost-charge'};
+  assert.equal(await precheck('boost-legacy',oldPayment),true);
+  assert.equal((await success(oldPayment)).status,200);
+  assert.deepEqual((await purchaseState(env,100)).passes.filter(p=>p.upgrade),[{id:'boost15:2026-12',season:'2026-12',plus:15,upgrade:true}]);
+
+  assert.equal((await getInvoice('pass_level',100,101,progress(120))).status,400);
+  assert.equal((await getInvoice('pass_level',100,0,{...progress(120),stars:1})).status,409);
+  assert.equal((await getInvoice('pass_level',100,0,progress(8000))).status,409);
+  assert.equal((await getInvoice('pass_level',100,0,{...progress(120),season:'2026-11'})).status,409);
+  assert.equal((await getInvoice('pass_level',100,0,progress(120))).status,200);
+  const first=paymentFor(lastInvoice(),'level-first');
+  assert.equal(first.total_amount,4);
+  assert.equal((await getInvoice('pass_level',100,0,progress(120))).status,200);
+  const competing=paymentFor(lastInvoice(),'level-competing');
+  assert.equal(await precheck('level-wrong-amount',{...first,total_amount:1}),false);
+  assert.equal(await precheck('level-testing',first),true);
+  assert.equal(await precheck('level-testing',first),true);
+  assert.equal(await precheck('level-competing',competing),false);
+  assert.equal((await success(first)).status,200);
+  assert.equal((await success(first)).status,200);
+  assert.equal(await precheck('level-competing',competing),false);
+  assert.equal(await precheck('level-reused',first),false);
+  let state=await purchaseState(env,100);
+  assert.deepEqual(state.seasonCredits,{season:'2026-12',points:40});
+  assert.equal(sql.prepare("SELECT sp FROM season WHERE tg_id=100 AND season='2026-12'").get().sp,159);
+
+  assert.equal((await getInvoice('pass_level',100,0,progress(120,40))).status,200);
+  const second=paymentFor(lastInvoice(),'level-second');
+  assert.equal(second.total_amount,14);
+  assert.equal(await precheck('level-next',second),true);
+  assert.equal((await success(second)).status,200);
+  assert.equal((await purchaseState(env,100)).seasonCredits.points,200);
   await cb('p:sz');
-  assert.match(calls.filter(c=>c.method==='editMessageText').at(-1).body.text,/Апгрейдов \+15 куплено: 1 · Stars: 500/);
+  const report=calls.filter(c=>c.method==='editMessageText').at(-1).body.text;
+  assert.match(report,/Ступеней докуплено: 2 · Stars: 18/);
+  assert.match(report,/Апгрейдов \+15 куплено: 1 · Stars: 500/);
+  await callback({message:{refunded_payment:second}});
+  assert.equal((await purchaseState(env,100)).seasonCredits.points,40);
+  Date.now=()=>winterEnd;
+  assert.deepEqual((await purchaseState(env,100)).seasonCredits,{season:'2027-01',points:0});
+  assert.equal(await precheck('level-expired',competing),false);
 } finally { Date.now=realNow; }
-console.log('PASS: pass upgrade ownership, no gifts, server price, concurrent checkout guard, one receipt and separate reporting.');
+console.log('PASS: independent premium branch, prorated season credits, no gifts, exact quotes, concurrent checkout guard, one receipt, refunds and season rollover.');

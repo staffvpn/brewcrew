@@ -58,7 +58,8 @@ export const LEGACY_STARS = {
   ],
   "pass": [
     149,
-    200
+    200,
+    499
   ],
   "pass15": [
     349,

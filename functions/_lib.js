@@ -80,9 +80,10 @@ export const SHOP = {
   int_soviet: { title: 'Интерьер «Столовая №1»', desc: 'Пастельный кафель, клетчатый пол и плакат «Пей кофе». Гостей +8%.', stars: 50 },
   int_neon: { title: 'Интерьер «Не спим»', desc: 'Вечерний сиреневый зал и мягкий неон. После 20:00 гостей +30%.', stars: 150 },
   rename: { title: 'Новое название кофейни', desc: 'Одна смена названия. Новое название должно быть свободным.', stars: 50 },
-  pass: { title: 'Пропуск сезона', desc: 'Платная ветка наград сезона: стиль зала, кот-бариста, легенда сезона, напиток сезона, золотая кофемашина, значок и дивиденды каждый день. Всё пройденное забирается сразу.', stars: 200 },
+  pass: { title: 'Платная ветка сезона', desc: 'Открывает платные награды на пройденных ступенях. Новые награды открываются по мере прогресса сезона.', stars: 500 },
   pass15: { title: 'Пропуск сезона +15 ступеней', desc: 'Пропуск сезона и сразу 15 ступеней вперёд.', stars: 999, archived: true },
-  pass_boost15: { title: '+15 ступеней пропуска', desc: 'Добавляет до 15 ступеней к активному пропуску, максимум до 50-й. Один раз за сезон.', stars: 500, noGift: true },
+  pass_boost15: { title: '+15 ступеней пропуска', desc: 'Дополнительные ступени из ранее купленного апгрейда.', stars: 500, noGift: true, archived: true },
+  pass_level: { title: 'Ступень сезона', desc: 'Недостающие очки до следующей ступени сезона.', noGift: true, dynamicPrice: true },
   frame_fire: { title: 'Рамка «Огонь»', desc: 'Анимированная рамка: пиксельное пламя над вывеской, огненная строка в рейтингах и дуэлях. Навсегда.', stars: 1000 },
   frame_bulbs: { title: 'Рамка «Огни кинотеатра»', desc: 'Анимированная рамка: лампочки бегут по кругу вывески. Видна в рейтингах и дуэлях. Навсегда.', stars: 1000 },
   frame_spark: { title: 'Рамка «Золотые искры»', desc: 'Анимированная рамка: блик по золоту и падающие монетки. Видна в рейтингах и дуэлях. Навсегда.', stars: 1000 },
@@ -104,7 +105,7 @@ for (const [sku,p] of Object.entries(STORE_ITEMS)) Object.assign(SHOP[sku],{once
 for (const [sku,p] of Object.entries(SHOP)) if (sku.startsWith('frame_') || ['flagship','uniform','music'].includes(sku)) p.once=1;
 // Optional services and collections remain in Stars; everyday uniforms and music use cafe cash.
 for (const p of Object.values(SHOP)) if(!p.currency){p.currency='XTR';p.gamePrice=0;}
-for (const [sku,stars] of Object.entries({frame_coffee_copper:149,frame_coffee_moon:249,frame_coffee_cream:199,flagship:1499,sub_owner:299,pass:499,pass15:999,rename:99}))SHOP[sku].stars=stars;
+for (const [sku,stars] of Object.entries({frame_coffee_copper:149,frame_coffee_moon:249,frame_coffee_cream:199,flagship:1499,sub_owner:299,pass15:999,rename:99}))SHOP[sku].stars=stars;
 Object.assign(SHOP.uniform,{currency:'GAME',gamePrice:1500000});
 Object.assign(SHOP.music,{currency:'GAME',gamePrice:2500000});
 // Fixed payouts are pinned to each invoice. Legacy quotes retain their revenue-based grant.
