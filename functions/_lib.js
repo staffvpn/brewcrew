@@ -3,7 +3,7 @@ import { STORE_ITEMS } from './_store.js';
 
 export const ADMINS = [929887068, 432943377];
 // сезон = календарный месяц по Москве; хвост октября 2026 — часть первого сезона «Осенняя хандра»
-export function sezId(ts) { const t = ts || Date.now(), id = new Date(t + 3 * 3600000).toISOString().slice(0, 7); if (id === '2026-10') return '2026-11'; if (id === '2026-12' && t < Date.parse('2026-12-05T15:00:00+03:00')) return '2026-11'; if (t >= Date.parse('2026-12-05T15:00:00+03:00') && t < Date.parse('2027-01-11T00:00:00+03:00')) return '2026-12'; return id; }
+export function sezId(ts) { const t = ts || Date.now(), id = new Date(t + 3 * 3600000).toISOString().slice(0, 7); if (id === '2026-10') return '2026-11'; if (id === '2026-12' && t < Date.parse('2026-12-05T00:00:00+03:00')) return '2026-11'; if (t >= Date.parse('2026-12-05T00:00:00+03:00') && t < Date.parse('2027-01-11T00:00:00+03:00')) return '2026-12'; return id; }
 export const SEZ_NAMES = { '2026-11': 'Осенняя хандра', '2026-12': 'Новогодняя запара' };
 
 export function json(data, status = 200) {
