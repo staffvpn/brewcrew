@@ -69,7 +69,7 @@ async function main(){
     const fullPay = await page.evaluate(()=>shiftPay(S.staff[1]));
     assert.equal(await shift.inputValue(),'full');
     await shift.selectOption('day');
-    assert.match(await card.innerText(),/новый график с 11-го дня/);
+    assert.match(await card.innerText(),/С 11-го дня/);
     assert.deepEqual(await page.evaluate(()=>[staffShiftKey(S.staff[1]),staffShiftEstimate(S.staff[1],'day')]),['full',fullPay/2]);
 
     const rest = card.getByRole('button',{name:/^На перерыв/});

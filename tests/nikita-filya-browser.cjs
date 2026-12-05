@@ -37,7 +37,7 @@ const { acceptLegal } = require('./legal-fixture.cjs');
   const tile = p.locator('[data-blogger="nikita"]');
   if (!(await tile.count())) await p.locator('[data-guest-pane="cafe"]').click();
   await tile.evaluate(button=>{ while(modals.length) closeModal(); button.click(); });
-  const dialog = p.getByRole('dialog');
+  const dialog = p.locator('#modalRoot [role=dialog]');
   assert.match(await dialog.innerText(), /Никита и Филя/);
   assert.match(await dialog.innerText(), /Штампы: 3 из 5/);
   assert.equal(await dialog.getByRole('textbox').count(), 0);

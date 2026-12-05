@@ -7420,9 +7420,9 @@ function staffModal(box, m, btn){
     const card=el(`<div class="staff-setting"><label>${staffCardIcon('shift')}<span>График работы</span><select class="field"></select></label></div>`);
     const select=card.querySelector('select');
     for(const [kind,{label}] of Object.entries(STAFF_SHIFTS)){
-      select.add(new Option(label+' · '+fmt(staffShiftEstimate(s,kind))+' ₽',kind,false,kind===next));
+      select.add(new Option(label,kind,false,kind===next));
     }
-    if(next!==active) card.append(el(`<div class="staff-setting-note">Сейчас ${STAFF_SHIFTS[active].label.toLowerCase()} · новый график с ${s.nextShiftWindow.day}-го дня</div>`));
+    if(next!==active) card.append(el(`<div class="staff-setting-note">С ${s.nextShiftWindow.day}-го дня · ${fmt(staffShiftEstimate(s,next))} ₽ за смену</div>`));
     select.onchange = () => {
       if(select.value===staffShiftKey(s)) delete s.nextShiftWindow;
       else s.nextShiftWindow = {kind:select.value,day:S.day+1};
@@ -7431,15 +7431,15 @@ function staffModal(box, m, btn){
     settings.append(card);
   }
   { const ff0 = freshFault(s); if(ff0) box.appendChild(el(`<div class="fault"><b>Косяк:</b> ${esc(FAULTS[ff0.k].t)}</div>`)); }
-  if(s.role==='Бариста') act(s.prio==='help' ? 'Сделать основным' : 'Поставить на подхват', s.prio==='help' ? 'Будет брать заказы первым' : 'Берёт заказы, только когда основные заняты', ()=>{ s.prio = s.prio==='help' ? 'main' : 'help'; }, 'ghost');
+  if(s.role==='Бариста') act(s.prio==='help' ? 'Сделать основным' : 'Поставить на подхват', s.prio==='help' ? 'Берёт заказы первым' : 'Когда основной занят', ()=>{ s.prio = s.prio==='help' ? 'main' : 'help'; }, 'ghost');
   if(onShift && s.distract) act('Вернуть к работе','Сразу за стойку', ()=>{ s.distract = null; s.pat = clamp(s.pat-5,0,100); });
   if(onShift){
-    act('Подогнать','Быстрее на минуту, настроение −10', ()=>{ s.distract = null; s.boostUntil = now+60000; s.boostMul = 1.5; s.mood = clamp(s.mood-10,0,100); s.pat = clamp(s.pat-15,0,100); checkPatience(s); }, 'ghost');
+    act('Подогнать','1 мин быстрее · настроение −10', ()=>{ s.distract = null; s.boostUntil = now+60000; s.boostMul = 1.5; s.mood = clamp(s.mood-10,0,100); s.pat = clamp(s.pat-15,0,100); checkPatience(s); }, 'ghost');
     const ff = freshFault(s);
     if(ff){ act('Дать пиздюлей', 'За дело: «'+FAULTS[ff.k].t.toLowerCase()+'». Три дня как '+he(s,'шёлковый','шёлковая'), ()=>{ toast(punish(s,'hit')); s.distract = null; checkPatience(s); }, 'red');
 
       act('Штраф '+fmt(Math.round(shiftPay(s)*0.3/10)*10)+' ₽', 'Из зарплаты. Часто — жди трудовую', ()=>{ toast(punish(s,'fine')); s.distract = null; }, 'ghost'); }
-    else act('Дать пиздюлей просто так', 'Без повода: обидится вся смена', ()=>{ toast(punish(s,'hit')); s.distract = null; checkPatience(s); }, 'red ghost');
+    else act('Дать пиздюлей просто так', 'Смена обидится', ()=>{ toast(punish(s,'hit')); s.distract = null; checkPatience(s); }, 'red ghost');
     if(!window.__econ2) act('На перерыв','30 секунд отдыха, настроение +25', ()=>{ s.distract = null; s.breakUntil = Date.now()+30000; s.mood = clamp(s.mood+25,0,100); s.pat = clamp(s.pat+25,0,100); s.fatigue = clamp(s.fatigue-8,0,100); }, 'ghost', s.breakUntil>now);
   }
   if(window.__econ2 && !s.isYou){
@@ -13410,7 +13410,7 @@ if(typeof staffModal!=='undefined'){ var _sm7=staffModal; window.staffModal=func
       var face=staffCardPortrait(s.role==='Повар'&&s.sex==='f'?null:kind,s.spr);
       w.appendChild(face||spr); head.classList.add('u7st'); head.classList.remove('row');
       var dd=head.querySelector('.d'); if(dd){ var kv=document.createElement('div'); kv.className='u7kv';
-        kv.innerHTML='<div><b>×'+staffSpeed(s).toFixed(2).replace('.',',')+'</b><s>скорость</s></div><div><b>'+s.shifts+'</b><s>смен</s></div><div><b>'+s.absences+'</b><s>прогулов</s></div><div><b>'+fmt(shiftPay(s))+' ₽</b><s>за смену</s></div>';
+        kv.innerHTML='<div><b>×'+staffSpeed(s).toFixed(2).replace('.',',')+'</b><s>скорость</s></div><div><b>'+s.shifts+'</b><s>смен</s></div><div><b>'+s.absences+'</b><s>прогулов</s></div><div><b>'+fmt(staffShiftEstimate(s))+' ₽</b><s>за смену</s></div>';
         dd.remove(); head.insertAdjacentElement('afterend',kv); } }
   }catch(e){ console.error(e); }
 }; }
@@ -18839,7 +18839,10 @@ Promise.resolve(window.BrewCrewLab?.ready).then(function(){return BrewCrewFreeze
 .staff-pace-tags span{padding:2px 6px;border-radius:6px;font-size:11px;font-weight:700}
 .staff-pace-tags .down{background:#ffdfd3;color:#8a2c20}
 .staff-pace-tags .up{background:#e2efd6;color:#28591f}
-.staff-settings .staff-setting label select{width:auto;min-width:0;flex:1;margin:0;padding:4px 5px;font-size:12px}
+html body .staff-settings .staff-setting select.field{width:auto;min-width:0;flex:1;margin:0;background:var(--card);padding:7px 5px!important;font-size:12px!important}
+.staff-dialog .u9n{flex-wrap:wrap;gap:4px}
+.staff-dialog .u9n h2{flex-basis:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.13}
+.staff-dialog .u9n .tag{margin-left:0!important}
 .staff-setting-note{margin:3px 0 0 31px;font-size:11px}
 html body .modal.staff-dialog .staff-rate{margin:0 0 0 auto!important;width:auto!important;min-height:36px;padding:4px 9px;font-size:12px}
 .staff-bio{margin:5px 0;color:var(--ink);font-size:12px}
