@@ -15351,11 +15351,15 @@ function bcGameEquip(sku){var p=BC_STORE[sku];if(p.category==='style'){S.szStyle
  else if(p.category){S.skinOwned=S.skinOwned||{};S.skinOwned[p.category+':'+p.skin]=1;equip(p.category,p.skin);}
  else {if(sku==='music')S.c.mu34=S.c.mu34||'jazz';if(sku==='uniform')S.c.uf34=S.c.uf34||'classic';}
  applySkins();fitRoom();}
-if(window.BrewCrewLab)window.BrewCrewSupplierShop={
+window.BrewCrewSupplierShop={
+ offered(sku){
+   return !!BC_STORE[sku]&&(sku!=='lux_x_orbit'||!!window.BrewCrewLab);
+ },
  unavailable(sku){
    const item=BC_STORE[sku];
-   return !item||!!(S.c.adminBlocks?.[sku]||S.c.gameOwned?.[sku])||
-     (item.category==='style'?(S.szStyles||[]).includes(sku):
+   return !item||!this.offered(sku)||!!(S.c.adminBlocks?.[sku]||S.c.gameOwned?.[sku])||
+     (item.category==='style'?(S.szStyles||[]).includes(sku)||(S.ent?.interiors||[]).includes(sku):
+       item.category==='lux'&&(S.ent?.lux||[]).includes(item.skin)||
        (S.ent?.skins||[]).some(receipt=>receipt.category===item.category&&receipt.id===item.skin));
  },
  grant(sku){
@@ -15370,7 +15374,7 @@ if(window.BrewCrewLab)window.BrewCrewSupplierShop={
    return MULTI[item.category]?!!current?.[item.skin]:current===item.skin;
  },
  apply(sku,enabled){
-   const item=BC_STORE[sku];if(!item||S.c.adminBlocks?.[sku]||!S.c.gameOwned?.[sku])throw Error('Предмет недоступен.');
+   const item=BC_STORE[sku];if(!item||!this.offered(sku)||S.c.adminBlocks?.[sku]||!S.c.gameOwned?.[sku])throw Error('Предмет недоступен.');
    if(enabled){bcGameEquip(sku);return;}
    if(!this.placed(sku))return;
    if(item.category==='style')setInteriorStyle(null,'main');
@@ -18935,11 +18939,11 @@ Promise.resolve(window.BrewCrewLab?.ready).then(function(){return BrewCrewFreeze
 <script src="supplier-rules.js?v=10"></script>
 <script src="supplier-bag-art.js?v=3"></script>
 <script src="supplier-fx.js?v=3"></script>
-<script src="supplier-lab.js?v=10"></script>
+<script src="supplier-lab.js?v=11"></script>
 <link rel="stylesheet" href="supplier-additions.css?v=4">
 <script src="supplier-additions.js?v=4"></script>
 <link rel="stylesheet" href="inventory-polish.css?v=8">
-<script src="inventory-polish.js?v=11"></script>
+<script src="inventory-polish.js?v=12"></script>
 <link rel="stylesheet" href="invitations-polish.css?v=5">
 <script src="invitations-polish.js?v=5"></script>
 <script src="expanded-queue.js?v=1"></script>

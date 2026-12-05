@@ -2,16 +2,29 @@ const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const {acceptLegal}=require('./legal-fixture.cjs');
 (async()=>{
+ const original=process.env.BC_TEST_ORIGINAL==='1';
  const b=await chromium.launch({executablePath:'/usr/bin/chromium',headless:true,args:['--no-sandbox']});
  const p=await b.newPage({ignoreHTTPSErrors:true,viewport:{width:390,height:844}}),errors=[],requests=[];
  p.on('pageerror',e=>errors.push(e.message));p.on('request',r=>requests.push(r.url()));
  await p.addInitScript(()=>{window.Telegram={WebApp:{initData:'fixture',initDataUnsafe:{user:{id:929887068}},ready(){},expand(){},onEvent(){},setHeaderColor(){},setBackgroundColor(){},disableVerticalSwipes(){},enableClosingConfirmation(){},BackButton:{show(){},hide(){},onClick(){}},HapticFeedback:{impactOccurred(){},notificationOccurred(){},selectionChanged(){}}}};});
  await p.route('**/telegram-web-app.js*',r=>r.fulfill({contentType:'text/javascript',body:''}));
- await p.route('**/api/**',r=>r.fulfill({headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*'},contentType:'application/json',body:JSON.stringify({ok:true,exists:false,adminTest:true,ops:[],maint:{on:false},interiors:[],skins:[],extras:[],passes:[],lux:[],top:[]})}));
- const base=process.env.BC_TEST_URL||'http://127.0.0.1:8771/';const target=new URL(base);target.searchParams.set('lab','1');await p.goto(target.href);
+ await p.route('**/api/**',r=>r.fulfill({headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*'},contentType:'application/json',body:JSON.stringify({ok:true,exists:false,adminTest:!original,ops:[],maint:{on:false},interiors:[],skins:[],extras:[],passes:[],lux:[],top:[]})}));
+ const base=process.env.BC_TEST_URL||'http://127.0.0.1:8771/';const target=new URL(base);if(!original)target.searchParams.set('lab','1');await p.goto(target.href);
  await p.locator('#own').fill('Поставки');await acceptLegal(p);await p.locator('#quick').click();await p.getByRole('button',{name:'Поехали',exact:true}).click();
  await p.waitForFunction(()=>S&&window.BrewCrewSupplier?.ready());
  await p.evaluate(()=>{while(modals.length)closeModal();openSheet(null);S.isOpen=false;S.hours={open:20,close:22};S.gm=600;});
+ if(original){
+   assert.deepEqual(await p.evaluate(()=>[!!window.BrewCrewLab,typeof BrewCrewSupplier.grantTest]),[false,'undefined']);
+   await p.evaluate(()=>{BrewCrewSupplier.open();});
+   await p.getByRole('button',{name:'История',exact:true}).click();
+   await p.getByRole('button',{name:'О поставках',exact:true}).click();
+   assert.equal(await p.locator('.sup-demo').count(),0);
+   await p.getByRole('button',{name:'Назад к мешкам',exact:true}).click();
+   await p.getByRole('button',{name:'Закрыть поставки',exact:true}).click();
+   await p.evaluate(()=>openSheet('hall','inv'));
+   assert.equal(await p.locator('[data-inventory-tab]').count(),3);
+   await p.evaluate(()=>openSheet(null));
+ }
 
 
 

@@ -1,5 +1,6 @@
-/* Isolated admin trial: this module exits before touching any state outside the Lab. */
-(function(){'use strict';if(!window.BrewCrewLab)return;
+/* Supplier bags and their shared cup balance. */
+(function(){'use strict';
+const lab=!!window.BrewCrewLab;
 const R=window.BrewCrewSupplierRules,images={},shelfAnchors={},root='img/supplier/';let overlay=null,busy=false,currentTier='first',tab='delivery',offlineDepth=0;
 const money=n=>Math.round(n).toLocaleString('ru-RU')+' ₽';
 function state(){if(!S)return null;if(!S.supplierDrops)S.supplierDrops=R.fresh();const d=R.migrate(S.supplierDrops);S.inv=S.inv||[];for(const id of Object.keys(d.owned)){const item=R.items.find(i=>i.id===id);if(item&&!S.inv.some(it=>it.k==='supplier'&&it.item===id))invAdd({k:'supplier',item:id,t:item.name,src:'Поставки · Кофейный мастер',source:'supplier',permanent:true});}return d;}
@@ -133,7 +134,7 @@ function deliveryView(body,footer){
  const open=button('',()=>{const result=opening(t.id);if(say(result))animate(result.result);});
  open.dataset.supplierBuy=t.id;refreshOpening(open,s.cupBalance,t);footer.append(open,button('Что внутри',()=>oddsView(t),'sup-link'));
 }
-function oddsView(t){const body=overlay.querySelector('.sup-body'),footer=overlay.querySelector('.sup-footer');body.className='sup-body sup-scroll';body.replaceChildren();footer.replaceChildren();body.append(node('h3','',t.name),node('p','sup-muted','Внутри — предметы для кофейни, валюта и опыт. Полученное сохраняется в инвентаре.'));const list=node('div','sup-probabilities');for(const id of t.pool){const i=itemOf(id),r=R.rarities[i.rarity],row=node('div');row.append(art(id),node('span','',i.kind==='item'?i.name:i.name+' · '+rewardAmount(i,R.value(i,t))),node('small','',r.name));row.style.setProperty('--rarity',r.color);list.append(row);}body.append(list);footer.append(button('Назад к мешку',draw));}
+function oddsView(t){const body=overlay.querySelector('.sup-body'),footer=overlay.querySelector('.sup-footer');body.className='sup-body sup-scroll';body.replaceChildren();footer.replaceChildren();body.append(node('h3','',t.name),node('p','sup-muted','Внутри — предметы для кофейни, валюта и опыт. Полученное сохраняется в инвентаре.'));const list=node('div','sup-probabilities');for(const id of t.pool){const i=itemOf(id);if(i.sku&&!BrewCrewSupplierShop.offered(i.sku))continue;const r=R.rarities[i.rarity],row=node('div');row.append(art(id),node('span','',i.kind==='item'?i.name:i.name+' · '+rewardAmount(i,R.value(i,t))),node('small','',r.name));row.style.setProperty('--rarity',r.color);list.append(row);}body.append(list);footer.append(button('Назад к мешку',draw));}
 function rewardAmount(i,value){return i.kind==='cash'?money(value):value+' XP';}
 function animate(row){activeRow=row;overlay.querySelector('.sup-tabs').hidden=true;const body=overlay.querySelector('.sup-body'),footer=overlay.querySelector('.sup-footer');body.className='sup-body sup-opening';body.replaceChildren();footer.replaceChildren();body.append(node('p','sup-eyebrow','Мешок прибыл'),node('h3','','Распаковываем подарок…'));const canvas=node('canvas','sup-fx');canvas.setAttribute('aria-label','Анимация открытия мешка');body.append(canvas);const i=itemOf(row.item),r=R.rarities[i.rarity];stopFX=BrewCrewSupplierFX.play(canvas,{bag:images['bagFrames_'+row.tier]||images.bagFrames,frames:window.BrewCrewSupplierBagVariants?.[row.tier]||window.BrewCrewSupplierBagFrames,reward:images[row.item],color:r.color,onReveal:()=>{stopFX=null;resultView(body,row,true);}});footer.append(button('Пропустить',()=>{stopFX?.();stopFX=null;resultView(body,row,true);},'sup-link'));}
 function resultView(body,row,celebrate=false){
@@ -200,15 +201,18 @@ function helpView(){
  const body=overlay.querySelector('.sup-body'),footer=overlay.querySelector('.sup-footer');
  body.className='sup-body sup-scroll';body.replaceChildren();footer.replaceChildren();body.append(node('h3','','Как получать мешки'));
  for(const text of [
-   'Утренний завоз — каждые 60 стаканов, Барная поставка — 140, Поставка шефа — 300. Каждая проданная чашка напитка продвигает все три шкалы.',
+   'Утренний завоз стоит 60 стаканов, Барная поставка — 140, Поставка шефа — 300. Каждая продажа пополняет общий баланс, а при открытии списывается цена выбранного мешка.',
    'Засчитываются продажи, пока игра открыта и видна на экране. Продажи десертов и офлайн-продажи не учитываются.',
-   'Если в выпавшей редкости уже собраны все предметы, мешок даст игровые рубли или опыт. Их можно применить в инвентаре. Готовые мешки и коллекция сохраняются при продаже кофейни.'
+   'Если в выпавшей редкости уже собраны все предметы, мешок даст игровые рубли или опыт. Их можно применить в инвентаре. Баланс стаканов и коллекция сохраняются при продаже кофейни.'
  ])body.append(node('p','sup-help-card',text));
- const demo=node('section','sup-demo');
- demo.append(node('h3','','Проверка в Админской'),button('Добавить 300 тестовых стаканов',()=>{if(say(grantTest())){tab='delivery';draw();}}));
- body.append(demo);footer.append(button('Назад к мешкам',()=>{tab='delivery';draw();},'sup-link'));
+ if(lab){
+   const demo=node('section','sup-demo');
+   demo.append(node('h3','','Проверка в Админской'),button('Добавить 300 тестовых стаканов',()=>{if(say(grantTest())){tab='delivery';draw();}}));
+   body.append(demo);
+ }
+ footer.append(button('Назад к мешкам',()=>{tab='delivery';draw();},'sup-link'));
 }
-function grantTest(){return atomic(()=>R.sale(state(),300));}
+function grantTest(){if(!lab)return{ok:false,error:'Только в Админской.'};return atomic(()=>R.sale(state(),300));}
 function entry(p){
  const box=node('section','card sup-entry');box.append(art('delivery'),node('div','t','Подарки поставщика'),
    node('p','d','Мешки с декором, игровыми рублями и опытом за проданные стаканы.'),
@@ -269,5 +273,5 @@ setInterval(()=>{
  if(old){const host=document.createElement('div');progress(host);old.replaceWith(host.firstChild);}
 },1000);
 function useReward(uid){const it=(S.inv||[]).find(it=>it.uid===uid&&it.source==='supplier'&&['money','xp'].includes(it.k));if(!it)return{ok:false,error:'Награда уже применена.'};return atomic(()=>{if(it.k==='money')income(it.v,'supplier','Инвентарь: рубли поставщика');else addXp(it.v);S.inv=S.inv.filter(x=>x.uid!==uid);});}
-window.BrewCrewSupplier={sellPending,useReward,inspect(id){open();itemView(id);},drawMachine,drawGrinder,drawShelf,shop(p,cat){if(cat==='p:more')entry(p);},open,opening,placed,equip,unequip,acknowledge,grantTest,state,anchor,ready:()=>Object.values(images).every(i=>i.naturalWidth>0),rules:R};
+window.BrewCrewSupplier={sellPending,useReward,inspect(id){open();itemView(id);},drawMachine,drawGrinder,drawShelf,shop(p,cat){if(cat==='p:more')entry(p);},open,opening,placed,equip,unequip,acknowledge,...(lab?{grantTest}:{}),state,anchor,ready:()=>Object.values(images).every(i=>i.naturalWidth>0),rules:R};
 })();

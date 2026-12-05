@@ -62,7 +62,7 @@ const {acceptLegal}=require('./legal-fixture.cjs');
  const equippedEffects=await p.evaluate(()=>({check:modMul('check'),speed:staffSpeed(testBarista)}));
  assert(Math.abs(equippedEffects.check/effects.check-1.05)<1e-8);
  assert(Math.abs(equippedEffects.speed/effects.speed-1.10)<1e-8);
- await ice.getByRole('button',{name:'Убрать',exact:true}).click();
+ await ice.getByRole('button',{name:'Убрать',exact:true}).evaluate(button=>{while(modals.length)closeModal();button.click();});
  assert.equal(await p.evaluate(()=>BrewCrewWinterLiving.iceMachinePlaced(S)),false);
  await p.evaluate(()=>{
    S.szStyles.push('int_lux_palace');
