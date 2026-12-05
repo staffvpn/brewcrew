@@ -16769,7 +16769,7 @@ window.BW={push:function(id){ pushIncident(id); }};
 /* ================= Зимний пропуск, декабрь 2026: ёлка с украшениями, снег и зимние награды ================= */
 (function(){
 var W26='2026-12';
-function on(){ return !!window.__w26 || sezInfo().id===W26; }
+function on(){ return false; } /* 05.12: зимний пропуск выпускает Сергей из Админской */
 function winterNow(){ if(window.__w26) return true; var m=new Date(Date.now()+3*3600000).getUTCMonth(); return m===11||m<=1; }
 function w(){ S.w26=S.w26||{own:{}}; S.w26.own=S.w26.own||{}; return S.w26; }
 function has(k){ return !!(S&&S.w26&&S.w26.own&&S.w26.own[k]); }
@@ -17969,7 +17969,7 @@ window.N29={drama:function(i){ var c=crewList(); queueModal({kind:'drama',i:i||0
 
 /* ================= Зимний пропуск: вместо «перевода от инвестора» на пустых ступенях — смешные и полезные награды ================= */
 (function(){
-function on(){ return !!window.__w26 || sezInfo().id==='2026-12'; }
+function on(){ return false; } /* 05.12: зимний пропуск выпускает Сергей из Админской */
 function M(b){ var l=Math.max(1,(S&&S.level)||1); return Math.round(b*(1+0.25*(l-1))/100)*100; }
 function crew(){ return (S.staff||[]).filter(function(s){ return !s.isYou; }); }
 function mood(n){ crew().forEach(function(s){ s.mood=Math.min(100,(s.mood||60)+n); }); }
@@ -18080,7 +18080,7 @@ window.W26X={F:F,P:P};
 })();
 /* ================= 29.11: зимний пропуск — украшения ёлки ближе, чтобы успеть до Нового года ================= */
 (function(){
-function on(){ return !!window.__w26 || sezInfo().id==='2026-12'; }
+function on(){ return false; } /* 05.12: зимний пропуск выпускает Сергей из Админской */
 var SW={f:{3:10,10:3,5:20,20:5,7:30,30:7,9:40,40:9,15:50,50:15}, p:{2:6,6:2,4:16,16:4,7:26,26:7,9:28,28:9,11:46,46:11}};
 var _r=szReward; szReward=function(track,n){ if(!on()) return _r.apply(this,arguments); var key=track==='p'?'p':'f', m=(SW[key]&&SW[key][n])||n; var rw=_r.call(this,track,m); if(!rw) return rw; rw=Object.assign({},rw);
   if(rw.w==='star'){ rw.t='На ёлку: звезда'; }
@@ -18432,7 +18432,7 @@ setInterval(fix,700); setTimeout(fix,300);
 })();
 /* ================= 02.12: зимний пропуск 2.0 — новые награды, только отдельные предметы (модели подключаются из img/w26/) ================= */
 (function(){
-function on(){ return !!window.__w26 || sezInfo().id==='2026-12'; }
+function on(){ return false; } /* 05.12: зимний пропуск выпускает Сергей из Админской */
 function own(){ S.w26=S.w26||{own:{}}; S.w26.own=S.w26.own||{}; return S.w26.own; }
 function has(k){ return !!(S&&S.w26&&S.w26.own&&S.w26.own[k]); }
 function M(b){ var l=Math.max(1,(S&&S.level)||1); return Math.round(b*(1+0.25*(l-1))/100)*100; }
