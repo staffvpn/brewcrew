@@ -92,11 +92,8 @@ export async function onRequestPost({ request, env, waitUntil }) {
     const off = text.startsWith('/rel10off');
     await env.DB.prepare("INSERT INTO cache (key, val, at) VALUES ('rel10_off', ?1, ?2) ON CONFLICT(key) DO UPDATE SET val = ?1, at = ?2").bind(off ? '1' : '0', Date.now()).run();
     await tgApi(env, 'sendMessage', { chat_id: chat, text: off ? 'Обновление 10 выключено. Игроки вернутся к прежней игре в течение 10 минут (или сразу после перезапуска игры). Пост об обновлении не выйдет. Включить обратно: /rel10on' : 'Обновление 10 включено (после 1 декабря 12:00 МСК — у всех, до этого — только у админов). Выключить: /rel10off' });
-  } else if (text.startsWith('/bc2') && ADMINS.includes(from)) {
-    const r = from === 929887068
-      ? await tgApi(env, 'sendMessage', { chat_id: chat, text: 'Brew Crew 2 — закрытый прототип.', reply_markup: { inline_keyboard: [[{ text: 'Открыть Brew Crew 2', web_app: { url: 'https://brewcrew.pages.dev/bc2/' } }]] } })
-      : await tgApi(env, 'sendMessage', { chat_id: chat, text: 'Эта команда пока только для Евгения.' });
-    try { if (env.DB) await env.DB.prepare("INSERT OR REPLACE INTO cache (key, val, at) VALUES ('diag_bc2', ?1, ?2)").bind(JSON.stringify({ from, r }).slice(0, 900), Date.now()).run(); } catch (e) {}
+  } else if (text.startsWith('/bc2')) {
+    await tgApi(env, 'sendMessage', { chat_id: chat, text: 'Brew Crew 2 — закрытый прототип.', reply_markup: { inline_keyboard: [[{ text: 'Открыть Brew Crew 2', web_app: { url: 'https://brewcrew.pages.dev/bc2/' } }]] } });
   } else if (text.startsWith('/stats') && ADMINS.includes(from) && env.DB) {
     const d = Math.max(1, Math.min(60, parseInt(text.split(' ')[1], 10) || 7));
     await tgApi(env, 'sendMessage', { chat_id: chat, text: await statsText(env, d), parse_mode: 'HTML' });

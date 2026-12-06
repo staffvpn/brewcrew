@@ -61,13 +61,13 @@
 </div>
 <script src="scene.js"></script>
 <script>
-/* Brew Crew 2 — закрытый прототип. Графика зала — из версии 12 ноября (scene.js, sprites.png). */
+/* Brew Crew 2 — закрытый прототип: открывается из Telegram любому, кто знает команду /bc2. Графика зала — из версии 12 ноября (scene.js, sprites.png). */
 const OWNER_ID = 929887068;
 const tg = window.Telegram && Telegram.WebApp; try{ tg.ready(); tg.expand(); tg.setHeaderColor && tg.setHeaderColor('#1d1410'); }catch(e){}
 const uid = tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id;
 const LOCAL = /^(127\.|localhost)/.test(location.hostname);
 const $ = s => document.querySelector(s), scr = $('#scr');
-if(uid !== OWNER_ID && !LOCAL){ scr.style.display='flex'; scr.innerHTML = '<h1>Закрыто</h1><p>Здесь пока ничего нет.</p>'; throw new Error('no access'); }
+if(!uid && !LOCAL){ scr.style.display='flex'; scr.innerHTML = '<h1>Закрыто</h1><p>Открой через бота командой /bc2.</p>'; throw new Error('no access'); }
 const buzz = (t='light') => { try{ tg.HapticFeedback.impactOccurred(t); }catch(e){} };
 const rub = n => Math.round(n).toLocaleString('ru');
 
