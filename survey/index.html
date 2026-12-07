@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Brew Crew: ваше мнение</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;800&family=Golos+Text:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#1d1410;--card:#f4ead8;--ink:#2a1d15;--muted:#7a6250;--line:#e2d3bb;--kraft:#c9a477;--caramel:#e8a548;--red:#c8322b;--green:#4f8a3c}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 'Golos Text',system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+  .wrap{max-width:560px;margin:0 auto;padding:18px 14px calc(30px + env(safe-area-inset-bottom))}
+  header{color:var(--card);padding:6px 4px 14px}
+  header h1{font:800 24px/1.15 'Unbounded',sans-serif;margin:0 0 8px}
+  header p{margin:0;color:#cdb79d}
+  .q{background:var(--card);border-radius:10px;padding:14px;margin:0 0 10px;box-shadow:0 3px 0 #0005}
+  .q h3{margin:0 0 4px;font-size:15.5px}
+  .q .h{margin:0 0 10px;color:var(--muted);font-size:13px}
+  .q.err{outline:2px solid var(--red)}
+  input[type=text],textarea{width:100%;font:inherit;color:var(--ink);background:#fffaf1;border:1px solid var(--line);border-radius:8px;padding:10px}
+  textarea{min-height:84px;resize:vertical}
+  .opts{display:flex;flex-direction:column;gap:6px}
+  .opt{display:flex;gap:10px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:8px;background:#fffaf1;cursor:pointer}
+  .opt.on{border-color:var(--caramel);background:#fbe9c6}
+  .opt i{width:18px;height:18px;border:2px solid var(--muted);border-radius:50%;flex:none}
+  .opt.multi i{border-radius:4px}
+  .opt.on i{border-color:var(--caramel);background:var(--caramel);box-shadow:inset 0 0 0 3px #fbe9c6}
+  .scale{display:flex;gap:4px}
+  .scale button{flex:1;padding:10px 0;font:700 14px 'Golos Text';border:1px solid var(--line);background:#fffaf1;border-radius:6px;color:var(--ink)}
+  .scale button.on{background:var(--caramel);border-color:var(--caramel)}
+  .ends{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;margin-top:4px}
+  .grid .row{padding:8px 0;border-top:1px dashed var(--line)} .grid .row:first-child{border-top:0}
+  .grid .rn{font-weight:600;font-size:14px;margin-bottom:6px}
+  .seg{display:flex;gap:4px}
+  .seg button{flex:1;padding:8px 2px;font:600 12px 'Golos Text';border:1px solid var(--line);background:#fffaf1;border-radius:6px;color:var(--ink)}
+  .seg button.on{color:#fff}
+  .seg button.on[data-v="Нравится"]{background:var(--green);border-color:var(--green)}
+  .seg button.on[data-v="Всё равно"]{background:#8a7a68;border-color:#8a7a68}
+  .seg button.on[data-v="Не нравится"]{background:var(--red);border-color:var(--red)}
+  .seg button.on[data-v="Не заметил"]{background:#5b6a7a;border-color:#5b6a7a}
+  #send{width:100%;padding:15px;font:800 15px 'Unbounded',sans-serif;background:var(--kraft);color:var(--ink);border:0;border-radius:10px;box-shadow:0 4px 0 #8b6a42;margin-top:6px}
+  #send:disabled{opacity:.6}
+  .note{color:#cdb79d;font-size:13px;text-align:center;margin-top:10px}
+  .done{background:var(--card);border-radius:12px;padding:22px;text-align:center}
+  .done h2{font:800 20px 'Unbounded',sans-serif;margin:0 0 8px}
+  .req{color:var(--red)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Brew Crew: ваше мнение</h1>
+    <p>Мы возвращаем игру к истокам. Ваш опыт для нас важнее любых цифр: займёт 5–7 минут. Отвечайте честно, мы читаем каждую анкету сами.</p>
+  </header>
+  <form id="f"></form>
+  <div class="note" id="who"></div>
+</div>
+<script>
+const tg = window.Telegram && Telegram.WebApp; try{ tg.ready(); tg.expand(); tg.setHeaderColor && tg.setHeaderColor('#1d1410'); tg.setBackgroundColor && tg.setBackgroundColor('#1d1410'); }catch(e){}
+const initData = (tg && tg.initData) || '';
+const tgUser = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
+const Q = [
+  {id:'nick', t:'Ваш ник в Telegram', h:'Чтобы мы могли поблагодарить. Можно не указывать', type:'text', skip: !!tgUser},
+  {id:'since', t:'Сколько вы играете в Brew Crew?', type:'one', o:['Меньше 2 недель','2–4 недели','Больше месяца'], req:1},
+  {id:'liked', t:'Что вам больше всего нравилось в игре, когда вы только начали?', type:'long'},
+  {id:'worse', t:'В какой момент игра стала менее интересной, если такое было?', type:'long'},
+  {id:'changes', t:'Как вам изменения последнего месяца?', type:'grid', rows:['Новая экономика: аренда, налоги, содержание','Зимний пропуск','Поставки и мешки за стаканы','Новая графика и меню','Темп и усталость сотрудников','Вторая касса','Цель района 500 000 стаканов'], cols:['Нравится','Всё равно','Не нравится','Не заметил']},
+  {id:'hard', t:'Насколько сложной кажется игра сейчас?', type:'scale', from:1, to:5, ends:['Слишком легко','Невозможно'], req:1},
+  {id:'money', t:'Хватает ли вам денег в игре?', type:'one', o:['Денег много, не на что тратить','Нормально','Постоянно не хватает','Ушёл в минус']},
+  {id:'why', t:'Что вас чаще всего заставляет открыть игру?', h:'Можно выбрать несколько', type:'many', o:['Проверить выручку','События и выбор в них','Сотрудники и их истории','Пропуск и награды','Рейтинг и соревнование','Просто привычка']},
+  {id:'ui', t:'Что раздражает в интерфейсе или управлении?', type:'long'},
+  {id:'stars', t:'Покупали ли вы что-то за звёзды?', type:'one', o:['Да, и было не жалко','Да, но пожалел','Нет, но думал','Нет и не собираюсь']},
+  {id:'buy', t:'Если нет, что могло бы вас уговорить купить?', type:'long'},
+  {id:'memory', t:'Какое событие или ситуацию из игры вы запомнили больше всего?', type:'long'},
+  {id:'add', t:'Чего не хватает? Что бы вы добавили?', type:'long'},
+  {id:'cut', t:'Если бы вы могли убрать из игры одну вещь, что бы это было?', type:'text'},
+  {id:'nps', t:'С какой вероятностью вы посоветуете игру другу?', type:'scale', from:0, to:10, ends:['Ни за что','Точно посоветую'], req:1},
+  {id:'contact', t:'Можно написать вам с уточняющими вопросами?', type:'one', o:['Да','Нет']}
+];
+const A = {}, f = document.getElementById('f');
+const esc = s => String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function render(){
+  f.innerHTML = Q.filter(q=>!q.skip).map((q,i)=>{
+    let b = '';
+    if(q.type==='text') b = `<input type="text" data-q="${q.id}" maxlength="200">`;
+    else if(q.type==='long') b = `<textarea data-q="${q.id}" maxlength="2000"></textarea>`;
+    else if(q.type==='one' || q.type==='many') b = `<div class="opts">${q.o.map(o=>`<div class="opt ${q.type==='many'?'multi':''}" data-q="${q.id}" data-v="${esc(o)}"><i></i><span>${esc(o)}</span></div>`).join('')}</div>`;
+    else if(q.type==='scale'){ const n = []; for(let v=q.from; v<=q.to; v++) n.push(v); b = `<div class="scale">${n.map(v=>`<button type="button" data-q="${q.id}" data-v="${v}">${v}</button>`).join('')}</div><div class="ends"><span>${q.ends[0]}</span><span>${q.ends[1]}</span></div>`; }
+    else if(q.type==='grid') b = `<div class="grid">${q.rows.map((r,ri)=>`<div class="row"><div class="rn">${esc(r)}</div><div class="seg">${q.cols.map(c=>`<button type="button" data-q="${q.id}" data-r="${ri}" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div></div>`).join('')}</div>`;
+    return `<div class="q" id="q_${q.id}"><h3>${i+1}. ${esc(q.t)}${q.req?' <span class="req">*</span>':''}</h3>${q.h?`<p class="h">${esc(q.h)}</p>`:''}${b}</div>`;
+  }).join('') + '<button type="submit" id="send">Отправить</button>';
+}
+render();
+if(tgUser) document.getElementById('who').textContent = 'Ответ привяжется к вашему аккаунту '+(tgUser.username ? '@'+tgUser.username : tgUser.first_name)+', чтобы мы могли поблагодарить.';
+f.addEventListener('click', e=>{
+  const el = e.target.closest('[data-q]'); if(!el || el.tagName==='INPUT' || el.tagName==='TEXTAREA') return;
+  const q = Q.find(x=>x.id===el.dataset.q), v = el.dataset.v;
+  try{ tg.HapticFeedback.selectionChanged(); }catch(_){}
+  if(q.type==='many'){ A[q.id] = A[q.id] || []; const i = A[q.id].indexOf(v); if(i>=0) A[q.id].splice(i,1); else A[q.id].push(v); el.classList.toggle('on'); }
+  else if(q.type==='grid'){ A[q.id] = A[q.id] || {}; A[q.id][q.rows[el.dataset.r]] = v; el.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on', b===el)); }
+  else { A[q.id] = v; el.parentNode.querySelectorAll('[data-q]').forEach(b=>b.classList.toggle('on', b===el)); }
+  document.getElementById('q_'+q.id).classList.remove('err');
+});
+f.addEventListener('submit', async e=>{
+  e.preventDefault();
+  f.querySelectorAll('input[data-q],textarea[data-q]').forEach(x=>{ if(x.value.trim()) A[x.dataset.q] = x.value.trim(); });
+  const miss = Q.filter(q=>q.req && !q.skip && (A[q.id]===undefined || A[q.id]===''));
+  if(miss.length){ miss.forEach(q=>document.getElementById('q_'+q.id).classList.add('err')); document.getElementById('q_'+miss[0].id).scrollIntoView({behavior:'smooth', block:'center'}); return; }
+  const btn = document.getElementById('send'); btn.disabled = true; btn.textContent = 'Отправляем...';
+  try{
+    const r = await fetch('/api/survey', {method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({initData, nick: A.nick || '', answers: A})});
+    const j = await r.json();
+    if(!j.ok) throw new Error(j.error||'fail');
+    document.querySelector('.wrap').innerHTML = '<div class="done"><h2>Спасибо!</h2><p>Мы прочитаем вашу анкету лично. Если вы разрешили написать — возможно, напишем с парой вопросов.</p><p>Игра скоро станет такой, какой мы её задумывали.</p></div>';
+    try{ tg.HapticFeedback.notificationOccurred('success'); }catch(_){}
+  }catch(err){ btn.disabled = false; btn.textContent = 'Не отправилось, попробовать ещё раз'; }
+});
+</script>
+</body>
+</html>
