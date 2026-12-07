@@ -10686,7 +10686,7 @@ szApplyUnlock = function(rw, info, silent){
 /* ===== Обновление 10: включается само 1 декабря 2026 в 12:00 МСК =====
    До этого видно только админам. Выключатель: команда /rel10off в боте (вернуть: /rel10on). */
 const REL10_AT = Date.parse('2026-12-01T09:00:00Z');
-const REL10_ADMINS = [929887068, 432943377];
+const REL10_ADMINS = [929887068, 432943377, 5822259013];
 const REL10 = {skew:0, off:false};
 loadConfig = function(){ const t0 = Date.now(); fetch('/api/config').then(r=>r.json()).then(c=>{ if(c && c.ok){ CFG = c; if(c.now) REL10.skew = c.now - Math.round((t0 + Date.now())/2); REL10.off = !!c.rel10off; } structDirty = true; }).catch(()=>{}); };
 loadConfig(); setInterval(()=>{ try{ loadConfig(); }catch(e){} }, 10*60000);

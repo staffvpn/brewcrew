@@ -1,7 +1,7 @@
 import { STORE_ITEMS } from './_store.js';
 // Общие функции для серверной части Brew Crew (Cloudflare Pages Functions)
 
-export const ADMINS = [929887068, 432943377];
+export const ADMINS = [929887068, 432943377, 5822259013];
 // сезон = календарный месяц по Москве; хвост октября 2026 — часть первого сезона «Осенняя хандра»
 const WINTER_START = Date.parse('2026-12-05T08:28:43.325Z');
 const WINTER_END = Date.parse('2027-01-11T00:00:00+03:00');
