@@ -1,5 +1,5 @@
 /* A pause changes elapsed game time, never the contents of a player's inventory. */
-(function(){'use strict';let intervals=[],current=null,on=false,uncertain=true,offset=0,gateResolve=null,timer=null;const timeout=window.setTimeout.bind(window),interval=window.setInterval.bind(window),isAdmin=()=>[929887068,432943377].includes(Number(window.Telegram?.WebApp?.initDataUnsafe?.user?.id)),exempt=()=>!!window.BrewCrewLab||isAdmin();
+(function(){'use strict';let intervals=[],current=null,on=false,uncertain=true,offset=0,gateResolve=null,timer=null;const timeout=window.setTimeout.bind(window),interval=window.setInterval.bind(window),isAdmin=()=>[929887068,432943377,5822259013].includes(Number(window.Telegram?.WebApp?.initDataUnsafe?.user?.id)),exempt=()=>!!window.BrewCrewLab||isAdmin();
  const handles=new Map(),cancel=window.clearTimeout.bind(window);const clear=id=>{cancel(handles.get(id)??id);handles.delete(id);};window.clearTimeout=clear;window.clearInterval=clear;
  const blocked=()=>!exempt()&&(on||uncertain);
  // Pause scheduled game callbacks too. The status poll below uses the native clock.
