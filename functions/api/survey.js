@@ -1,7 +1,7 @@
 // POST /api/survey — анкета игроков (страница /survey/). Ответ можно отправить и без Telegram, тогда ник вводят вручную.
 import { json, verifyInitData } from '../_lib.js';
 
-const SID = 'dec26';
+const SID = 'dec26b';
 const clip = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
 
 export async function onRequestPost({ request, env }) {

@@ -46,13 +46,19 @@
   .done{background:var(--card);border-radius:12px;padding:22px;text-align:center}
   .done h2{font:800 20px 'Unbounded',sans-serif;margin:0 0 8px}
   .req{color:var(--red)}
+  .pk{display:flex;gap:8px}
+  .pkc{flex:1;position:relative;border:3px solid transparent;border-radius:10px;overflow:hidden;cursor:pointer;background:#000}
+  .pkc img,.pki img{display:block;width:100%;height:auto}
+  .pkc b,.pki b{position:absolute;left:6px;top:6px;background:var(--ink);color:var(--card);font:800 14px 'Unbounded';padding:3px 9px;border-radius:6px}
+  .pkc.on{border-color:var(--caramel)}
+  .pki{position:relative;border-radius:10px;overflow:hidden;margin:0 0 10px;max-width:220px}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
     <h1>Brew Crew: ваше мнение</h1>
-    <p>Мы возвращаем игру к истокам. Ваш опыт для нас важнее любых цифр: займёт 5–7 минут. Отвечайте честно, мы читаем каждую анкету сами.</p>
+    <p>Мы решаем, какой будет игра дальше. Ваш опыт для нас важнее любых цифр. Правильных ответов нет — отвечайте первое, что приходит в голову. Займёт 5–7 минут, читаем каждую анкету сами.</p>
   </header>
   <form id="f"></form>
   <div class="note" id="who"></div>
@@ -61,23 +67,30 @@
 const tg = window.Telegram && Telegram.WebApp; try{ tg.ready(); tg.expand(); tg.setHeaderColor && tg.setHeaderColor('#1d1410'); tg.setBackgroundColor && tg.setBackgroundColor('#1d1410'); }catch(e){}
 const initData = (tg && tg.initData) || '';
 const tgUser = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
+const ORDER = Math.random() < 0.5 ? ['c1','c2'] : ['c2','c1'];
+const IMG = k => `img/${k}.jpg`;
 const Q = [
   {id:'nick', t:'Ваш ник в Telegram', h:'Чтобы мы могли поблагодарить. Можно не указывать', type:'text', skip: !!tgUser},
-  {id:'since', t:'Сколько вы играете в Brew Crew?', type:'one', o:['Меньше 2 недель','2–4 недели','Больше месяца'], req:1},
-  {id:'liked', t:'Что вам больше всего нравилось в игре, когда вы только начали?', type:'long'},
-  {id:'worse', t:'В какой момент игра стала менее интересной, если такое было?', type:'long'},
-  {id:'changes', t:'Как вам изменения последнего месяца?', type:'grid', rows:['Новая экономика: аренда, налоги, содержание','Зимний пропуск','Поставки и мешки за стаканы','Новая графика и меню','Темп и усталость сотрудников','Вторая касса','Цель района 500 000 стаканов'], cols:['Нравится','Всё равно','Не нравится','Не заметил']},
-  {id:'hard', t:'Насколько сложной кажется игра сейчас?', type:'scale', from:1, to:5, ends:['Слишком легко','Невозможно'], req:1},
-  {id:'money', t:'Хватает ли вам денег в игре?', type:'one', o:['Денег много, не на что тратить','Нормально','Постоянно не хватает','Ушёл в минус']},
-  {id:'why', t:'Что вас чаще всего заставляет открыть игру?', h:'Можно выбрать несколько', type:'many', o:['Проверить выручку','События и выбор в них','Сотрудники и их истории','Пропуск и награды','Рейтинг и соревнование','Просто привычка']},
-  {id:'ui', t:'Что раздражает в интерфейсе или управлении?', type:'long'},
-  {id:'stars', t:'Покупали ли вы что-то за звёзды?', type:'one', o:['Да, и было не жалко','Да, но пожалел','Нет, но думал','Нет и не собираюсь']},
-  {id:'buy', t:'Если нет, что могло бы вас уговорить купить?', type:'long'},
-  {id:'memory', t:'Какое событие или ситуацию из игры вы запомнили больше всего?', type:'long'},
-  {id:'add', t:'Чего не хватает? Что бы вы добавили?', type:'long'},
-  {id:'cut', t:'Если бы вы могли убрать из игры одну вещь, что бы это было?', type:'text'},
+  {id:'since', t:'Сколько вы играете в Brew Crew?', type:'one', o:['Меньше 2 недель','2–4 недели','Больше месяца','Уже почти не играю'], req:1},
+  {id:'when', t:'Когда вы обычно открываете игру?', type:'one', o:['Утром, по дороге','Днём, в перерыве','Вечером, на диване','Когда скучно, в любое время']},
+  {id:'session', t:'Сколько обычно длится один заход?', type:'one', o:['Меньше минуты: проверить и закрыть','2–5 минут','10–20 минут','Пока не надоест']},
+  {id:'react', t:'Вы открыли игру, а там: очередь до двери, бариста ушёл курить, терминал завис. Что вы делаете первым делом?', type:'one', o:['Сразу разруливаю, это самое интересное','Закрываю и захожу, когда всё успокоится','Думаю, кого нанять, чтобы такого больше не было','Смотрю, чем всё закончится. Интересно же']},
+  {id:'ideal', t:'Какой заход в игру для вас идеальный?', type:'one', o:['Зашёл, забрал выручку, ушёл','Пара решений: кого нанять, что купить','Пять минут, когда всё горит и я спасаю смену','Узнать, что нового случилось с командой и гостями']},
+  {id:'praise', t:'Друг посмотрел вашу кофейню. Какая его фраза была бы вам приятнее всего?', type:'one', o:['«Как ты так спокойно всё отстроил?»','«Как ты вообще вывез эту запару?»','«Ха, у тебя бариста опять уволился из-за кота»','«Ого, какая у тебя красивая кофейня»']},
+  {id:'agree', t:'Насколько вы согласны?', type:'grid', rows:['Мне нравится, когда кофейня приносит деньги, пока меня нет','Если надолго оставить кофейню, в ней должно что-то сломаться','Когда всё идёт гладко, мне становится скучно','Я злюсь, когда проигрываю из-за случайности','Я бы потратил вечер, чтобы пережить одну очень тяжёлую смену'], cols:['Да','Скорее да','Скорее нет','Нет']},
+  {id:'cafe', t:'В какой из этих двух кофеен вы бы скорее выпили кофе?', type:'pick2'},
+  {id:'wordsA', t:'Какими словами вы описали бы кофейню А?', h:'Можно выбрать несколько', type:'many', img:0, o:['Уютная','Живая','Стильная','Как настоящая','Детская','Скучная','Перегруженная','Дешёвая на вид']},
+  {id:'wordsB', t:'А кофейню Б?', h:'Можно выбрать несколько', type:'many', img:1, o:['Уютная','Живая','Стильная','Как настоящая','Детская','Скучная','Перегруженная','Дешёвая на вид']},
+  {id:'send', t:'Какую из двух картинок вы скорее отправили бы другу, чтобы позвать его в игру?', type:'pick2', third:'Никакую'},
+  {id:'funny', t:'Какая из ситуаций кажется вам смешнее?', type:'one', o:['Кот уснул на кофемашине, гости фотографируют','Бариста уволился, оставив заявление на бачке в туалете','Санэпидстанция нашла в сиропе живую муху. Муха расстроена','Хозяин звонит с Бали и требует продавать шаурму']},
+  {id:'rude', t:'Насколько грубыми могут быть персонажи игры?', type:'scale', from:1, to:5, ends:['Вежливые, как в мультике','Как на настоящей кухне']},
+  {id:'feel', t:'Что вы чувствуете, когда смотрите на счёт своей кофейни?', type:'one', o:['Я богач, не знаю, куда тратить','Спокойствие, хватает','Лёгкую тревогу','Каждый день как последний']},
+  {id:'angry', t:'Вспомните последний раз, когда вы закрыли игру с раздражением. Что случилось?', type:'long'},
+  {id:'pay', t:'За что вы заплатили бы пару звёзд и не пожалели?', h:'Можно выбрать несколько', type:'many', o:['Красивый интерьер','Сотрудник с характером и своей историей','Помощь, когда всё горит','Новые истории и события','Ускорить прогресс','Ни за что']},
+  {id:'tell', t:'Что из игры вы рассказали бы другу в первую очередь?', type:'long'},
+  {id:'restart', t:'Если бы пришлось начать новую кофейню с нуля, вы бы:', type:'one', o:['Начал с радостью','Начал, если будет что-то новое','Вряд ли','Ни за что']},
   {id:'nps', t:'С какой вероятностью вы посоветуете игру другу?', type:'scale', from:0, to:10, ends:['Ни за что','Точно посоветую'], req:1},
-  {id:'contact', t:'Можно написать вам с уточняющими вопросами?', type:'one', o:['Да','Нет']}
+  {id:'contact', t:'Можно написать вам с парой уточняющих вопросов?', type:'one', o:['Да','Нет']}
 ];
 const A = {}, f = document.getElementById('f');
 const esc = s => String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -88,7 +101,9 @@ function render(){
     else if(q.type==='long') b = `<textarea data-q="${q.id}" maxlength="2000"></textarea>`;
     else if(q.type==='one' || q.type==='many') b = `<div class="opts">${q.o.map(o=>`<div class="opt ${q.type==='many'?'multi':''}" data-q="${q.id}" data-v="${esc(o)}"><i></i><span>${esc(o)}</span></div>`).join('')}</div>`;
     else if(q.type==='scale'){ const n = []; for(let v=q.from; v<=q.to; v++) n.push(v); b = `<div class="scale">${n.map(v=>`<button type="button" data-q="${q.id}" data-v="${v}">${v}</button>`).join('')}</div><div class="ends"><span>${q.ends[0]}</span><span>${q.ends[1]}</span></div>`; }
+    else if(q.type==='pick2') b = `<div class="pk">${ORDER.map((k,ix)=>`<div class="pkc" data-q="${q.id}" data-v="${ix?'Б':'А'}"><img src="${IMG(k)}" alt=""><b>${ix?'Б':'А'}</b></div>`).join('')}</div><div class="opts" style="margin-top:8px"><div class="opt" data-q="${q.id}" data-v="${q.third||'Обе одинаково'}"><i></i><span>${q.third||'Обе одинаково'}</span></div></div>`;
     else if(q.type==='grid') b = `<div class="grid">${q.rows.map((r,ri)=>`<div class="row"><div class="rn">${esc(r)}</div><div class="seg">${q.cols.map(c=>`<button type="button" data-q="${q.id}" data-r="${ri}" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div></div>`).join('')}</div>`;
+    if(q.img!==undefined) b = `<div class="pki"><img src="${IMG(ORDER[q.img])}" alt=""><b>${q.img?'Б':'А'}</b></div>` + b;
     return `<div class="q" id="q_${q.id}"><h3>${i+1}. ${esc(q.t)}${q.req?' <span class="req">*</span>':''}</h3>${q.h?`<p class="h">${esc(q.h)}</p>`:''}${b}</div>`;
   }).join('') + '<button type="submit" id="send">Отправить</button>';
 }
@@ -100,7 +115,7 @@ f.addEventListener('click', e=>{
   try{ tg.HapticFeedback.selectionChanged(); }catch(_){}
   if(q.type==='many'){ A[q.id] = A[q.id] || []; const i = A[q.id].indexOf(v); if(i>=0) A[q.id].splice(i,1); else A[q.id].push(v); el.classList.toggle('on'); }
   else if(q.type==='grid'){ A[q.id] = A[q.id] || {}; A[q.id][q.rows[el.dataset.r]] = v; el.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on', b===el)); }
-  else { A[q.id] = v; el.parentNode.querySelectorAll('[data-q]').forEach(b=>b.classList.toggle('on', b===el)); }
+  else { A[q.id] = v; document.querySelectorAll(`#q_${q.id} [data-q]`).forEach(b=>b.classList.toggle('on', b===el)); }
   document.getElementById('q_'+q.id).classList.remove('err');
 });
 f.addEventListener('submit', async e=>{
@@ -110,7 +125,7 @@ f.addEventListener('submit', async e=>{
   if(miss.length){ miss.forEach(q=>document.getElementById('q_'+q.id).classList.add('err')); document.getElementById('q_'+miss[0].id).scrollIntoView({behavior:'smooth', block:'center'}); return; }
   const btn = document.getElementById('send'); btn.disabled = true; btn.textContent = 'Отправляем...';
   try{
-    const r = await fetch('/api/survey', {method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({initData, nick: A.nick || '', answers: A})});
+    const r = await fetch('/api/survey', {method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({initData, nick: A.nick || '', answers: Object.assign({gfx: 'А='+(ORDER[0]==='c1'?'ноябрь':'новая')+', Б='+(ORDER[1]==='c1'?'ноябрь':'новая')}, A)})});
     const j = await r.json();
     if(!j.ok) throw new Error(j.error||'fail');
     document.querySelector('.wrap').innerHTML = '<div class="done"><h2>Спасибо!</h2><p>Мы прочитаем вашу анкету лично. Если вы разрешили написать — возможно, напишем с парой вопросов.</p><p>Игра скоро станет такой, какой мы её задумывали.</p></div>';
