@@ -92,6 +92,28 @@ export async function onRequestPost({ request, env, waitUntil }) {
     const off = text.startsWith('/rel10off');
     await env.DB.prepare("INSERT INTO cache (key, val, at) VALUES ('rel10_off', ?1, ?2) ON CONFLICT(key) DO UPDATE SET val = ?1, at = ?2").bind(off ? '1' : '0', Date.now()).run();
     await tgApi(env, 'sendMessage', { chat_id: chat, text: off ? 'Обновление 10 выключено. Игроки вернутся к прежней игре в течение 10 минут (или сразу после перезапуска игры). Пост об обновлении не выйдет. Включить обратно: /rel10on' : 'Обновление 10 включено (после 1 декабря 12:00 МСК — у всех, до этого — только у админов). Выключить: /rel10off' });
+  } else if (text.startsWith('/answers') && ADMINS.includes(from) && env.DB) {
+    const n = Math.min(10, Math.max(1, parseInt(text.split(/\s+/)[1]) || 5));
+    const all = (await env.DB.prepare('SELECT * FROM survey ORDER BY id DESC').all()).results || [];
+    if (!all.length) { await tgApi(env, 'sendMessage', { chat_id: chat, text: 'Ответов пока нет.' }); }
+    else {
+      const A = all.map(r => { try { return JSON.parse(r.answers); } catch { return {}; } });
+      const avg = k => { const v = A.map(a => Number(a[k])).filter(x => Number.isFinite(x)); return v.length ? (v.reduce((x, y) => x + y, 0) / v.length).toFixed(1) : '—'; };
+      const cnt = (k) => { const c = {}; A.forEach(a => { const v = a[k]; (Array.isArray(v) ? v : v ? [v] : []).forEach(x => c[x] = (c[x] || 0) + 1); }); return Object.entries(c).sort((x, y) => y[1] - x[1]).map(([k2, v]) => `  ${k2} — ${v}`).join('\n') || '  —'; };
+      const grid = {}; A.forEach(a => { for (const [k2, v] of Object.entries(a.changes || {})) { grid[k2] = grid[k2] || {}; grid[k2][v] = (grid[k2][v] || 0) + 1; } });
+      const gtxt = Object.entries(grid).map(([k2, o]) => `  ${k2}: ${Object.entries(o).map(([x, y]) => x.toLowerCase() + ' ' + y).join(', ')}`).join('\n') || '  —';
+      const sum = `<b>Анкета: ${all.length} ответов</b>\n\nСоветуют другу (0–10): ${avg('nps')}\nСложность (1–5): ${avg('hard')}\n\n<b>Изменения месяца</b>\n${gtxt}\n\n<b>Деньги</b>\n${cnt('money')}\n\n<b>Зачем открывают</b>\n${cnt('why')}\n\n<b>Звёзды</b>\n${cnt('stars')}\n\nПоследние ${Math.min(n, all.length)} анкет — ниже. Больше: /answers 10`;
+      const esc = t => String(t || '').replace(/[<&>]/g, c => ({ '<': '&lt;', '&': '&amp;', '>': '&gt;' }[c]));
+      await tgApi(env, 'sendMessage', { chat_id: chat, text: sum.slice(0, 4000), parse_mode: 'HTML' });
+      const L = { since: 'Играет', liked: 'Нравилось в начале', worse: 'Когда стало хуже', hard: 'Сложность', money: 'Деньги', why: 'Зачем открывает', ui: 'Бесит в интерфейсе', stars: 'Звёзды', buy: 'Что уговорит купить', memory: 'Запомнилось', add: 'Добавить', cut: 'Убрать', nps: 'Посоветует (0–10)', contact: 'Можно написать' };
+      for (const r of all.slice(0, n)) {
+        const a = A[all.indexOf(r)], who = r.username ? '@' + r.username : (r.nick || (r.tg_id ? 'id ' + r.tg_id : 'аноним'));
+        const when = new Date(r.at + 3 * 3600000).toISOString().slice(5, 16).replace('T', ' ');
+        const lines = Object.entries(L).filter(([k2]) => a[k2] !== undefined && a[k2] !== '').map(([k2, t]) => `<b>${t}:</b> ${esc(Array.isArray(a[k2]) ? a[k2].join(', ') : a[k2])}`);
+        if (a.changes) lines.push('<b>Изменения:</b> ' + esc(Object.entries(a.changes).map(([x, y]) => x + ' — ' + y.toLowerCase()).join('; ')));
+        await tgApi(env, 'sendMessage', { chat_id: chat, text: (`<b>${esc(who)}</b> · ${when}\n\n` + lines.join('\n')).slice(0, 4000), parse_mode: 'HTML' });
+      }
+    }
   } else if (text.startsWith('/survey')) {
     await tgApi(env, 'sendMessage', { chat_id: chat, text: 'Анкета про Brew Crew: 5–7 минут. Нам правда важен ваш ответ.', reply_markup: { inline_keyboard: [[{ text: 'Пройти анкету', web_app: { url: 'https://brewcrew.pages.dev/survey/' } }]] } });
   } else if (text.startsWith('/bc2')) {
