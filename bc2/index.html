@@ -12500,8 +12500,6 @@ spawnGuest = function(id){ const r = rt(id), n0 = r.guests.length; const out = _
   try{ if(r.guests.length > n0){ const h = HID(); if(h.trash >= 70) r.guests[r.guests.length-1].patience *= 0.85; if(h.wc >= 80) r.guests[r.guests.length-1].patience *= 0.9; } }catch(e){} return out; };
 let hidT = 0;
 setInterval(()=>{ try{ if(!S || !S.isOpen) return; const h = HID();
-  const washers = S.staff.filter(s=>s.role==='Мойщица' && s.today==='work' && !s.distract).length;
-  if(washers){ h.wc = Math.max(0, h.wc - 0.06*washers); h.trash = Math.max(0, h.trash - 0.05*washers); }
   if(++hidT % 30) return;
   if(h.trash >= 75 && !S.mods.some(m=>m.label && m.label.startsWith('Пахнет мусором'))) addMod('traffic', 0.85, 1, 'Пахнет мусором: гостей −15%');
   if(h.trash >= 98 && chance(0.25)){ meter('chaos', 5); toast('Крыса пробежала через зал. Половина очереди ушла. Вторая половина снимает'); rt(S.active).queue.slice(0, 3).forEach(g=>{ try{ guestLeaves(S.active, g, 'wait'); }catch(e){} }); h.trash = 85; }
@@ -12510,6 +12508,43 @@ setInterval(()=>{ try{ if(!S || !S.isOpen) return; const h = HID();
 const _closeDayD = closeDay;
 closeDay = function(){ const out = _closeDayD.apply(this, arguments);
   try{ const h = HID(); if(S.nightClean){ spend(2500, 'other', 'Ночная уборка'); h.wc *= 0.35; h.trash *= 0.3; h.grease *= 0.6; } else { h.trash = Math.min(100, h.trash + 5); } }catch(e){} return out; };
+
+
+/* ---------- мойщица уходит в туалет и к бакам, и её нет на месте ---------- */
+const BACK = {
+  wc:{dur:[15, 22], go:['Пошла в туалет. Если не вернусь — я там умерла','Кто-то опять. Пошла','Иду в туалет с ведром и молитвой'], back:['Там был кто-то очень несчастный','Больше туда не пойду. До следующего раза','Я видела вещи'], stuck:'Там был вайфай', fx:h=>{ h.wc = Math.max(0, h.wc - 65); }},
+  trash:{dur:[9, 14], go:['Мусор выношу. Не трогать мою раковину','Пошла к бакам. Пожелайте удачи'], back:['Бомж у баков передавал привет','Мешок порвался. Я в порядке. Наверное'], stuck:'Покурила заодно', fx:h=>{ h.trash = Math.max(0, h.trash - 75); }}
+};
+function awayWasher(){ const r = rt('main'); if(!r) return null; for(const s of workingStaff('main')){ const p = r.staff[s.id]; if(p && p.back) return {s, p, b:p.back}; } return null; }
+function sendWasher(k){
+  const r = rt('main'); if(awayWasher()) return toast('Мойщица уже ушла. Посуда ждёт');
+  const s = workingStaff('main').find(x=>x.role==='Мойщица' && !x.distract); if(!s) return toast('Мойщицы нет на смене. Только ты или клининг');
+  const p = r.staff[s.id]; if(!p) return;
+  if(k==='wc' && chance(0.25*washerQ(s)) && s.legendId!==1){ addFault(s, 'refuse'); bubble2(0, 0, pick(['Я посудомойка, а не туалетная фея','За туалет не доплачивают','Пусть тот, кто там был, и моет']), 2600, p); toast(s.name+' отказалась. Можно настоять в разговоре с ней'); return; }
+  startBack(s, p, k);
+}
+function startBack(s, p, k){ const d = BACK[k]; p.back = {kind:k, phase:'go', dur:R(d.dur[0], d.dur[1]) * (chance(0.15*washerQ(s)) ? 2 : 1)}; p.back.stuck = p.back.dur > d.dur[1]; p.goal = null; p.job = null; p.out = false; bubble2(0, 0, pick(d.go), 2400, p); }
+function backReturn(p){ const b = p.back; if(!b || b.phase!=='away' || performance.now() < b.until) return; BACK[b.kind].fx(HID()); p.x = DOOR[0]-6; p.y = DOOR[1]-4; b.phase = 'ret'; setTimeout(()=>{ try{ bubble2(0, 0, b.stuck ? BACK[b.kind].stuck : pick(BACK[b.kind].back), 2400, p); }catch(e){} }, 300); }
+setInterval(()=>{ try{ const a = awayWasher(); if(a) backReturn(a.p); }catch(e){} }, 500);
+const _washerWalkB = washerWalk;
+washerWalk = function(id, r, s, p, dt){
+  const b = p.back;
+  if(b){ const sp = 42 * Math.min(1.6, staffSpeed(s)); p.washing = false;
+    if(b.phase==='go'){ if(routeTo(p, DOOR[0]-6, DOOR[1]-4, sp, dt)){ b.phase = 'away'; b.until = performance.now() + b.dur*1000; p.x = 420; } return; }
+    if(b.phase==='away'){ p.walk = false; backReturn(p); return; }
+    p.back = null;
+  }
+  if(id==='main' && S.isOpen && !s.distract && !p.out && !hozEmpty() && !awayWasher()){
+    const now = performance.now()/1000, h = HID();
+    if(!(p.backCd > now)){ p.backCd = now + 20;
+      const busy = dishCount(id) >= 14;
+      if(h.wc >= (busy ? 85 : 55)) startBack(s, p, 'wc');
+      else if(h.trash >= (busy ? 90 : 60)) startBack(s, p, 'trash');
+      if(p.back) return;
+    }
+  }
+  return _washerWalkB.apply(this, arguments);
+};
 
 // ручная уборка: держишь кнопку, пока игра идёт без тебя
 function holdTask(title, ms, done){
@@ -12524,15 +12559,15 @@ function holdTask(title, ms, done){
   d.querySelector('#hx').onclick = () => d.remove();
 }
 const HACT = {
-  wc:[['Помыть самому', ()=>holdTask('Моешь туалет', 5000, ()=>{ HID().wc = 5; addXp(3); toast(pick(['Отмыл. Никому не рассказывай, что там было','Туалет чистый. Ты другой человек'])); })],
+  wc:[['Отправить мойщицу', ()=>sendWasher('wc')], ['Помыть самому', ()=>holdTask('Моешь туалет', 5000, ()=>{ HID().wc = 5; addXp(3); toast(pick(['Отмыл. Никому не рассказывай, что там было','Туалет чистый. Ты другой человек'])); })],
       ['Вызвать клининг — 3 000 ₽', ()=>{ if(S.money < 3000) return toast('Нет денег даже на клининг'); spend(3000, 'other', 'Клининг туалета'); HID().wc = 0; toast('Клинер пришёл, посмотрел, попросил двойную ставку. Отмыл'); }]],
-  trash:[['Вынести самому', ()=>holdTask('Тащишь мешки к бакам', 3500, ()=>{ HID().trash = 5; addXp(2); toast('Вынес. Один мешок порвался на полпути. Не спрашивай'); })]],
+  trash:[['Отправить мойщицу', ()=>sendWasher('trash')], ['Вынести самому', ()=>holdTask('Тащишь мешки к бакам', 3500, ()=>{ HID().trash = 5; addXp(2); toast('Вынес. Один мешок порвался на полпути. Не спрашивай'); })]],
   grease:[['Отмыть кухню — 5 000 ₽', ()=>{ if(S.money < 5000) return toast('Не хватает денег'); spend(5000, 'other', 'Мойка кухни'); HID().grease = 0; addMod('traffic', 0.6, 0.5, 'Моют кухню: еда медленнее'); toast('Кухню отмыли. Повар впервые увидел цвет плиты'); }]]
 };
 function backPanel(p){
-  const h = HID();
+  const h = HID(); const aw = awayWasher(); if(aw) p.appendChild(el(`<div class="card"><div class="tt">${esc(aw.s.name)} сейчас ${aw.b.kind==='wc' ? 'в туалете' : 'у мусорных баков'}</div><div class="d">Посуда копится, лужи никто не трёт.</div></div>`));
   p.appendChild(el(`<div class="h">Подсобка</div>`));
-  p.appendChild(el(`<div class="card"><div class="d">Это грязь, которую гости не видят, пока не станет поздно. Растёт с каждым гостем. Мойщица понемногу убирает туалет и мусор, кухню — нет. Санэпидстанция и критики смотрят именно сюда.</div></div>`));
+  p.appendChild(el(`<div class="card"><div class="d">Это грязь, которую гости не видят, пока не станет поздно. Растёт с каждым гостем. Мойщица сама уходит мыть туалет и выносить мусор, когда там становится плохо. Пока её нет, посуда копится и лужи никто не трёт. Кухню она не моет. Санэпидстанция и критики смотрят именно сюда.</div></div>`));
   for(const k of ['wc','trash','grease']){ const v = Math.round(h[k]); const c = el(`<div class="card"><div class="tt">${HID_N[k]} · ${lvl(v)}</div><div style="height:6px;background:#0002;border-radius:3px;margin:6px 0"><div style="height:100%;width:${v}%;background:${v<55?'#86c46e':v<80?'#e0a84a':'#e0574a'};border-radius:3px"></div></div><div class="op" style="display:flex;gap:6px;flex-wrap:wrap"></div></div>`);
     HACT[k].forEach(([t, f])=>{ const b = el(`<button class="btn">${t}</button>`); b.onclick = () => { f(); try{ renderSheet(); }catch(e){} }; c.querySelector('.op').appendChild(b); }); p.appendChild(c); }
   const n = el(`<div class="card"><div class="tt">Ночная уборка · ${S.nightClean ? 'включена' : 'выключена'}</div><div class="d">2 500 ₽ каждую ночь. Туалет и мусор почти в ноль, кухня наполовину.</div><div style="margin-top:6px"><button class="btn">${S.nightClean ? 'Отключить' : 'Включить'}</button></div></div>`);
