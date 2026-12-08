@@ -1714,7 +1714,7 @@ function inspectionResult(kind, mode){
   S.c.inspections++;
   const rm = room(S.active);
   let viol = 0, why = [];
-  if(kind==='san'){ if(S.meters.chaos>45){ viol++; why.push('грязно'); } if(dirtLevel(S.active)>0.45){ viol++; why.push('срач в зале и гора посуды'); } if(S.flags.medbad){ viol += 2; why.push('санкнижки куплены в переходе'); S.flags.medbad = 0; } if(S.flags.expired){ viol++; why.push('просрочка'); } if(S.flags.goose){ viol++; why.push('гусь на кухне'); } if(rm.upg.clean<2){ viol += 0.5; } }
+  if(kind==='san'){ if(window.__bc2hidBad && window.__bc2hidBad()){ viol++; why.push('туалет, мусорка и кухня в ужасном состоянии'); } if(S.meters.chaos>45){ viol++; why.push('грязно'); } if(dirtLevel(S.active)>0.45){ viol++; why.push('срач в зале и гора посуды'); } if(S.flags.medbad){ viol += 2; why.push('санкнижки куплены в переходе'); S.flags.medbad = 0; } if(S.flags.expired){ viol++; why.push('просрочка'); } if(S.flags.goose){ viol++; why.push('гусь на кухне'); } if(rm.upg.clean<2){ viol += 0.5; } }
   if(kind==='tax'){ if(S.fin.noCheck>0){ viol += 2; why.push('продажи без чеков на '+fmtR(S.fin.noCheck)); } }
   if(kind==='fire'){ if(rm.upg.safety<1){ viol += 2; why.push('нет огнетушителя'); } else if(rm.upg.safety<3 && chance(0.3)){ viol++; why.push('загромождён выход'); } }
   if(kind==='labor'){ const grey = S.staff.filter(s=>s.contract==='grey'); if(grey.length){ viol += grey.length; why.push('неоформленные: '+grey.map(s=>s.name).join(', ')); } if(S.staff.some(s=>s.sched==='every')){ viol += 0.5; why.push('без выходных'); } }
@@ -2213,7 +2213,7 @@ function isPeak(){ return hourCurve(S.gm/60) >= 2; }
 function rushTick(){
   if(S.rush && S.rush.until <= absNow()){
     const lost = S.c.angry - S.rush.angry0, served = S.c.guests - S.rush.g0;
-    if(lost <= Math.max(2, served*0.25) && served >= 5){ taskProg('rush', 1); const tip = Math.round(served * 25 / 10) * 10; income(tip); meter('soul', 1); repAdd(0.03); HOOK.toast('Запару выдержали: обслужили '+served+', чаевые +'+fmtR(tip)); HOOK.sfx('level'); }
+    if(lost <= Math.max(2, served*0.25) && served >= 5){ taskProg('rush', 1); const tip = Math.round(served * 25 / 10) * 10; income(tip); meter('chaos', 1.5); repAdd(0.03); HOOK.toast('Запару выдержали: обслужили '+served+', чаевые +'+fmtR(tip)); HOOK.sfx('level'); }
     else if(lost > Math.max(2, served*0.25)){ repAdd(-0.04); HOOK.toast('Запару не вытянули: ушли '+lost+' гостей'); HOOK.sfx('bad'); }
     S.rush = null; HOOK.struct();
   }
@@ -3358,7 +3358,7 @@ function rushTick16(){
   if(S.rush && S.rush.until <= absNow()){
     const angry = S.c.angry - S.rush.angry0, walk = S.rush.walk||0, served = S.c.guests - S.rush.g0;
     const lost = angry + walk*0.25;
-    if(served >= 5 && lost <= Math.max(3, served*0.3)){ taskProg('rush', 1); const tip = Math.round(served * 25 / 10) * 10; income(tip, 'tips', 'Чаевые за выдержанную запару'); meter('soul', 1); REP_CAUSE = 'rush'; repAdd(0.03); REP_CAUSE = null; HOOK.toast('Запару отбили: обслужили '+served+(walk?', не дождались '+walk:'')+'. Чаевые +'+fmtR(tip)); HOOK.sfx('level'); }
+    if(served >= 5 && lost <= Math.max(3, served*0.3)){ taskProg('rush', 1); const tip = Math.round(served * 25 / 10) * 10; income(tip, 'tips', 'Чаевые за выдержанную запару'); meter('chaos', 1.5); REP_CAUSE = 'rush'; repAdd(0.03); REP_CAUSE = null; HOOK.toast('Запару отбили: обслужили '+served+(walk?', не дождались '+walk:'')+'. Чаевые +'+fmtR(tip)); HOOK.sfx('level'); }
     else if(served >= 3 || angry > 0){ REP_CAUSE = 'rush'; repAdd(-0.02); REP_CAUSE = null; HOOK.toast('Запару не вытянули: обслужили '+served+', ушли злыми '+angry+(walk?', не дождались '+walk:'')); HOOK.sfx('bad'); }
     S.rush = null; HOOK.struct();
   }
@@ -11990,7 +11990,7 @@ function escalate(){
 // пока открыта карточка, «Дела» не копятся бесконечно: старые без ответа уходят по таймеру
 
 /* ---------- проблемы прямо в зале: лужа, завис терминал, дымит кофемашина ---------- */
-const HP = { spill:null, term:null, smoke:null };
+const HP = { spill:null, term:null, smoke:null }; window.__bc2HP = HP;
 const SPOTS = { term:[212,172], smoke:[74,108] };
 let nextHP = Date.now() + 25000;
 function spawnHP(kind){
@@ -12253,10 +12253,11 @@ function rollArch(id){
   add('karen', 0.035); add('babka', h<12 ? 0.05 : 0.025); add('free', 0.025); add('cutter', r.queue.length>=3 ? 0.05 : 0);
   add('courier', h>=11 && h<15 ? 0.045 : 0.02); add('office', h>=12 && h<15 && S.level>=3 ? 0.035 : 0);
   add('laptop', h>=14 ? 0.05 : 0.015); add('drunk', h<10 || h>=20 ? 0.03 : 0.006); add('blogger', S.level>=3 ? 0.012 : 0);
+  try{ const p = pathShares(); for(const k of ['drunk','courier','cutter','office','free']) if(w[k]) w[k] *= 1 + 2*p.chaos; if(w.blogger) w.blogger *= 1 + 3*p.pathos; w.karen *= 1 + 1.5*p.pathos; w.babka *= 1 + 2*p.soul; }catch(e){}
   let x = Math.random(); for(const k in w){ x -= w[k]; if(x < 0) return k; } return null;
 }
 const lastBoss = () => S.bossDay || 0;
-function rollBoss(){ if(S.day - lastBoss() < 3 || S.level < 3 || !chance(0.004)) return null; S.bossDay = S.day; return pick(['critic','star','kofe','ninja']); }
+function rollBoss(){ const pp = window.__bc2pathShares(); if(S.day - lastBoss() < (pp.pathos > 0.45 ? 2 : 3) || S.level < 3 || !chance(0.004*(1 + 2*pp.pathos))) return null; S.bossDay = S.day; return pick(['critic','star','kofe','ninja']); }
 
 const _spawnGuestG = spawnGuest;
 spawnGuest = function(id, reg, company){
@@ -12267,11 +12268,11 @@ spawnGuest = function(id, reg, company){
     const g = r.guests[r.guests.length-1];
     if(reg || g.secret || g.h===SPR_KID) return out;
     // знакомые лица возвращаются
-    const face = !company && (S.faces||[]).find(f=>f.back<=S.day && !f.used && chance(0.25));
+    const face = !company && (S.faces||[]).find(f=>f.back<=S.day && !f.used && chance(0.15 + 0.4*window.__bc2pathShares().soul));
     if(face){ face.used = 1; g.spr = face.spr; g.name = face.name; g.face = face; g.arch = face.mood<0 ? 'revenge' : 'friend';
       if(g.arch==='revenge'){ g.patience *= 0.7; if(id===S.active) setTimeout(()=>say(g, pick([`Помните меня? Я ${face.name}. В прошлый раз ${face.why}. Я вернулся. С друзьями`,'Я тот самый. Сегодня я пишу отзыв в прямом эфире','Ну что, исправились?'])), 900);
         if(chance(0.6)) for(let i=0;i<2;i++) setTimeout(()=>_spawnGuestG(id, null, true), 400 + i*400); }
-      else { g.patience *= 1.5; g.kind = 'fast'; if(id===S.active) setTimeout(()=>say(g, pick([`Я опять к вам! Вы меня тогда выручили`,'Я друзьям про вас рассказал, ждите','Мне как в прошлый раз. И передайте спасибо'])), 900); }
+      else { g.patience *= 1.5; g.kind = 'fast'; if(window.__bc2pathShares().soul > 0.4) for(let i=0;i<RI(1,2);i++) setTimeout(()=>_spawnGuestG(id, null, true), 400 + i*400); if(id===S.active) setTimeout(()=>say(g, pick([`Я опять к вам! Вы меня тогда выручили`,'Я друзьям про вас рассказал, ждите','Мне как в прошлый раз. И передайте спасибо'])), 900); }
       return out; }
     const boss = id==='main' && !company ? rollBoss() : null;
     const a = boss || (company ? (chance(0.5) ? null : null) : rollArch(id));
@@ -12329,9 +12330,9 @@ finishJob = function(id, j){
   return out;
 };
 function bossVerdict(id, g, served){
-  g.judged = 1; const dirt = dirtLevel(id), mess = (rt(id).mess||[]).length, lazy = workingStaff(id).filter(s=>s.distract).length;
+  g.judged = 1; const dirt = Math.max(dirtLevel(id), (window.__bc2hidAvg ? window.__bc2hidAvg() : 0)/100, window.__bc2hidBad && window.__bc2hidBad() ? 0.5 : 0), mess = (rt(id).mess||[]).length, lazy = workingStaff(id).filter(s=>s.distract).length;
   const wait = g.orderWait != null ? g.orderWait : 999;
-  const good = served && wait < 35 && dirt < 0.35 && mess <= 1 && lazy === 0;
+  const good = served && wait < (window.__bc2pathShares().pathos > 0.45 ? 25 : 35) && dirt < 0.35 && mess <= 1 && lazy === 0;
   const add = (stars, text) => { S.reviews = S.reviews || []; S.reviews.unshift({id:S.uid++, day:S.day, stars, author:{critic:'Ресторанный критик', star:'Местная звезда', kofe:'Владелец «Кофе Кофе»', ninja:'Санэпидстанция'}[g.boss], text, reply:null}); };
   if(g.boss==='critic'){ if(good){ repAdd(0.35); add(5,'Неожиданно. Быстро, чисто, бариста знает своё дело. Рекомендую, хотя и не хочется'); toast('Критик написал разгромно-хвалебный обзор. Рейтинг +0,35'); }
     else { repAdd(-0.35); add(1, served ? `Ждал ${Math.round(wait/6)} минут, ${dirt>0.35?'столы липкие, ':''}${lazy?'персонал в телефонах. ':''}Больше не приду` : 'Ушёл, не дождавшись. Этого достаточно для отзыва'); toast('Критик уничтожил вас в обзоре. Рейтинг −0,35'); } }
@@ -12367,7 +12368,7 @@ const PAIRS = [
   ['Ты что будешь?','То же, что и всегда — разочарование'],['Как думаешь, они успеют?','Нет. Но мы будем стоять'],['А ты знаешь этого бариста?','Знаю. Он мой бывший'],
   ['Это ваш телефон упал?','Нет, это моё сердце'],['Можно я перед вами, я быстро?','Нет'],['Ну и цены тут','Зато очередь бесплатная'],['Ой, привет! Сто лет не виделись','Да, последний раз в этой же очереди']
 ];
-const pickPair = r => { if(dirtLevel(S.active) > 0.45 && chance(0.4)) return ['Тут липко','Это для атмосферы']; if(r.queue.length >= 6 && chance(0.4)) return ['Мы тут до вечера','Я уже позвонил маме попрощаться']; return pick(PAIRS); };
+const pickPair = r => { const hh = S.hid || {}; if(hh.wc >= 60 && chance(0.4)) return pick([['Вы в туалет не ходили?','Ходил. Больше не пойду'],['Там в туалете очередь?','Там в туалете приговор']]); if(hh.trash >= 60 && chance(0.4)) return pick([['Чем это пахнет?','Атмосферой'],['Тут кто-то умер?','Только надежда']]); if(dirtLevel(S.active) > 0.45 && chance(0.4)) return ['Тут липко','Это для атмосферы']; if(r.queue.length >= 6 && chance(0.4)) return ['Мы тут до вечера','Я уже позвонил маме попрощаться']; return pick(PAIRS); };
 
 /* ---------- тап по особому гостю: действия ---------- */
 function act(g, title, text, opts){
@@ -12388,31 +12389,31 @@ const leaveCalm = (id, g) => { const r = rt(id); r.queue = r.queue.filter(x=>x!=
 function tapGuest(id, g){
   const r = rt(id);
   if(g.arch==='karen' && g.kind==='karen') return act(g, '«Позовите управляющего!»', 'Пенка, видите ли, «грустная». Вся очередь стоит и смотрит, как ты выкрутишься.', [
-    ['Извиниться и переделать', ()=>{ g.kind = 'norm'; meter('chaos', -2); say(g, 'Ну хоть кто-то тут нормальный'); remember(g, 1, 'вы за неё заступились'); }],
-    ['Скидка 50% и улыбка', ()=>{ g.kind = 'fast'; income(-150); say(g, 'Другое дело'); }],
-    ['Выставить за дверь', ()=>{ leaveCalm(id, g); repAdd(-0.08); meter('chaos', 2); viral(id, 'управляющий выгоняет гостью'); toast('Выставил. Очередь аплодирует. Отзыв будет страшный'); remember(g, -1, 'вы выставили её за дверь'); }]]);
+    ['Извиниться и переделать', ()=>{ g.kind = 'norm'; income(-180); meter('soul', 1); meter('chaos', -2); say(g, 'Ну хоть кто-то тут нормальный'); remember(g, 1, 'вы за неё заступились'); }],
+    ['Скидка 50% и улыбка', ()=>{ g.kind = 'fast'; meter('soul', 0.5); income(-150); say(g, 'Другое дело'); }],
+    ['Выставить за дверь', ()=>{ leaveCalm(id, g); meter('pathos', 2); repAdd(-0.08); meter('chaos', 2); viral(id, 'управляющий выгоняет гостью'); toast('Выставил. Очередь аплодирует. Отзыв будет страшный'); remember(g, -1, 'вы выставили её за дверь'); }]]);
   if(g.arch==='babka') return act(g, 'Бабушка с мелочью', 'Считает рубли и пятаки. Сбилась. Начала снова. Очередь вздыхает.', [
-    ['Угостить за счёт заведения', ()=>{ g.kind = 'fast'; g.arch = 'babkaOk'; income(-250); repAdd(0.05); say(g, 'Дай бог тебе здоровья, сынок'); remember(g, 1, 'вы её угостили'); qGuests(r).forEach(x=>x.wait = Math.max(0, x.wait-6)); }],
+    ['Угостить за счёт заведения', ()=>{ g.kind = 'fast'; meter('soul', 1); g.arch = 'babkaOk'; income(-250); repAdd(0.05); say(g, 'Дай бог тебе здоровья, сынок'); remember(g, 1, 'вы её угостили'); qGuests(r).forEach(x=>x.wait = Math.max(0, x.wait-6)); }],
     ['Помочь посчитать', ()=>{ g.kind = 'slow'; say(g, 'Ой, спасибо, а то глаза уже не те'); }],
     ['Пусть считает', ()=>{}]]);
   if(g.arch==='courier') return act(g, 'Курьер с пятью заказами', 'Штраф через три минуты. Чек большой. Очередь смотрит злобно.', [
-    ['Пропустить без очереди', ()=>{ const i = r.queue.indexOf(g); if(i > 0){ r.queue.splice(i,1); r.queue.unshift(g); } qGuests(r).forEach(x=>{ if(x!==g) x.wait += 8; }); toast('Курьер первый. Очередь это запомнит'); }],
+    ['Пропустить без очереди', ()=>{ meter('chaos', 1); const i = r.queue.indexOf(g); if(i > 0){ r.queue.splice(i,1); r.queue.unshift(g); } qGuests(r).forEach(x=>{ if(x!==g) x.wait += 8; }); toast('Курьер первый. Очередь это запомнит'); }],
     ['В порядке очереди', ()=>{ say(g, 'Ну спасибо, блин'); }]]);
   if(g.arch==='laptop' && g.state==='sit') return act(g, 'Ноутбучник', 'Сидит давно, один эспрессо, единственная розетка — его.', [
-    ['Предложить заказать ещё', ()=>{ if(chance(0.55)){ income(450); flyMoney(g.x, g.y-g.h-4, 450); say(g, 'А, да, давайте раф и сэндвич'); } else { say(g, 'Я вообще-то клиент!'); repAdd(-0.04); } }],
-    ['«Выключить» розетку', ()=>{ g.sit = 20; say(g, 'Что с розеткой?! У меня созвон!'); }],
+    ['Предложить заказать ещё', ()=>{ meter('pathos', 1); if(chance(0.55)){ income(450); flyMoney(g.x, g.y-g.h-4, 450); say(g, 'А, да, давайте раф и сэндвич'); } else { say(g, 'Я вообще-то клиент!'); repAdd(-0.04); } }],
+    ['«Выключить» розетку', ()=>{ meter('pathos', 1); g.sit = 20; say(g, 'Что с розеткой?! У меня созвон!'); }],
     ['Оставить', ()=>{}]]);
   if(g.freeSit && g.state==='sit') return act(g, 'Халявщик', 'Ничего не заказал. Пьёт бесплатную воду, заряжает телефон, занял стол.', [
-    ['Попросить уйти', ()=>{ leaveCalm(id, g); say(g, 'Ну и сервис'); }],
+    ['Попросить уйти', ()=>{ meter('pathos', 1); leaveCalm(id, g); say(g, 'Ну и сервис'); }],
     ['Оставить', ()=>{}]]);
   if(g.arch==='drunk') return act(g, 'Пьяный в зале', 'Обнимает кофемашину и называет бариста «братишкой».', [
-    ['Вывести под руку', ()=>{ leaveCalm(id, g); meter('chaos', -2); toast('Вывел. Он назвал тебя братишкой и пообещал вернуться трезвым'); }],
-    ['Налить двойной эспрессо', ()=>{ g.kind = 'fast'; income(160); say(g, 'Вот это я понимаю, сервис'); }]]);
+    ['Вывести под руку', ()=>{ meter('soul', 0.5); leaveCalm(id, g); meter('chaos', -2); toast('Вывел. Он назвал тебя братишкой и пообещал вернуться трезвым'); }],
+    ['Налить двойной эспрессо', ()=>{ meter('chaos', 1.5); g.kind = 'fast'; income(160); say(g, 'Вот это я понимаю, сервис'); }]]);
   if(g.arch==='cutter' && g.state==='queue') return act(g, 'Без очереди', 'Встал вперёд с видом «я только спросить». Очередь закипает.', [
-    ['В конец очереди', ()=>{ const i = r.queue.indexOf(g); if(i >= 0){ r.queue.splice(i,1); r.queue.push(g); } g.arch = null; say(g, 'Ладно, ладно'); qGuests(r).forEach(x=>x.wait = Math.max(0, x.wait-4)); }],
-    ['Не связываться', ()=>{ qGuests(r).forEach(x=>{ if(x!==g) x.wait += 6; }); }]]);
+    ['В конец очереди', ()=>{ meter('pathos', 1); const i = r.queue.indexOf(g); if(i >= 0){ r.queue.splice(i,1); r.queue.push(g); } g.arch = null; say(g, 'Ладно, ладно'); qGuests(r).forEach(x=>x.wait = Math.max(0, x.wait-4)); }],
+    ['Не связываться', ()=>{ meter('chaos', 1); qGuests(r).forEach(x=>{ if(x!==g) x.wait += 6; }); }]]);
   if(g.arch==='revenge') return act(g, g.name+' вернулся', 'В прошлый раз '+(g.face && g.face.why || 'всё пошло не так')+'. Теперь он пришёл с отзывом наготове.', [
-    ['Угостить и извиниться', ()=>{ income(-300); g.arch = 'friend'; g.kind = 'fast'; say(g, 'Ну... ладно. Посмотрим'); }],
+    ['Угостить и извиниться', ()=>{ meter('soul', 1); income(-300); g.arch = 'friend'; g.kind = 'fast'; say(g, 'Ну... ладно. Посмотрим'); }],
     ['Обслужить как всех', ()=>{}]]);
   if(g.arch==='blogger') { toast('Блогер снимает. Никаких луж, скандалов и сотрудников в телефоне, пока он здесь'); return; }
   if(g.boss && g.boss!=='ninja'){ toast({critic:'Критик. Обслужи быстро, держи зал чистым и всех на работе', star:'Звезда. Ей нужна идеальная картинка: быстро и чисто', kofe:'Владелец «Кофе Кофе». Смотрит на всё и всё записывает'}[g.boss]); return; }
@@ -12437,6 +12438,121 @@ draw = function(){ const out = _drawG.apply(this, arguments); try{
     ctx.fillStyle = 'rgba(20,13,9,.85)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(g.x-w/2, y-7, w, 9, 2) : ctx.rect(g.x-w/2, y-7, w, 9); ctx.fill();
     ctx.fillStyle = a.col || '#ffd36b'; ctx.textAlign = 'center'; ctx.fillText(tag, g.x, y);
   } }catch(e){} return out; };
+})();
+
+/* ================= BC2 ГРЯЗЬ И ПУТЬ: уборка удержанием, скрытая грязь, характер кофейни как выбор ================= */
+(function(){
+const HPx = () => window.__bc2HP || {};
+const sc = e => { const b = cv.getBoundingClientRect(); return [OX + (e.clientX-b.left)/b.width*VW, (e.clientY-b.top)/b.height*H]; };
+
+/* ---------- 1. уборка удержанием ---------- */
+function dirtHit(x, y){
+  const id = S.active, r = rt(id), hp = HPx();
+  if(hp.spill && Math.hypot(x-hp.spill.x, (y-hp.spill.y)*1.5) < 26) return {cx:hp.spill.x, cy:hp.spill.y, dur:1400};
+  const m = (r.mess||[]).find(m=>Math.abs(m.x-x)<18 && Math.abs(m.y-y)<15); if(m) return {cx:m.x, cy:m.y, dur:1300};
+  if(typeof BARPILE!=='undefined' && BARPILE && dishCount(id) > 0 && Math.abs(x-BARPILE.x)<24 && Math.abs(y-BARPILE.y)<14) return {cx:BARPILE.x, cy:BARPILE.y, dur:900};
+  if(typeof DISHPILE!=='undefined' && DISHPILE && dishCount(id) > 0 && Math.abs(x-DISHPILE.x)<26 && Math.abs(y-DISHPILE.y)<16) return {cx:DISHPILE.x, cy:DISHPILE.y, dur:900};
+  for(const k in (r.dirty||{})){
+    if(k[0]==='s'){ const s0 = slotOf(id, +k.slice(1)); if(s0 && s0[2]!=='out'){ const cx = s0[2]==='wall' ? 8 : s0[0], cy = s0[2]==='wall' ? s0[1]-24 : BAR_TOP-4; if(Math.abs(x-cx)<16 && Math.abs(y-cy)<14) return {cx, cy, dur:900}; } continue; }
+    const tb = TABLES[+k.slice(1)]; if(tb && Math.abs(x-tb.x)<22 && y>tb.y-26 && y<tb.y+12) return {cx:tb.x, cy:tb.y-10, dur:1000};
+  }
+  return null;
+}
+let hold = null, allow = false, hinted = false;
+window.addEventListener('pointerdown', e => {
+  if(allow || e.target !== cv || !S || sheet) return;
+  const [x, y] = sc(e); const h = dirtHit(x, y); if(!h) return;
+  e.stopImmediatePropagation(); e.preventDefault();
+  hold = Object.assign(h, {t0:performance.now(), px:e.clientX, py:e.clientY, pid:e.pointerId});
+  if(!hinted && !S.holdHint){ hinted = true; S.holdHint = 1; toast('Грязь тапом не смахнёшь: держи палец, пока не заполнится круг'); }
+}, true);
+const cancel = e => { if(hold && (!e || e.pointerId===hold.pid)){ if(performance.now()-hold.t0 < 250 && S.holdHint < 3){ S.holdHint++; toast('Держи палец, а не тапай'); } hold = null; } };
+window.addEventListener('pointerup', cancel, true); window.addEventListener('pointercancel', cancel, true);
+window.addEventListener('pointermove', e => { if(hold && e.pointerId===hold.pid && Math.hypot(e.clientX-hold.px, e.clientY-hold.py) > 24) hold = null; }, true);
+const _drawH = draw;
+draw = function(){ const out = _drawH.apply(this, arguments); try{ if(hold){ const k = Math.min(1, (performance.now()-hold.t0)/hold.dur); ctx.setTransform(scale,0,0,scale,-OX*scale,0);
+  ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(20,13,9,.6)'; ctx.beginPath(); ctx.arc(hold.cx, hold.cy-14, 9, 0, 7); ctx.stroke();
+  ctx.strokeStyle = '#ffd36b'; ctx.beginPath(); ctx.arc(hold.cx, hold.cy-14, 9, -Math.PI/2, -Math.PI/2 + k*Math.PI*2); ctx.stroke(); } }catch(e){} return out; };
+setInterval(()=>{ if(!hold) return; if(performance.now() - hold.t0 >= hold.dur){ const h = hold; hold = null; allow = true;
+  try{ cv.dispatchEvent(new PointerEvent('pointerdown', {clientX:h.px, clientY:h.py, bubbles:true, pointerId:99})); cv.dispatchEvent(new PointerEvent('pointerup', {clientX:h.px, clientY:h.py, bubbles:true, pointerId:99})); }catch(err){} allow = false; } }, 40);
+
+/* ---------- 2. скрытая грязь: туалет, мусорка, кухня ---------- */
+const HID = () => (S.hid = S.hid || {wc:0, trash:0, grease:0});
+const HID_N = {wc:'Туалет', trash:'Мусорка', grease:'Кухня'};
+const lvl = v => v < 30 ? 'чисто' : v < 55 ? 'терпимо' : v < 80 ? 'пахнет' : 'ад';
+const hidAvg = () => { const h = HID(); return (h.wc + h.trash + h.grease)/3; };
+window.__bc2hidBad = () => { const h = HID(); return h.wc >= 70 || h.trash >= 70 || h.grease >= 70; };
+window.__bc2hidAvg = hidAvg;
+const SIG = {
+  wc:{55:['Гость вышел из туалета и молча ушёл, не забрав сдачу','В туалете закончилась бумага. И надежда'], 80:['Из туалета вышел гость с лицом человека, который видел войну','Кто-то написал на двери туалета «помогите». Не шутка']},
+  trash:{55:['Мусорка переполнена. Бариста утрамбовывает её ногой','Из подсобки пахнет так, что бариста дышит ртом'], 80:['У мусорки замечена крыса. Она выглядит сытой','Запах мусора дошёл до очереди. Очередь стала короче']},
+  grease:{55:['Кухонный пол липкий. Повар прилипает к нему каждые пять шагов','Вытяжка гудит, но жир победил'], 80:['На плите столько жира, что её можно жарить саму','Повар говорит, что на кухне «опасно». Он не шутит']}
+};
+function bump(k, v){ const h = HID(); const was = h[k]; h[k] = clamp(h[k] + v, 0, 100);
+  for(const t of [55, 80]) if(was < t && h[k] >= t && S.active){ toast(pick(SIG[k][t])); } }
+const _finishJobD = finishJob;
+finishJob = function(id, j){ const g = j && j.g; const out = _finishJobD.apply(this, arguments);
+  try{ if(!S.isOpen) return out; if(chance(0.32)) bump('wc', g && g.arch==='drunk' ? 6 : 1.5); bump('trash', 0.5); bump('grease', j && j.food ? 0.9 : 0.25);
+    const h = HID(); if(h.wc >= 80 && chance(0.05)){ S.reviews = S.reviews || []; S.reviews.unshift({id:S.uid++, day:S.day, stars:1, author:pick(['Анонимный гость','Мария','Дмитрий','Гость']), text:pick(['Кофе норм. В туалет не ходите. Просто не ходите','Зашла в туалет и вышла другим человеком','Я видел туалеты на вокзалах. Этот хуже']), reply:null}); repAdd(-0.03); }
+  }catch(e){} return out; };
+const _spawnGuestD = spawnGuest;
+spawnGuest = function(id){ const r = rt(id), n0 = r.guests.length; const out = _spawnGuestD.apply(this, arguments);
+  try{ if(r.guests.length > n0){ const h = HID(); if(h.trash >= 70) r.guests[r.guests.length-1].patience *= 0.85; if(h.wc >= 80) r.guests[r.guests.length-1].patience *= 0.9; } }catch(e){} return out; };
+let hidT = 0;
+setInterval(()=>{ try{ if(!S || !S.isOpen) return; const h = HID();
+  const washers = S.staff.filter(s=>s.role==='Мойщица' && s.today==='work' && !s.distract).length;
+  if(washers){ h.wc = Math.max(0, h.wc - 0.06*washers); h.trash = Math.max(0, h.trash - 0.05*washers); }
+  if(++hidT % 30) return;
+  if(h.trash >= 75 && !S.mods.some(m=>m.label && m.label.startsWith('Пахнет мусором'))) addMod('traffic', 0.85, 1, 'Пахнет мусором: гостей −15%');
+  if(h.trash >= 98 && chance(0.25)){ meter('chaos', 5); toast('Крыса пробежала через зал. Половина очереди ушла. Вторая половина снимает'); rt(S.active).queue.slice(0, 3).forEach(g=>{ try{ guestLeaves(S.active, g, 'wait'); }catch(e){} }); h.trash = 85; }
+  if(h.grease >= 75 && chance(0.12)){ spend(8000, 'other', 'Пожар на кухне'); meter('chaos', 6); h.grease = 35; toast('На кухне вспыхнул жир. Огнетушитель, крики, минус 8 000 ₽. Зато плита теперь чистая'); }
+}catch(e){} }, 1000);
+const _closeDayD = closeDay;
+closeDay = function(){ const out = _closeDayD.apply(this, arguments);
+  try{ const h = HID(); if(S.nightClean){ spend(2500, 'other', 'Ночная уборка'); h.wc *= 0.35; h.trash *= 0.3; h.grease *= 0.6; } else { h.trash = Math.min(100, h.trash + 5); } }catch(e){} return out; };
+
+// ручная уборка: держишь кнопку, пока игра идёт без тебя
+function holdTask(title, ms, done){
+  openSheet(null);
+  const d = document.createElement('div'); d.id = 'gAct';
+  d.innerHTML = `<div class="in"><div class="tg">ПОДСОБКА</div><h3>${esc(title)}</h3><p>Держи кнопку. Пока ты тут, зал работает без тебя.</p><div class="op"><button id="hb" style="position:relative;overflow:hidden"><span style="position:relative;z-index:1">Держать</span><i style="position:absolute;left:0;top:0;bottom:0;width:0;background:#8b6a42;opacity:.45"></i></button><button id="hx">Бросить</button></div></div>`;
+  document.body.appendChild(d); const b = d.querySelector('#hb'), bar = b.querySelector('i'); let t0 = 0, iv = null;
+  const stop = () => { t0 = 0; bar.style.width = '0'; };
+  b.addEventListener('pointerdown', e => { e.preventDefault(); t0 = performance.now(); });
+  b.addEventListener('pointerup', stop); b.addEventListener('pointerleave', stop); b.addEventListener('pointercancel', stop);
+  iv = setInterval(()=>{ if(!document.body.contains(d)){ clearInterval(iv); return; } if(!t0) return; const p = (performance.now()-t0)/ms; bar.style.width = Math.min(100, p*100)+'%'; if(p >= 1){ clearInterval(iv); d.remove(); done(); } }, 50);
+  d.querySelector('#hx').onclick = () => d.remove();
+}
+const HACT = {
+  wc:[['Помыть самому', ()=>holdTask('Моешь туалет', 5000, ()=>{ HID().wc = 5; addXp(3); toast(pick(['Отмыл. Никому не рассказывай, что там было','Туалет чистый. Ты другой человек'])); })],
+      ['Вызвать клининг — 3 000 ₽', ()=>{ if(S.money < 3000) return toast('Нет денег даже на клининг'); spend(3000, 'other', 'Клининг туалета'); HID().wc = 0; toast('Клинер пришёл, посмотрел, попросил двойную ставку. Отмыл'); }]],
+  trash:[['Вынести самому', ()=>holdTask('Тащишь мешки к бакам', 3500, ()=>{ HID().trash = 5; addXp(2); toast('Вынес. Один мешок порвался на полпути. Не спрашивай'); })]],
+  grease:[['Отмыть кухню — 5 000 ₽', ()=>{ if(S.money < 5000) return toast('Не хватает денег'); spend(5000, 'other', 'Мойка кухни'); HID().grease = 0; addMod('traffic', 0.6, 0.5, 'Моют кухню: еда медленнее'); toast('Кухню отмыли. Повар впервые увидел цвет плиты'); }]]
+};
+function backPanel(p){
+  const h = HID();
+  p.appendChild(el(`<div class="h">Подсобка</div>`));
+  p.appendChild(el(`<div class="card"><div class="d">Это грязь, которую гости не видят, пока не станет поздно. Растёт с каждым гостем. Мойщица понемногу убирает туалет и мусор, кухню — нет. Санэпидстанция и критики смотрят именно сюда.</div></div>`));
+  for(const k of ['wc','trash','grease']){ const v = Math.round(h[k]); const c = el(`<div class="card"><div class="tt">${HID_N[k]} · ${lvl(v)}</div><div style="height:6px;background:#0002;border-radius:3px;margin:6px 0"><div style="height:100%;width:${v}%;background:${v<55?'#86c46e':v<80?'#e0a84a':'#e0574a'};border-radius:3px"></div></div><div class="op" style="display:flex;gap:6px;flex-wrap:wrap"></div></div>`);
+    HACT[k].forEach(([t, f])=>{ const b = el(`<button class="btn">${t}</button>`); b.onclick = () => { f(); try{ renderSheet(); }catch(e){} }; c.querySelector('.op').appendChild(b); }); p.appendChild(c); }
+  const n = el(`<div class="card"><div class="tt">Ночная уборка · ${S.nightClean ? 'включена' : 'выключена'}</div><div class="d">2 500 ₽ каждую ночь. Туалет и мусор почти в ноль, кухня наполовину.</div><div style="margin-top:6px"><button class="btn">${S.nightClean ? 'Отключить' : 'Включить'}</button></div></div>`);
+  n.querySelector('button').onclick = () => { S.nightClean = !S.nightClean; renderSheet(); }; p.appendChild(n);
+}
+if(!HALL_TABS.some(t=>t[0]==='back')){ HALL_TABS.splice(HALL_TABS.findIndex(t=>t[0]==='stock')+1, 0, ['back','Подсобка']); TAB_N.back = 'Подсобка'; }
+const _renderSheetD = renderSheet;
+renderSheet = function(){ const pp = document.querySelector('#panel'); const st = pp ? pp.scrollTop : 0; _renderSheetD.apply(this, arguments);
+  if(sheet === 'hall' && hallTab === 'back'){ const p = document.querySelector('#panel'); if(!p) return; p.innerHTML = ''; backPanel(p); p.scrollTop = st; } };
+
+/* ---------- 3. характер кофейни: шкалы тянут друг друга ---------- */
+// душа гасит бардак, пафос гасит душу, бардак гасит пафос
+const OPP = {soul:'chaos', pathos:'soul', chaos:'pathos'};
+const _meterD = meter;
+meter = function(k, v){ _meterD(k, v); try{ if(v > 0 && OPP[k] && !meter.inner){ meter.inner = 1; S.meters[OPP[k]] = clamp(S.meters[OPP[k]] - v*0.4, 0, 100); meter.inner = 0; } }catch(e){ meter.inner = 0; } };
+window.__bc2pathShares = () => { try{ return pathShares(); }catch(e){ return {soul:0.34, pathos:0.33, chaos:0.33}; } };
+// душа приносит чаевые от тех, кто к вам привязан
+const _finishJobP = finishJob;
+finishJob = function(id, j){ const g = j && j.g; const out = _finishJobP.apply(this, arguments);
+  try{ const p = pathShares(); if(g && p.soul > 0.4 && chance(p.soul*0.25)){ const t = RI(3, 12)*10; income(t, 'tips', 'Чаевые от своих'); if(id===S.active) flyMoney(g.x, g.y-g.h-8, t); } }catch(e){} return out; };
 })();
 
 /* ---------- запуск: в самом конце, когда всё объявлено ---------- */
