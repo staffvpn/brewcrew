@@ -12221,6 +12221,224 @@ window.__bc2badgeList = function(p){
 };
 })();
 
+/* ================= BC2 ГОСТИ: типы с действиями, память, логика, жизнь очереди, боссы ================= */
+(function(){
+KIND_F.babka = 4.2; KIND_F.office = 3.2; KIND_F.courier = 1.3; KIND_F.karen = Infinity; KIND_F.free = 1.6;
+
+const ARCH = {
+  karen:   {tag:'СКАНДАЛ', col:'#e0574a'},
+  babka:   {tag:'МЕЛОЧЬ'},
+  courier: {tag:'КУРЬЕР ×5'},
+  laptop:  {tag:'НОУТБУК'},
+  blogger: {tag:'БЛОГЕР', col:'#9fd3ff'},
+  drunk:   {tag:'ПЬЯНЫЙ', col:'#e0574a'},
+  free:    {tag:'ХАЛЯВЩИК'},
+  office:  {tag:'ОФИС ×6'},
+  cutter:  {tag:'БЕЗ ОЧЕРЕДИ', col:'#e0574a'},
+  revenge: {tag:'ВЕРНУЛСЯ', col:'#e0574a'},
+  friend:  {tag:'ЗНАКОМЫЙ', col:'#86c46e'},
+  critic:  {tag:'КРИТИК', col:'#ffd36b', boss:1},
+  star:    {tag:'ЗВЕЗДА', col:'#ffd36b', boss:1},
+  kofe:    {tag:'«КОФЕ КОФЕ»', col:'#ffd36b', boss:1},
+  ninja:   {tag:'???', col:'#ffd36b', boss:1}
+};
+const say = (g, t, ms) => { try{ bubble2(0, 0, t, ms||2600, g); }catch(e){} };
+const qGuests = r => r.queue.filter(x=>x.state==='queue' || x.state==='toQueue');
+const NAMES = ['Олег','Марина','Стас','Ирина Петровна','Тимур','Даша','Виталик','Гена','Света','Артур','Лиза','Пётр Ильич','Кирилл','Ника','Жора','Вероника'];
+
+/* ---------- кто приходит: время суток, погода, рейтинг ---------- */
+function rollArch(id){
+  const h = S.gm/60, r = rt(id), w = {};
+  const add = (k, v) => { w[k] = (w[k]||0) + v; };
+  add('karen', 0.035); add('babka', h<12 ? 0.05 : 0.025); add('free', 0.025); add('cutter', r.queue.length>=3 ? 0.05 : 0);
+  add('courier', h>=11 && h<15 ? 0.045 : 0.02); add('office', h>=12 && h<15 && S.level>=3 ? 0.035 : 0);
+  add('laptop', h>=14 ? 0.05 : 0.015); add('drunk', h<10 || h>=20 ? 0.03 : 0.006); add('blogger', S.level>=3 ? 0.012 : 0);
+  let x = Math.random(); for(const k in w){ x -= w[k]; if(x < 0) return k; } return null;
+}
+const lastBoss = () => S.bossDay || 0;
+function rollBoss(){ if(S.day - lastBoss() < 3 || S.level < 3 || !chance(0.004)) return null; S.bossDay = S.day; return pick(['critic','star','kofe','ninja']); }
+
+const _spawnGuestG = spawnGuest;
+spawnGuest = function(id, reg, company){
+  const r = rt(id); const n0 = r.guests.length;
+  const out = _spawnGuestG.apply(this, arguments);
+  try{
+    if(r.guests.length <= n0) return out;
+    const g = r.guests[r.guests.length-1];
+    if(reg || g.secret || g.h===SPR_KID) return out;
+    // знакомые лица возвращаются
+    const face = !company && (S.faces||[]).find(f=>f.back<=S.day && !f.used && chance(0.25));
+    if(face){ face.used = 1; g.spr = face.spr; g.name = face.name; g.face = face; g.arch = face.mood<0 ? 'revenge' : 'friend';
+      if(g.arch==='revenge'){ g.patience *= 0.7; if(id===S.active) setTimeout(()=>say(g, pick([`Помните меня? Я ${face.name}. В прошлый раз ${face.why}. Я вернулся. С друзьями`,'Я тот самый. Сегодня я пишу отзыв в прямом эфире','Ну что, исправились?'])), 900);
+        if(chance(0.6)) for(let i=0;i<2;i++) setTimeout(()=>_spawnGuestG(id, null, true), 400 + i*400); }
+      else { g.patience *= 1.5; g.kind = 'fast'; if(id===S.active) setTimeout(()=>say(g, pick([`Я опять к вам! Вы меня тогда выручили`,'Я друзьям про вас рассказал, ждите','Мне как в прошлый раз. И передайте спасибо'])), 900); }
+      return out; }
+    const boss = id==='main' && !company ? rollBoss() : null;
+    const a = boss || (company ? (chance(0.5) ? null : null) : rollArch(id));
+    if(!a) return out;
+    g.arch = a;
+    if(a==='karen'){ g.kind = 'karen'; g.patience = 9999; }
+    else if(a==='babka'){ g.kind = 'babka'; g.patience *= 1.8; g.spr = pick(POOL.old && POOL.old.length ? POOL.old : [g.spr]); }
+    else if(a==='courier'){ g.kind = 'courier'; g.patience *= 0.6; if(id===S.active) setTimeout(()=>say(g, pick(['Пять рафов, у меня штраф через три минуты!','Мне пять штук, быстрее, я на самокате!'])), 700); }
+    else if(a==='office'){ g.kind = 'office'; if(id===S.active) setTimeout(()=>say(g, 'Нам шесть капучино. И счёт раздельный. Нет, общий. Нет, раздельный'), 700); }
+    else if(a==='free'){ g.kind = 'free'; }
+    else if(a==='laptop'){ if(id===S.active) setTimeout(()=>say(g, pick(['Мне эспрессо и розетку. Розетку важнее','Я тут поработаю немножко. Часов шесть'])), 700); }
+    else if(a==='drunk'){ g.patience *= 1.5; g.kind = 'slow'; if(id===S.active){ setTimeout(()=>say(g, pick(['Братиш... мне это... самое бодрое','Девушка, вы прекрасны. А, вы мужчина. Тоже прекрасны'])), 700); toast('Зашёл пьяный. Тапни по нему, чтобы вывести, пока он ничего не разнёс'); } }
+    else if(a==='blogger'){ g.patience *= 1.1; if(id===S.active) toast('В зале блогер с камерой. Сейчас любой косяк — в рекомендации'); }
+    else if(a==='cutter'){ const i = r.queue.indexOf(g); if(i > 0){ r.queue.splice(i,1); r.queue.splice(Math.min(1, r.queue.length), 0, g); qGuests(r).forEach(x=>{ if(x!==g) x.wait += 5; }); if(id===S.active){ const v = r.queue.find(x=>x!==g); if(v) setTimeout(()=>say(v, pick(['Эй! Тут вообще-то очередь!','Мужчина, вы куда без очереди?','Я тут двадцать минут стою!'])), 600); } } }
+    else if(ARCH[a].boss){ g.boss = a; g.patience *= 0.9; if(id===S.active && a!=='ninja') toast({critic:'В очереди ресторанный критик. Его отзыв прочитает весь район', star:'Зашла местная звезда. Телефоны гостей уже снимают', kofe:'В очереди владелец сети «Кофе Кофе». Присматривается'}[a]); }
+  }catch(e){ console.error(e); }
+  return out;
+};
+
+/* ---------- заказ: курьер, офис, халявщик ---------- */
+const _completeOrderG = completeOrder;
+completeOrder = function(id, g, tapped){
+  const r = rt(id), before = S.money;
+  const out = _completeOrderG.apply(this, arguments);
+  try{
+    const got = S.money - before; const j = r.jobs.find(x=>x.g===g);
+    if(g.arch==='courier' && got > 0){ income(got*4); flyMoney(g.x, g.y-g.h-14, got*4); if(j) j.p = -2.4; }
+    if(g.arch==='office' && got > 0){ income(got*5); flyMoney(g.x, g.y-g.h-14, got*5); if(j) j.p = -3; }
+    if(g.arch==='free' && got > 0){ income(-got); if(id===S.active) say(g, pick(['Мне только водички. Бесплатной. И зарядку','А можно просто посидеть? Я потом закажу. Может быть'])); g.freeSit = true; }
+    if(g.boss) g.orderWait = g.wait;
+  }catch(e){}
+  return out;
+};
+
+/* ---------- блогер видит всё, боссы оценивают ---------- */
+function bloggerHere(id){ return rt(id).guests.find(x=>x.arch==='blogger' && x.state!=='leave' && !x.gone); }
+function viral(id, what){ const b = bloggerHere(id); if(!b || b.viral) return; b.viral = 1; repAdd(-0.25); meter('chaos', 4); toast('Блогер снял, как '+what+'. Видео уже в рекомендациях. Рейтинг −0,25'); }
+const _guestLeavesG = guestLeaves;
+guestLeaves = function(id, g, why){
+  const out = _guestLeavesG.apply(this, arguments);
+  try{
+    if(g.arch!=='blogger') viral(id, 'гость уходит со скандалом');
+    if(!g.reg && !g.face && chance(0.35)) remember(g, -1, why==='wait' ? 'вас так и не дождался' : 'ушёл злой');
+    if(g.boss) bossVerdict(id, g, false);
+  }catch(e){}
+  return out;
+};
+const _slipTickG = slipTick;
+slipTick = function(id, r, g, dt){ const was = g.slipT > 0; const out = _slipTickG.apply(this, arguments); try{ if(!was && g.slipT > 0) viral(id, 'гость падает в лужу'); }catch(e){} return out; };
+const _finishJobG = finishJob;
+finishJob = function(id, j){
+  const g = j && j.g; const out = _finishJobG.apply(this, arguments);
+  try{ if(g && g.arch==='blogger' && !g.viral && (g.waitMax||0) < 30){ g.viral = 1; repAdd(0.15); addMod && addMod('traffic', 1.25, 4, 'Блогер похвалил: гостей +25%'); toast('Блогер: «Лучший кофе района, ребята». Подписчики уже идут'); }
+    if(g && g.boss && !g.judged) bossVerdict(id, g, true); }catch(e){}
+  return out;
+};
+function bossVerdict(id, g, served){
+  g.judged = 1; const dirt = dirtLevel(id), mess = (rt(id).mess||[]).length, lazy = workingStaff(id).filter(s=>s.distract).length;
+  const wait = g.orderWait != null ? g.orderWait : 999;
+  const good = served && wait < 35 && dirt < 0.35 && mess <= 1 && lazy === 0;
+  const add = (stars, text) => { S.reviews = S.reviews || []; S.reviews.unshift({id:S.uid++, day:S.day, stars, author:{critic:'Ресторанный критик', star:'Местная звезда', kofe:'Владелец «Кофе Кофе»', ninja:'Санэпидстанция'}[g.boss], text, reply:null}); };
+  if(g.boss==='critic'){ if(good){ repAdd(0.35); add(5,'Неожиданно. Быстро, чисто, бариста знает своё дело. Рекомендую, хотя и не хочется'); toast('Критик написал разгромно-хвалебный обзор. Рейтинг +0,35'); }
+    else { repAdd(-0.35); add(1, served ? `Ждал ${Math.round(wait/6)} минут, ${dirt>0.35?'столы липкие, ':''}${lazy?'персонал в телефонах. ':''}Больше не приду` : 'Ушёл, не дождавшись. Этого достаточно для отзыва'); toast('Критик уничтожил вас в обзоре. Рейтинг −0,35'); } }
+  else if(g.boss==='star'){ if(good){ addMod('traffic', 1.4, 6, 'Звезда выложила сторис: гостей +40%'); add(5,'Мой новый любимый кофе. Бегите'); toast('Звезда выложила сторис из вашей кофейни. Гостей +40% на полдня'); }
+    else { repAdd(-0.2); add(2,'Атмосфера так себе, кофе тоже. Отписка'); toast('Звезда выложила сторис «где не стоит пить кофе». Рейтинг −0,2'); } }
+  else if(g.boss==='kofe'){ if(good){ income(0); add(4,'Хорошее место. Слишком хорошее. Подумаем'); toast('Владелец «Кофе Кофе» предложил купить кофейню. Ты отказал. Он ушёл, улыбаясь как-то нехорошо'); S.rivals && S.rivals.forEach(rv=>{ if(rv.status==='open') rv.rel = (rv.rel||0) - 10; }); }
+    else { add(2,'Видел достаточно. Скоро откроем точку напротив'); toast('Владелец «Кофе Кофе» записал что-то в блокнот: «открыть точку напротив». Будет сложнее'); addMod('traffic', 0.85, 24, 'Конкурент присматривается: гостей −15%'); } }
+  else if(g.boss==='ninja'){ if(dirt < 0.35 && mess <= 1){ repAdd(0.15); add(5,'Проверка под прикрытием. Замечаний нет. Удивлены'); toast('Это была санэпидстанция под прикрытием. Замечаний нет. Рейтинг +0,15'); }
+    else { spend(15000, 'fines'); S.c.fines = (S.c.fines||0) + 1; add(1,'Проверка под прикрытием. Грязно. Штраф'); toast('Это была санэпидстанция под прикрытием. Грязно. Штраф 15 000 ₽'); } }
+}
+
+/* ---------- память: гости запоминают ---------- */
+function remember(g, mood, why){
+  S.faces = (S.faces||[]).filter(f=>!f.used).slice(-19);
+  S.faces.push({name:g.name || pick(NAMES), spr:g.spr, mood, why, back:S.day + RI(1,3)});
+}
+
+/* ---------- тик: скандал, ноутбук, халявщик, пьяный, разговоры в очереди ---------- */
+let chatT = 20, lastT = performance.now();
+setInterval(()=>{ try{ if(!S || !S.isOpen) { lastT = performance.now(); return; } const now = performance.now(), dt = Math.min(1, (now-lastT)/1000); lastT = now;
+  const id = S.active, r = rt(id); if(!r) return;
+  for(const g of r.guests){
+    if(g.arch==='karen' && g.kind==='karen' && r.queue[0]===g && g.state==='queue'){ qGuests(r).forEach(x=>{ if(x!==g) x.wait += dt*0.7; }); g.kt = (g.kt||0) + dt; if(g.kt > 6){ g.kt = 0; say(g, pick(['Позовите управляющего!','У вас пенка грустная. Это недопустимо','Я буду жаловаться! Куда угодно!','Где ваш главный?!','Я двадцать лет хожу в кофейни!'])); } }
+    if((g.arch==='laptop' || g.freeSit) && g.state==='sit' && !g.longSit){ g.longSit = true; g.sit = g.freeSit ? 240 : 420; }
+    if(g.arch==='drunk' && g.state!=='leave' && chance(dt*0.06)){ r.mess = r.mess || []; if(r.mess.length < 6){ r.mess.push({kind:'spill', x:g.x + R(-10,10), y:g.y+2, t:0}); say(g, pick(['Упс','Это не я','Оно само'])); } }
+  }
+  chatT -= dt;
+  if(chatT <= 0){ chatT = R(16, 30); const q = qGuests(r).filter(x=>x.state==='queue'); if(q.length >= 2){ const i = RI(0, q.length-2), a = q[i], b = q[i+1]; const [l1, l2] = pickPair(r); say(a, l1, 2400); setTimeout(()=>say(b, l2, 2400), 1700); } }
+}catch(e){ console.error(e); } }, 250);
+const PAIRS = [
+  ['Тут всегда так долго?','Нет, обычно дольше'],['Вы крайний?','Я крайний уже двадцать минут'],['Говорят, тут лучший раф','Говорят, тут лучшая очередь'],
+  ['У меня через пять минут созвон','У меня через пять минут жизнь закончится'],['Смотри, бариста в телефоне','Может, рецепт гуглит'],
+  ['Ты что будешь?','То же, что и всегда — разочарование'],['Как думаешь, они успеют?','Нет. Но мы будем стоять'],['А ты знаешь этого бариста?','Знаю. Он мой бывший'],
+  ['Это ваш телефон упал?','Нет, это моё сердце'],['Можно я перед вами, я быстро?','Нет'],['Ну и цены тут','Зато очередь бесплатная'],['Ой, привет! Сто лет не виделись','Да, последний раз в этой же очереди']
+];
+const pickPair = r => { if(dirtLevel(S.active) > 0.45 && chance(0.4)) return ['Тут липко','Это для атмосферы']; if(r.queue.length >= 6 && chance(0.4)) return ['Мы тут до вечера','Я уже позвонил маме попрощаться']; return pick(PAIRS); };
+
+/* ---------- тап по особому гостю: действия ---------- */
+function act(g, title, text, opts){
+  const d = document.createElement('div'); d.id = 'gAct';
+  d.innerHTML = `<div class="in"><div class="tg">${esc(ARCH[g.arch] ? ARCH[g.arch].tag : 'Гость')}</div><h3>${esc(title)}</h3><p>${esc(text)}</p><div class="op"></div></div>`;
+  opts.forEach(([t, f])=>{ const b = document.createElement('button'); b.textContent = t; b.onclick = () => { d.remove(); try{ sfx('tap'); }catch(e){} f(); }; d.querySelector('.op').appendChild(b); });
+  d.onclick = e => { if(e.target === d) d.remove(); };
+  document.body.appendChild(d);
+}
+const css = document.createElement('style');
+css.textContent = `#gAct{position:fixed;inset:0;z-index:85;background:rgba(15,10,7,.55);display:flex;align-items:flex-end;justify-content:center;padding:14px}
+#gAct .in{background:#f4ead8;color:#2a1d15;border-radius:10px;padding:14px;max-width:440px;width:100%;box-shadow:0 5px 0 #0008;animation:gIn .2s ease-out}
+#gAct .tg{font:800 10px system-ui;letter-spacing:.1em;color:#8b6a42;margin-bottom:4px}#gAct h3{margin:0 0 4px;font:800 16px system-ui}#gAct p{margin:0 0 10px;font:13.5px/1.35 system-ui;color:#5b4636}
+#gAct .op{display:flex;flex-direction:column;gap:6px}#gAct button{all:unset;box-sizing:border-box;background:#c9a477;padding:11px 12px;border-radius:6px;font:700 13.5px system-ui;box-shadow:0 3px 0 #8b6a42;cursor:pointer}
+@keyframes gIn{from{transform:translateY(20px);opacity:0}to{transform:none;opacity:1}}`;
+document.head.appendChild(css);
+const leaveCalm = (id, g) => { const r = rt(id); r.queue = r.queue.filter(x=>x!==g); r.pickup = r.pickup.filter(x=>x!==g); r.pickup.forEach((x,i)=>x.pi=i); r.jobs = r.jobs.filter(j=>j.g!==g); if(g.seat!=null && r.seats[g.seat]===g) r.seats[g.seat] = null; g.state = 'leave'; g.hidden = false; };
+function tapGuest(id, g){
+  const r = rt(id);
+  if(g.arch==='karen' && g.kind==='karen') return act(g, '«Позовите управляющего!»', 'Пенка, видите ли, «грустная». Вся очередь стоит и смотрит, как ты выкрутишься.', [
+    ['Извиниться и переделать', ()=>{ g.kind = 'norm'; meter('chaos', -2); say(g, 'Ну хоть кто-то тут нормальный'); remember(g, 1, 'вы за неё заступились'); }],
+    ['Скидка 50% и улыбка', ()=>{ g.kind = 'fast'; income(-150); say(g, 'Другое дело'); }],
+    ['Выставить за дверь', ()=>{ leaveCalm(id, g); repAdd(-0.08); meter('chaos', 2); viral(id, 'управляющий выгоняет гостью'); toast('Выставил. Очередь аплодирует. Отзыв будет страшный'); remember(g, -1, 'вы выставили её за дверь'); }]]);
+  if(g.arch==='babka') return act(g, 'Бабушка с мелочью', 'Считает рубли и пятаки. Сбилась. Начала снова. Очередь вздыхает.', [
+    ['Угостить за счёт заведения', ()=>{ g.kind = 'fast'; g.arch = 'babkaOk'; income(-250); repAdd(0.05); say(g, 'Дай бог тебе здоровья, сынок'); remember(g, 1, 'вы её угостили'); qGuests(r).forEach(x=>x.wait = Math.max(0, x.wait-6)); }],
+    ['Помочь посчитать', ()=>{ g.kind = 'slow'; say(g, 'Ой, спасибо, а то глаза уже не те'); }],
+    ['Пусть считает', ()=>{}]]);
+  if(g.arch==='courier') return act(g, 'Курьер с пятью заказами', 'Штраф через три минуты. Чек большой. Очередь смотрит злобно.', [
+    ['Пропустить без очереди', ()=>{ const i = r.queue.indexOf(g); if(i > 0){ r.queue.splice(i,1); r.queue.unshift(g); } qGuests(r).forEach(x=>{ if(x!==g) x.wait += 8; }); toast('Курьер первый. Очередь это запомнит'); }],
+    ['В порядке очереди', ()=>{ say(g, 'Ну спасибо, блин'); }]]);
+  if(g.arch==='laptop' && g.state==='sit') return act(g, 'Ноутбучник', 'Сидит давно, один эспрессо, единственная розетка — его.', [
+    ['Предложить заказать ещё', ()=>{ if(chance(0.55)){ income(450); flyMoney(g.x, g.y-g.h-4, 450); say(g, 'А, да, давайте раф и сэндвич'); } else { say(g, 'Я вообще-то клиент!'); repAdd(-0.04); } }],
+    ['«Выключить» розетку', ()=>{ g.sit = 20; say(g, 'Что с розеткой?! У меня созвон!'); }],
+    ['Оставить', ()=>{}]]);
+  if(g.freeSit && g.state==='sit') return act(g, 'Халявщик', 'Ничего не заказал. Пьёт бесплатную воду, заряжает телефон, занял стол.', [
+    ['Попросить уйти', ()=>{ leaveCalm(id, g); say(g, 'Ну и сервис'); }],
+    ['Оставить', ()=>{}]]);
+  if(g.arch==='drunk') return act(g, 'Пьяный в зале', 'Обнимает кофемашину и называет бариста «братишкой».', [
+    ['Вывести под руку', ()=>{ leaveCalm(id, g); meter('chaos', -2); toast('Вывел. Он назвал тебя братишкой и пообещал вернуться трезвым'); }],
+    ['Налить двойной эспрессо', ()=>{ g.kind = 'fast'; income(160); say(g, 'Вот это я понимаю, сервис'); }]]);
+  if(g.arch==='cutter' && g.state==='queue') return act(g, 'Без очереди', 'Встал вперёд с видом «я только спросить». Очередь закипает.', [
+    ['В конец очереди', ()=>{ const i = r.queue.indexOf(g); if(i >= 0){ r.queue.splice(i,1); r.queue.push(g); } g.arch = null; say(g, 'Ладно, ладно'); qGuests(r).forEach(x=>x.wait = Math.max(0, x.wait-4)); }],
+    ['Не связываться', ()=>{ qGuests(r).forEach(x=>{ if(x!==g) x.wait += 6; }); }]]);
+  if(g.arch==='revenge') return act(g, g.name+' вернулся', 'В прошлый раз '+(g.face && g.face.why || 'всё пошло не так')+'. Теперь он пришёл с отзывом наготове.', [
+    ['Угостить и извиниться', ()=>{ income(-300); g.arch = 'friend'; g.kind = 'fast'; say(g, 'Ну... ладно. Посмотрим'); }],
+    ['Обслужить как всех', ()=>{}]]);
+  if(g.arch==='blogger') { toast('Блогер снимает. Никаких луж, скандалов и сотрудников в телефоне, пока он здесь'); return; }
+  if(g.boss && g.boss!=='ninja'){ toast({critic:'Критик. Обслужи быстро, держи зал чистым и всех на работе', star:'Звезда. Ей нужна идеальная картинка: быстро и чисто', kofe:'Владелец «Кофе Кофе». Смотрит на всё и всё записывает'}[g.boss]); return; }
+}
+cv.addEventListener('pointerdown', e => {
+  if(sheet || !S) return;
+  const b = cv.getBoundingClientRect(); const x = OX + (e.clientX-b.left)/b.width*VW, y = (e.clientY-b.top)/b.height*H;
+  const r = rt(S.active); if(!r) return;
+  for(const g of r.guests){ if(g.hidden || g.state==='leave' || !g.arch) continue;
+    if(x>g.x-14 && x<g.x+14 && y>g.y-g.h-12 && y<g.y+4){ const before = document.getElementById('gAct'); tapGuest(S.active, g); if(document.getElementById('gAct') && !before){ e.stopImmediatePropagation(); return; } if(['blogger','critic','star','kofe'].includes(g.arch)){ e.stopImmediatePropagation(); return; } }
+  }
+}, true);
+
+/* ---------- метки над головами ---------- */
+const _drawG = draw;
+draw = function(){ const out = _drawG.apply(this, arguments); try{
+  const r = rt(S.active); ctx.setTransform(scale,0,0,scale,-OX*scale,0);
+  for(const g of r.guests){ if(g.hidden || g.state==='leave') continue; let a = g.arch && ARCH[g.arch]; if(!a) continue;
+    let tag = a.tag; if(g.arch==='karen' && g.kind!=='karen') continue; if(g.arch==='laptop' && g.state!=='sit') tag = 'НОУТБУК'; if(g.freeSit) tag = 'ХАЛЯВЩИК';
+    if(g.face) tag = (g.arch==='revenge' ? 'ВЕРНУЛСЯ: ' : '') + g.name.toUpperCase();
+    ctx.font = '800 6.5px system-ui,sans-serif'; const w = ctx.measureText(tag).width + 6, y = g.y - g.h - 13;
+    ctx.fillStyle = 'rgba(20,13,9,.85)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(g.x-w/2, y-7, w, 9, 2) : ctx.rect(g.x-w/2, y-7, w, 9); ctx.fill();
+    ctx.fillStyle = a.col || '#ffd36b'; ctx.textAlign = 'center'; ctx.fillText(tag, g.x, y);
+  } }catch(e){} return out; };
+})();
+
 /* ---------- запуск: в самом конце, когда всё объявлено ---------- */
 boot(loadLocal());
 loadConfig();
