@@ -121,6 +121,32 @@ export async function onRequestPost({ request, env, waitUntil }) {
         await tgApi(env, 'sendMessage', { chat_id: chat, text: (`<b>${esc(who)}</b> · ${when}\n\n` + lines.join('\n')).slice(0, 4000), parse_mode: 'HTML' });
       }
     }
+  } else if (/^\/(badge|badges|unbadge)\b/.test(text) && ADMINS.includes(from) && env.DB) {
+    const findUser = async (who) => { who = (who || '').trim(); if (!who) return null; if (/^\d+$/.test(who)) return Number(who);
+      const r = await env.DB.prepare('SELECT tg_id FROM players WHERE lower(username) = lower(?1)').bind(who.replace(/^@/, '')).first(); return r ? r.tg_id : null; };
+    const say = t => tgApi(env, 'sendMessage', { chat_id: chat, text: t });
+    if (text.startsWith('/unbadge')) {
+      const id = parseInt(text.split(/\s+/)[1]); if (!id) { await say('Формат: /unbadge номер (номер видно в /badges @ник)'); }
+      else { const r = await env.DB.prepare('DELETE FROM bc2_badges WHERE id = ?1').bind(id).run(); await say(r.meta && r.meta.changes ? 'Значок убран.' : 'Не нашёл такой значок.'); }
+    } else if (text.startsWith('/badges')) {
+      const uid = await findUser(text.split(/\s+/)[1]);
+      if (!uid) { const all = (await env.DB.prepare('SELECT b.id, b.tg_id, p.username, b.name FROM bc2_badges b LEFT JOIN players p ON p.tg_id = b.tg_id ORDER BY b.id DESC LIMIT 30').all()).results || [];
+        await say(all.length ? 'Последние особые значки:\n' + all.map(x => `${x.id}. ${x.username ? '@' + x.username : x.tg_id} — ${x.name}`).join('\n') : 'Особых значков пока нет.\n\nВыдать: /badge @ник Название — за что'); }
+      else { const l = (await env.DB.prepare('SELECT id, name, descr FROM bc2_badges WHERE tg_id = ?1 ORDER BY id').bind(uid).all()).results || [];
+        await say(l.length ? l.map(x => `${x.id}. ${x.name}${x.descr ? ' — ' + x.descr : ''}`).join('\n') : 'У этого игрока особых значков нет.'); }
+    } else {
+      const m = /^\/badge\s+(\S+)\s+(.+)$/s.exec(text);
+      if (!m) { await say('Формат: /badge @ник Название — за что\nПример: /badge @karnaxh Голос кофейни — помог решить судьбу игры\n\nСписок: /badges или /badges @ник\nУбрать: /unbadge номер'); }
+      else {
+        const uid = await findUser(m[1]);
+        if (!uid) { await say('Не нашёл игрока ' + m[1] + '. Можно указать числовой id.'); }
+        else {
+          const [name, ...rest] = m[2].split(/\s+[—-]\s+/); const descr = rest.join(' — ').trim();
+          await env.DB.prepare('INSERT INTO bc2_badges (tg_id, name, descr, by_id, at) VALUES (?1, ?2, ?3, ?4, ?5)').bind(uid, name.trim().slice(0, 60), descr.slice(0, 200), from, Date.now()).run();
+          await say(`Выдал значок «${name.trim()}» игроку ${m[1]}. Он увидит его в Brew Crew 2 при следующем заходе.`);
+        }
+      }
+    }
   } else if (text.startsWith('/survey')) {
     await tgApi(env, 'sendMessage', { chat_id: chat, text: 'Анкета про Brew Crew: 5–7 минут. Нам правда важен ваш ответ.', reply_markup: { inline_keyboard: [[{ text: 'Пройти анкету', web_app: { url: 'https://brewcrew.pages.dev/survey/' } }]] } });
   } else if (text.startsWith('/bc2')) {

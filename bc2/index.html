@@ -28,7 +28,7 @@
   var f0 = window.fetch;
   window.fetch = function(u, o){
     var s = typeof u === 'string' ? u : (u && u.url) || '';
-    if(s.indexOf('/api/') === 0 || s.indexOf(location.origin+'/api/') === 0)
+    if((s.indexOf('/api/') === 0 || s.indexOf(location.origin+'/api/') === 0) && s.indexOf('/api/bc2badges') < 0)
       return Promise.resolve(new Response(JSON.stringify({ok:false, sandbox:true}), {status:200, headers:{'content-type':'application/json'}}));
     return f0.apply(this, arguments);
   };
@@ -6795,7 +6795,7 @@ function renderEvents(p){
 }
 
 /* ---------- ещё ---------- */
-const SUBS = [['district','Район'],['rooms','Залы'],['menu','Меню'],['regs','Постоянные'],['ach','Достижения'],['book','Гости'],['fr','Франшиза']];
+const SUBS = [['district','Район'],['rooms','Залы'],['menu','Меню'],['regs','Постоянные'],['ach','Значки'],['book','Гости'],['fr','Франшиза']];
 function renderMore(p){
   if(sub==='district'){
     p.appendChild(el(`<div class="empty" style="font-size:12px">Соседи по району. Они переманивают гостей и сотрудников, устраивают акции и иногда предлагают сотрудничать. Если конкурент ослабнет, его помещение можно выкупить — если уговоришь хозяина.</div>`));
@@ -6845,9 +6845,10 @@ function renderMore(p){
       p.appendChild(el(`<div class="card staff"><div>${sp}</div><div style="display:flex;flex-direction:column;gap:4px"><div class="row"><span class="t">${d.n}</span>${rg.gone?'<span class="tag warn">Ушёл к конкурентам</span>':''}</div><div class="d">${d.d} Обычно с ${d.hour[0]}:00 до ${d.hour[1]}:00.</div><div class="mood">Лояльность ${bar(rg.loyal, moodCol(rg.loyal))}<span class="num">${Math.round(rg.loyal)}</span></div></div></div>`)); });
   }
   else if(sub==='ach'){
+    if(window.__bc2badgeList){ window.__bc2badgeList(p); } else {
     const got = ACH.filter(a=>S.ach[a[0]]).length;
     p.appendChild(el(`<div class="h">Достижения · ${got} из ${ACH.length}</div>`));
-    ACH.forEach(([id,n,d,f,rw])=>{ const ok = S.ach[id]; p.appendChild(el(`<div class="card ach ${ok?'ok':''}"><div class="row"><span class="t">${ok?esc(n):'???'}</span><span class="sp"></span>${rw?`<span class="tag">+${rw} опыта</span>`:''}</div><div class="d">${ok?esc(d):'Откроется само, когда случится.'}</div></div>`)); });
+    ACH.forEach(([id,n,d,f,rw])=>{ const ok = S.ach[id]; p.appendChild(el(`<div class="card ach ${ok?'ok':''}"><div class="row"><span class="t">${ok?esc(n):'???'}</span><span class="sp"></span>${rw?`<span class="tag">+${rw} опыта</span>`:''}</div><div class="d">${ok?esc(d):'Откроется само, когда случится.'}</div></div>`)); }); }
   }
   else if(sub==='book'){
     const all = GUESTS.concat(KIDS);
@@ -12005,7 +12006,7 @@ function spawnHP(kind){
 window.__bc2hp = k => spawnHP(k);
 function fixHP(kind){
   const p = HP[kind]; if(!p) return; HP[kind] = null; try{ sfx('tap'); }catch(e){}
-  const quick = Date.now() - p.at < 8000;
+  const quick = Date.now() - p.at < 8000; try{ window.__bc2fixed && window.__bc2fixed(quick); }catch(e){}
   toast({spill:pick(['Вытер. Гость сказал «спасибо», хотя упал бы','Лужа побеждена. Тряпка героически погибла']), term:pick(['Перезагрузил. «Выключить и включить» снова работает','Терминал ожил. Очередь выдохнула']), smoke:pick(['Почистил и продул. Машина кашлянула и заработала','Дым ушёл. Запах горелого остался как воспоминание'])}[kind] + (quick ? '. Быстро!' : ''));
   if(quick) meter('chaos', -2);
 }
@@ -12089,9 +12090,116 @@ M('owner_call','Арендодатель звонит в запару','Арен
 /* ---------- тик модуля ---------- */
 let lastT = performance.now();
 setInterval(()=>{ try{ if(!S) return; const now = performance.now(), dt = Math.min(1, (now-lastT)/1000); lastT = now;
-  introTick(); introStep(); hpTick(dt); cardsTick(); renderCards(); }catch(e){ console.error(e); } }, 250);
+  introTick(); introStep(); hpTick(dt); box.style.display = 'none'; }catch(e){ console.error(e); } }, 250);
 const _drawC = draw;
 draw = function(){ const out = _drawC.apply(this, arguments); try{ drawHP(); }catch(e){} return out; };
+})();
+
+/* ================= BC2 ЗНАЧКИ: 20 значков с весом + особые значки от команды ================= */
+(function(){
+const TIER = { b:{n:'Бронза', pts:1, c1:'#d08a4e', c2:'#7a4421'}, s:{n:'Серебро', pts:2, c1:'#dfe5ea', c2:'#7d8790'}, g:{n:'Золото', pts:3, c1:'#ffd36b', c2:'#a8741a'}, l:{n:'Легенда', pts:5, c1:'#ff6a55', c2:'#6d0f0a'}, x:{n:'Особый', pts:0, c1:'#9fe0c8', c2:'#1d5e4a'} };
+const BD = [
+  // id, тир, знак, название, за что, условие
+  ['b_fire','b','ЗП','Боевое крещение','Пережить первую лютую запару', S=>S.c.rushes>=1],
+  ['b_floor','b','СЗ','Санитар зала','Руками устранить 25 проблем в зале: лужи, зависший терминал, дым', S=>S.c.hpFix>=25],
+  ['b_deals','b','РШ','Решала','Самому решить 50 дел, не дожидаясь, пока решится само', S=>S.c.cardsSolved>=50],
+  ['b_turn','b','ТК','Текучка кадров','10 сотрудников ушли сами. Есть повод задуматься', S=>S.c.quits>=10],
+  ['b_fines','b','ЛИ','Любимец инспекторов','Получить 10 штрафов. Тебя уже узнают в лицо', S=>S.c.fines>=10],
+  ['b_absurd','b','ВВ','Видал всякое','Пережить 50 абсурдных ситуаций и не сойти с ума', S=>S.c.absurd>=50],
+  ['b_clean','s','НУ','Ни одного ушедшего','Пережить лютую запару и не потерять ни одного гостя', S=>S.c.rushClean>=1],
+  ['b_react','s','РК','Реакция бариста','30 раз устранить проблему в зале быстрее 8 секунд', S=>S.c.hpQuick>=30],
+  ['b_hell','s','ИА','Из ада обратно','Бардак дошёл до 90 — и за тот же день вернуть его ниже 20', S=>S.c.chaosSaved>=1],
+  ['b_insp','s','ЧО','Чисто, как в операционной','Пройти 5 проверок без единого нарушения', S=>S.c.passed>=5],
+  ['b_iron','s','ЖР','Железная рука','Дать пиздюлей 100 раз. Команда тебя боится, но работает', S=>S.c.scolded>=100],
+  ['b_father','s','ОР','Отец родной','Похвалить сотрудников 150 раз. Тебя любят. Пока', S=>S.c.praised>=150],
+  ['b_reg','s','СЧ','Свой человек','Довести постоянного гостя до лояльности 90', S=>S.regs.some(r=>r.loyal>=90)],
+  ['b_mill','g','МС','Миллион за смену','Выручка за один день — 1 000 000 ₽', S=>S.c.maxDayRev>=1000000],
+  ['b_love','g','НЛ','Народная любовь','Рейтинг кофейни 4,8 и выше', S=>S.rep>=4.8],
+  ['b_own','g','ВС','Вырастил своего','Сотрудник дорос с нуля до управляющего зала', S=>S.staff.some(s=>s.rank===3)],
+  ['b_qtr','g','КВ','Квартал на рынке','Проработать 90 игровых дней', S=>S.day>=90],
+  ['b_vet','g','ВЗ','Ветеран запар','10 лютых запар без единого ушедшего гостя', S=>S.c.rushClean>=10],
+  ['b_team','l','СЛ','Сборная легенд','Три легенды в команде одновременно', S=>S.staff.filter(s=>s.legendId).length>=3],
+  ['b_phoenix','l','ФН','Феникс','Обанкротиться — и потом сделать день на 1 000 000 ₽', S=>S.bankrupts>=1 && S.c.maxDayRev>=1000000]
+];
+const META = {}; BD.forEach(b=>META[b[0]] = {tier:b[1], mono:b[2]});
+ACH.length = 0; BD.forEach(([id,t,m,n,d,f])=>ACH.push([id, n, d, S=>{ try{ return f(S); }catch(e){ return false; } }, TIER[t].pts]));
+
+const css = document.createElement('style');
+css.textContent = `
+.bcm{--c1:#ccc;--c2:#555;position:relative;width:54px;height:62px;flex:none}
+.bcm i{position:absolute;left:3px;top:0;width:48px;height:48px;border-radius:50%;background:radial-gradient(circle at 35% 30%,var(--c1),var(--c2));box-shadow:inset 0 0 0 3px rgba(255,255,255,.35),inset 0 0 0 6px rgba(0,0,0,.18),0 3px 0 rgba(0,0,0,.35)}
+.bcm b{position:absolute;left:3px;top:0;width:48px;height:48px;display:flex;align-items:center;justify-content:center;font:900 15px/1 system-ui,sans-serif;color:#2a1d15;letter-spacing:.02em;text-shadow:0 1px 0 rgba(255,255,255,.4)}
+.bcm u{position:absolute;left:10px;top:42px;width:34px;height:16px;background:var(--c2);clip-path:polygon(0 0,100% 0,100% 100%,50% 70%,0 100%);text-decoration:none}
+.bcm.off i{background:radial-gradient(circle at 35% 30%,#4a3b30,#241a14);box-shadow:inset 0 0 0 3px rgba(255,255,255,.06),0 3px 0 rgba(0,0,0,.35)} .bcm.off b{color:#6b5a4c;text-shadow:none} .bcm.off u{background:#2a1f18}
+.bcm.l i{animation:bdgL 2.4s ease-in-out infinite} @keyframes bdgL{50%{box-shadow:inset 0 0 0 3px rgba(255,255,255,.5),inset 0 0 0 6px rgba(0,0,0,.18),0 0 14px rgba(255,90,70,.75)}}
+.card.bcard{display:flex !important;flex-direction:row !important;gap:12px;align-items:center;text-align:left;padding:10px 12px}.card.bcard>div:last-child{min-width:0;flex:1}.card.bcard .d{margin:2px 0 0}
+.bcard .tt{font-weight:800}.bcard .tr{font:700 10px/1 system-ui;letter-spacing:.08em;text-transform:uppercase;opacity:.7;margin-bottom:3px}
+#bcmPop{position:fixed;inset:0;z-index:90;background:rgba(15,10,7,.78);display:flex;align-items:center;justify-content:center;padding:24px}
+#bcmPop .in{background:#f4ead8;color:#2a1d15;border-radius:12px;padding:22px 18px;max-width:340px;width:100%;text-align:center;box-shadow:0 6px 0 #0008;animation:bdgIn .4s cubic-bezier(.2,1.6,.4,1)}
+#bcmPop .bcm{margin:0 auto 12px;transform:scale(1.7);transform-origin:top center;height:110px}
+#bcmPop h3{margin:0 0 6px;font:900 20px/1.15 system-ui}#bcmPop p{margin:0 0 14px;font:14px/1.4 system-ui;color:#5b4636}
+#bcmPop button{all:unset;display:block;width:100%;box-sizing:border-box;background:#c9a477;padding:12px;border-radius:6px;font:800 14px system-ui;box-shadow:0 3px 0 #8b6a42;cursor:pointer}
+@keyframes bdgIn{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}`;
+document.head.appendChild(css);
+function medal(tier, mono, on){ const t = TIER[tier] || TIER.x; return `<div class="bcm ${on?'':'off'} ${tier==='l'&&on?'l':''}" style="--c1:${t.c1};--c2:${t.c2}"><i></i><u></u><b>${on?esc(mono):'?'}</b></div>`; }
+const popQ = [];
+function pop(tier, mono, title, text){ popQ.push([tier, mono, title, text]); if(!document.getElementById('bcmPop')) popNext(); }
+function popNext(){ const it = popQ.shift(); if(!it) return; const [tier, mono, title, text] = it;
+  const d = document.createElement('div'); d.id = 'bcmPop';
+  d.innerHTML = `<div class="in">${medal(tier, mono, true)}<div style="font:700 11px system-ui;letter-spacing:.1em;text-transform:uppercase;color:#8b6a42;margin-bottom:6px">${tier==='x'?'Особый значок':'Новый значок · '+TIER[tier].n}</div><h3>${esc(title)}</h3><p>${esc(text)}</p><button>${pick(['Заслужил','Горжусь','Неплохо'])}</button></div>`;
+  d.querySelector('button').onclick = () => { d.remove(); setTimeout(popNext, 250); }; document.body.appendChild(d);
+  try{ sfx('level'); }catch(e){}
+}
+// всплывает медаль вместо тоста
+HOOK.modal = (function(fn){ return m => { if(m && m.kind==='ach'){ const b = BD.find(x=>x[3]===m.n); if(b){ pop(b[1], b[2], b[3], b[4] + (m.reward ? '. Награда: +'+(m.reward*3)+'% к доходу навсегда.' : '')); return; } } return fn(m); }; })(HOOK.modal);
+
+/* ---------- счётчики для новых значков ---------- */
+function c(){ S.c = S.c || {}; ['rushes','hpFix','hpQuick','cardsSolved','rushClean','chaosSaved'].forEach(k=>{ if(typeof S.c[k] !== 'number') S.c[k] = 0; }); return S.c; }
+const _resolveB = resolveIncident;
+resolveIncident = function(inc, i, auto){ const r = _resolveB.apply(this, arguments); try{ if(!auto) c().cardsSolved++; }catch(e){} return r; };
+window.__bc2fixed = quick => { c().hpFix++; if(quick) c().hpQuick++; };
+let rushSeen = null, lostAt = 0, chaosPeakDay = -1;
+setInterval(()=>{ try{ if(!S) return; c();
+  const lost = () => Object.values((S.fin && S.fin.today && S.fin.today.lost) || {}).reduce((a,b)=>a+(+b||0),0);
+  const on = S.rush && S.rush.mvp && S.rush.until > absNow() && (!S.rush.start || S.rush.start <= absNow());
+  if(on && rushSeen !== S.rush){ rushSeen = S.rush; lostAt = lost(); }
+  if(!on && rushSeen){ S.c.rushes++; if(lost() - lostAt <= 0) S.c.rushClean++; rushSeen = null; }
+  const ch = S.meters && S.meters.chaos || 0;
+  if(ch >= 90) chaosPeakDay = S.day; if(ch < 20 && chaosPeakDay === S.day){ S.c.chaosSaved++; chaosPeakDay = -1; }
+}catch(e){} }, 1000);
+
+/* ---------- особые значки: выдаёт команда через бота ---------- */
+async function pullCustom(){
+  try{ const tg = window.Telegram && Telegram.WebApp; const id = tg && tg.initData; if(!id || !S) return;
+    const r = await fetch('/api/bc2badges', {headers:{'x-init-data': id}}); const j = await r.json(); if(!j.ok) return;
+    S.customBadges = j.items || []; S.customSeen = S.customSeen || [];
+    for(const b of S.customBadges){ if(!S.customSeen.includes(b.id)){ S.customSeen.push(b.id); pop('x', mono(b.name), b.name, b.descr || 'Выдан командой Brew Crew лично тебе.'); } }
+    try{ save(); }catch(e){}
+  }catch(e){}
+}
+const mono = n => String(n||'?').replace(/[«»"']/g,'').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join('') || '★';
+setTimeout(pullCustom, 4000); setInterval(pullCustom, 120000);
+
+/* ---------- отдельная вкладка «Значки» ---------- */
+if(!HALL_TABS.some(t=>t[0]==='badges')){ HALL_TABS.splice(HALL_TABS.findIndex(t=>t[0]==='owner'), 0, ['badges','Значки']); TAB_N.badges = 'Значки'; }
+const _renderSheetB = renderSheet;
+renderSheet = function(){ const pp = document.querySelector('#panel'); const st = pp ? pp.scrollTop : 0; _renderSheetB.apply(this, arguments);
+  if(sheet === 'hall' && hallTab === 'badges'){ const p = document.querySelector('#panel'); if(!p) return; p.innerHTML = ''; window.__bc2badgeList(p); p.scrollTop = st; } };
+const _renderMoreB = renderMore;
+renderMore = function(p){ if(sub === 'ach') return; return _renderMoreB.apply(this, arguments); };
+/* ---------- экран значков ---------- */
+window.__bc2badgeList = function(p){
+  const got = BD.filter(b=>S.ach[b[0]]).length, pts = BD.filter(b=>S.ach[b[0]]).reduce((a,b)=>a+TIER[b[1]].pts,0);
+  p.appendChild(el(`<div class="h">Значки · ${got} из ${BD.length}</div>`));
+  p.appendChild(el(`<div class="card"><div class="d">Каждый значок — это навсегда: бронза +3% к доходу, серебро +6%, золото +9%, легенда +15%. Сейчас у тебя +${pts*3}%.</div></div>`));
+  const cb = S.customBadges || [];
+  if(cb.length){ p.appendChild(el(`<div class="h">Особые · от команды</div>`)); cb.forEach(b=>p.appendChild(el(`<div class="card bcard">${medal('x', mono(b.name), true)}<div><div class="tr">Особый</div><div class="tt">${esc(b.name)}</div><div class="d">${esc(b.descr||'Выдан командой лично')}</div></div></div>`))); }
+  for(const t of ['l','g','s','b']){
+    p.appendChild(el(`<div class="h">${TIER[t].n}</div>`));
+    BD.filter(b=>b[1]===t).forEach(([id,tt,m,n,d])=>{ const ok = !!S.ach[id];
+      p.appendChild(el(`<div class="card bcard">${medal(tt, m, ok)}<div><div class="tr">${TIER[tt].n} · +${TIER[tt].pts*3}%</div><div class="tt">${esc(n)}</div><div class="d">${esc(d)}</div></div></div>`)); });
+  }
+};
 })();
 
 /* ---------- запуск: в самом конце, когда всё объявлено ---------- */
