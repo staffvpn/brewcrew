@@ -9641,7 +9641,7 @@ function he(s, m, f){ return s.sex==='f' ? f : m; }
 const G_FRIEND = [(a,b)=>a.name+' и '+b.name+' третий день уходят на перерыв вместе и смеются над чем-то в телефоне.', (a,b)=>a.name+' принёс'+he(a,'','ла')+' на смену пончики и первый отдал'+he(a,'','а')+' коллеге — '+b.name+'. Теперь '+b.name+' всем говорит, что это лучший коллега.', (a,b)=>a.name+' и '+b.name+' придумали секретный жест для «гость опять хочет на миндальном».'];
 const G_LOVE = [(a,b)=>'Все заметили: '+a.name+' рисует сердечки на пенке только для одного человека. Этот человек — '+b.name+'.', (a,b)=>a.name+' и '+b.name+' пришли на смену в одинаковых шарфах. Говорят, случайно.', (a,b)=>a.name+' три раза за смену спросил'+he(a,'','а')+', не холодно ли. Спрашивал'+he(a,'','а')+' только одного человека — '+b.name+'. В кофейне +26.'];
 const G_FEUD = [(a,b)=>a.name+' и '+b.name+' не поделили питчер. Теперь у каждого свой, подписанный.', (a,b)=>a.name+' сказал'+he(a,'','а')+' гостю, что '+b.name+' варит «как в столовой». '+b.name+' всё слышал'+he(b,'','а')+'.', (a,b)=>a.name+' и '+b.name+' общаются только через стикеры на холодильнике.'];
-const G_BREAK = [(a,b)=>a.name+' и '+b.name+' расстались. Сегодня сердечек на пенке нет ни у кого.', (a,b)=>'Роман '+a.name+' и '+b.name+' закончился у кофемашины. Громко.'];
+const G_BREAK = [(a,b)=>a.name+' и '+b.name+' расстались. Сегодня сердечек на пенке нет ни у кого.', (a,b)=>'Роман '+(window.__bc2g ? window.__bc2g.decl(a.name,'gen',a.sex) : a.name)+' и '+(window.__bc2g ? window.__bc2g.decl(b.name,'gen',b.sex) : b.name)+' закончился у кофемашины. Громко.'];
 const G_MAKEUP = [(a,b)=>a.name+' и '+b.name+' помирились на запаре: некогда было ругаться.', (a,b)=>a.name+' сварил'+he(a,'','а')+' кофе в знак мира. '+b.name+' принял'+he(b,'','а')+'. Питчер снова общий.'];
 const G_OWNER = [s=>s.name+' говорит всем, что ты жадный. Премий давно не было.', s=>s.name+' уверен'+he(s,'','а')+', что ты тайно читаешь отзывы по ночам. Это правда.', s=>s.name+' рассказывает гостям, что ты раньше работал'+'… впрочем, неважно где.', s=>s.name+' спорит со всеми, что ты продашь сеть до Нового года.'];
 function gossipTick(){
@@ -10615,7 +10615,7 @@ def('a_podcast', {cat:'story', t:'Подкаст «Грязная посуда»
  {t:'Разрешить', fx:{mood:15, chaos:2, mod:['traffic',1.08,24*10,'Подкаст про кофейню: гостей +8%'], st:{next:[10,'a_podcast2']}}, out:'Новый выпуск: «Мужчина, который заказал латте без кофе». Мужчина узнал себя и пришёл ещё раз.'},
  {t:'Только без имён и лиц', fx:{mood:5, soul:1, st:{next:[10,'a_podcast2']}}, out:'Гостей теперь зовут «Гражданин Раф» и «Женщина с ведром». Слушателям нравится.'},
  {t:'Запретить', fx:{mood:-20}, out:'{s} записывает подкаст дома. Про тебя.'}]});
-def('a_podcast2', {cat:'story', t:'Подкаст в топе', x:'Подкаст «Грязная посуда» попал в топ. Рекламодатель зовёт {s} вести шоу за деньги, которые ты не платишь даже себе.', o:[
+def('a_podcast2', {cat:'story', t:'Подкаст в топе', x:'Подкаст «Грязная посуда» попал в топ. Рекламодатель зовёт {s:acc} вести шоу за деньги, которые ты не платишь даже себе.', o:[
  {t:'Отпустить с благословением', fx:{fire:1, soul:3, rep:1}, out:'{s} ушёл в медиа. В каждом выпуске передаёт привет кофейне. Гости приходят по промокоду «посуда».'},
  {t:'Прибавка, чтобы остался', fx:{raise:1.2, mood:20}, out:'Остался. Подкаст теперь выходит раз в месяц и называется «Я всё ещё здесь».'},
  {t:'Стать спонсором: 30 000', fx:{m:-30000, mod:['traffic',1.15,24*14,'Спонсор подкаста: гостей +15%']}, out:'«Этот выпуск спонсирует кофейня, где я работаю. Да, я до сих пор там работаю». Лучшая реклама в районе.'}]});
@@ -10751,7 +10751,7 @@ def('kk_price', {cat:'story', t:'Кофе за 99', x:'«Кофе Кофе» п�
   {t:'Ответить «счастливыми часами»', fx:KK(-15, {mod:['traffic',1.12,72,'Счастливые часы: гостей +12%']}, 'С трёх до пяти скидка. Гости вернулись и обсуждают, где пенка лучше. У тебя.')},
   {t:'Держать цену и варить лучше', fx:KK(-5, {soul:1, mod:['traffic',0.92,48,'Демпинг напротив: гостей −8%']}, 'Самые верные остались. Остальные пробуют кофе за 99 и морщатся.')},
   {t:'Написать в сеть про качество', fx:KKc(0.5, KK(-20, {}, 'Сеть прислала проверку к себе же. Акцию свернули на неделю раньше.'), KK(0, {}, 'Ответили шаблоном: «Спасибо за обратную связь». Акция продолжается.'))}]});
-def('kk_poach', {cat:'story', t:'Переманивают {s}', x:'«Кофе Кофе» предложил {s} на треть больше и бесплатный кофе. {s} пока думает и смотрит на тебя.', o:[
+def('kk_poach', {cat:'story', t:'Переманивают {s:acc}', x:'«Кофе Кофе» предложил {s:dat} на треть больше и бесплатный кофе. {s} пока думает и смотрит на тебя.', o:[
   {t:'Поднять зарплату на 15%', fx:KK(-10, {raise:1.15, mood:15}, '{s} остаётся. В «Кофе Кофе» расстроились: у них кончаются бариста.')},
   {t:'Отпустить', fx:KK(10, {fire:1}, '{s} ушёл к ним. Через окно видно, как он учит их варить нормально.')},
   {t:'Переманить их бариста в ответ', fx:KK(-20, {m:-60000, mood:5}, 'Их лучший бариста теперь у тебя. Принёс свой темпер и обиду на сеть.')}]});
@@ -11799,7 +11799,7 @@ M('forgotten_kid','Ребёнок «на пять минут»','Мама ост
   {t:'Позвонить в полицию', fx:{close:1, rep:1}, out:'Полиция приехала через 10 минут. Мама — через 11.'},
   {t:'Посадить за кассу помогать', fx:{gamble:[{m:2000, rep:1, out:'Ребёнок продал всё, что было в витрине. Гений продаж.'},{chaos:6, rep:-1, out:'Ребёнок сказал гостю, что раф «для толстых».'}]}, out:''}]);
 M('power_out','Выбило пробки','Посреди очереди погас свет, кофемашина пискнула и умерла. Гости светят телефонами.',[
-  {t:'{s} лезет в щиток', fx:{gamble:[{mood:10, rep:1, out:'Свет дали. {s} теперь местный герой.'},{fatigue:25, close:1, out:'Щиток ударил {s} током. Живой, но волосы стоят.'}]}, out:''},
+  {t:'{s} лезет в щиток', fx:{gamble:[{mood:10, rep:1, out:'Свет дали. {s} теперь местный герой.'},{fatigue:25, close:1, out:'Щиток ударил {s:acc} током. Живой, но волосы стоят.'}]}, out:''},
   {t:'Вызвать электрика', fx:{m:-3500, close:1}, out:'Электрик пришёл через час, дунул в щиток, взял 3 500.'},
   {t:'Продавать холодный кофе при свечах', fx:{pathos:4, mod:['traffic',0.85,1,'Темно: гостей −15%']}, out:'Романтика. Половина гостей ушла, вторая половина влюбилась.'}], {pre:needS, cond:hasW});
 M('extort','Шантаж звёздами','Гость: «Или бесплатный завтрак, или я пишу одну звезду. У меня 400 отзывов на картах».',[
@@ -12244,7 +12244,10 @@ const ARCH = {
 };
 const say = (g, t, ms) => { try{ bubble2(0, 0, t, ms||2600, g); }catch(e){} };
 const qGuests = r => r.queue.filter(x=>x.state==='queue' || x.state==='toQueue');
-const NAMES = ['Олег','Марина','Стас','Ирина Петровна','Тимур','Даша','Виталик','Гена','Света','Артур','Лиза','Пётр Ильич','Кирилл','Ника','Жора','Вероника'];
+const NAMES_GM = ['Олег','Стас','Тимур','Виталик','Гена','Артур','Пётр Ильич','Кирилл','Жора'], NAMES_GF = ['Марина','Ирина Петровна','Даша','Света','Лиза','Ника','Вероника'];
+const gFem = g => FEM.has(g.spr);
+const femSpr = list => { const f = (list||[]).filter(i=>FEM.has(i)); return f.length ? pick(f) : null; };
+const WHY1 = {wait:'вы меня так и не обслужили', angry:'я ушёл от вас злым', kicked:'вы выставили меня за дверь', defended:'вы за меня заступились', treated:'вы меня угостили'};
 
 /* ---------- кто приходит: время суток, погода, рейтинг ---------- */
 function rollArch(id){
@@ -12270,7 +12273,7 @@ spawnGuest = function(id, reg, company){
     // знакомые лица возвращаются
     const face = !company && (S.faces||[]).find(f=>f.back<=S.day && !f.used && chance(0.15 + 0.4*window.__bc2pathShares().soul));
     if(face){ face.used = 1; g.spr = face.spr; g.name = face.name; g.face = face; g.arch = face.mood<0 ? 'revenge' : 'friend';
-      if(g.arch==='revenge'){ g.patience *= 0.7; if(id===S.active) setTimeout(()=>say(g, pick([`Помните меня? Я ${face.name}. В прошлый раз ${face.why}. Я вернулся. С друзьями`,'Я тот самый. Сегодня я пишу отзыв в прямом эфире','Ну что, исправились?'])), 900);
+      if(g.arch==='revenge'){ g.patience *= 0.7; if(id===S.active) setTimeout(()=>say(g, pick([`Помните меня? Я ${face.name}. В прошлый раз ${face.why}. Я вернулся. С друзьями`,'Это снова я. Сегодня пишу отзыв в прямом эфире','Ну что, исправились?'])), 900);
         if(chance(0.6)) for(let i=0;i<2;i++) setTimeout(()=>_spawnGuestG(id, null, true), 400 + i*400); }
       else { g.patience *= 1.5; g.kind = 'fast'; if(window.__bc2pathShares().soul > 0.4) for(let i=0;i<RI(1,2);i++) setTimeout(()=>_spawnGuestG(id, null, true), 400 + i*400); if(id===S.active) setTimeout(()=>say(g, pick([`Я опять к вам! Вы меня тогда выручили`,'Я друзьям про вас рассказал, ждите','Мне как в прошлый раз. И передайте спасибо'])), 900); }
       return out; }
@@ -12278,8 +12281,8 @@ spawnGuest = function(id, reg, company){
     const a = boss || (company ? (chance(0.5) ? null : null) : rollArch(id));
     if(!a) return out;
     g.arch = a;
-    if(a==='karen'){ g.kind = 'karen'; g.patience = 9999; }
-    else if(a==='babka'){ g.kind = 'babka'; g.patience *= 1.8; g.spr = pick(POOL.old && POOL.old.length ? POOL.old : [g.spr]); }
+    if(a==='karen'){ g.kind = 'karen'; g.patience = 9999; const fs = femSpr(POOL.guest); if(fs != null) g.spr = fs; }
+    else if(a==='babka'){ g.kind = 'babka'; g.patience *= 1.8; { const fs = femSpr(POOL.old) ?? femSpr(POOL.guest); if(fs != null) g.spr = fs; } }
     else if(a==='courier'){ g.kind = 'courier'; g.patience *= 0.6; if(id===S.active) setTimeout(()=>say(g, pick(['Пять рафов, у меня штраф через три минуты!','Мне пять штук, быстрее, я на самокате!'])), 700); }
     else if(a==='office'){ g.kind = 'office'; if(id===S.active) setTimeout(()=>say(g, 'Нам шесть капучино. И счёт раздельный. Нет, общий. Нет, раздельный'), 700); }
     else if(a==='free'){ g.kind = 'free'; }
@@ -12315,7 +12318,7 @@ guestLeaves = function(id, g, why){
   const out = _guestLeavesG.apply(this, arguments);
   try{
     if(g.arch!=='blogger') viral(id, 'гость уходит со скандалом');
-    if(!g.reg && !g.face && chance(0.35)) remember(g, -1, why==='wait' ? 'вас так и не дождался' : 'ушёл злой');
+    if(!g.reg && !g.face && chance(0.35)) remember(g, -1, why==='wait' ? 'wait' : 'angry');
     if(g.boss) bossVerdict(id, g, false);
   }catch(e){}
   return out;
@@ -12347,7 +12350,7 @@ function bossVerdict(id, g, served){
 /* ---------- память: гости запоминают ---------- */
 function remember(g, mood, why){
   S.faces = (S.faces||[]).filter(f=>!f.used).slice(-19);
-  S.faces.push({name:g.name || pick(NAMES), spr:g.spr, mood, why, back:S.day + RI(1,3)});
+  S.faces.push({name:g.name || pick(gFem(g) ? NAMES_GF : NAMES_GM), spr:g.spr, mood, why:WHY1[why] || why, back:S.day + RI(1,3)});
 }
 
 /* ---------- тик: скандал, ноутбук, халявщик, пьяный, разговоры в очереди ---------- */
@@ -12389,11 +12392,11 @@ const leaveCalm = (id, g) => { const r = rt(id); r.queue = r.queue.filter(x=>x!=
 function tapGuest(id, g){
   const r = rt(id);
   if(g.arch==='karen' && g.kind==='karen') return act(g, '«Позовите управляющего!»', 'Пенка, видите ли, «грустная». Вся очередь стоит и смотрит, как ты выкрутишься.', [
-    ['Извиниться и переделать', ()=>{ g.kind = 'norm'; income(-180); meter('soul', 1); meter('chaos', -2); say(g, 'Ну хоть кто-то тут нормальный'); remember(g, 1, 'вы за неё заступились'); }],
+    ['Извиниться и переделать', ()=>{ g.kind = 'norm'; income(-180); meter('soul', 1); meter('chaos', -2); say(g, 'Ну хоть кто-то тут нормальный'); remember(g, 1, 'defended'); }],
     ['Скидка 50% и улыбка', ()=>{ g.kind = 'fast'; meter('soul', 0.5); income(-150); say(g, 'Другое дело'); }],
-    ['Выставить за дверь', ()=>{ leaveCalm(id, g); meter('pathos', 2); repAdd(-0.08); meter('chaos', 2); viral(id, 'управляющий выгоняет гостью'); toast('Выставил. Очередь аплодирует. Отзыв будет страшный'); remember(g, -1, 'вы выставили её за дверь'); }]]);
+    ['Выставить за дверь', ()=>{ leaveCalm(id, g); meter('pathos', 2); repAdd(-0.08); meter('chaos', 2); viral(id, 'управляющий выгоняет гостью'); toast('Выставил. Очередь аплодирует. Отзыв будет страшный'); remember(g, -1, 'kicked'); }]]);
   if(g.arch==='babka') return act(g, 'Бабушка с мелочью', 'Считает рубли и пятаки. Сбилась. Начала снова. Очередь вздыхает.', [
-    ['Угостить за счёт заведения', ()=>{ g.kind = 'fast'; meter('soul', 1); g.arch = 'babkaOk'; income(-250); repAdd(0.05); say(g, 'Дай бог тебе здоровья, сынок'); remember(g, 1, 'вы её угостили'); qGuests(r).forEach(x=>x.wait = Math.max(0, x.wait-6)); }],
+    ['Угостить за счёт заведения', ()=>{ g.kind = 'fast'; meter('soul', 1); g.arch = 'babkaOk'; income(-250); repAdd(0.05); say(g, 'Дай бог тебе здоровья, сынок'); remember(g, 1, 'treated'); qGuests(r).forEach(x=>x.wait = Math.max(0, x.wait-6)); }],
     ['Помочь посчитать', ()=>{ g.kind = 'slow'; say(g, 'Ой, спасибо, а то глаза уже не те'); }],
     ['Пусть считает', ()=>{}]]);
   if(g.arch==='courier') return act(g, 'Курьер с пятью заказами', 'Штраф через три минуты. Чек большой. Очередь смотрит злобно.', [
@@ -12412,7 +12415,7 @@ function tapGuest(id, g){
   if(g.arch==='cutter' && g.state==='queue') return act(g, 'Без очереди', 'Встал вперёд с видом «я только спросить». Очередь закипает.', [
     ['В конец очереди', ()=>{ meter('pathos', 1); const i = r.queue.indexOf(g); if(i >= 0){ r.queue.splice(i,1); r.queue.push(g); } g.arch = null; say(g, 'Ладно, ладно'); qGuests(r).forEach(x=>x.wait = Math.max(0, x.wait-4)); }],
     ['Не связываться', ()=>{ meter('chaos', 1); qGuests(r).forEach(x=>{ if(x!==g) x.wait += 6; }); }]]);
-  if(g.arch==='revenge') return act(g, g.name+' вернулся', 'В прошлый раз '+(g.face && g.face.why || 'всё пошло не так')+'. Теперь он пришёл с отзывом наготове.', [
+  if(g.arch==='revenge') return act(g, g.name+(gFem(g)?' вернулась':' вернулся'), 'В прошлый раз: «'+(g.face && g.face.why || 'всё пошло не так')+'». Теперь '+(gFem(g)?'она пришла':'он пришёл')+' с отзывом наготове.', [
     ['Угостить и извиниться', ()=>{ meter('soul', 1); income(-300); g.arch = 'friend'; g.kind = 'fast'; say(g, 'Ну... ладно. Посмотрим'); }],
     ['Обслужить как всех', ()=>{}]]);
   if(g.arch==='blogger') { toast('Блогер снимает. Никаких луж, скандалов и сотрудников в телефоне, пока он здесь'); return; }
@@ -12433,7 +12436,7 @@ draw = function(){ const out = _drawG.apply(this, arguments); try{
   const r = rt(S.active); ctx.setTransform(scale,0,0,scale,-OX*scale,0);
   for(const g of r.guests){ if(g.hidden || g.state==='leave') continue; let a = g.arch && ARCH[g.arch]; if(!a) continue;
     let tag = a.tag; if(g.arch==='karen' && g.kind!=='karen') continue; if(g.arch==='laptop' && g.state!=='sit') tag = 'НОУТБУК'; if(g.freeSit) tag = 'ХАЛЯВЩИК';
-    if(g.face) tag = (g.arch==='revenge' ? 'ВЕРНУЛСЯ: ' : '') + g.name.toUpperCase();
+    if(g.face) tag = (g.arch==='revenge' ? (gFem(g) ? 'ВЕРНУЛАСЬ: ' : 'ВЕРНУЛСЯ: ') : '') + g.name.toUpperCase();
     ctx.font = '800 6.5px system-ui,sans-serif'; const w = ctx.measureText(tag).width + 6, y = g.y - g.h - 13;
     ctx.fillStyle = 'rgba(20,13,9,.85)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(g.x-w/2, y-7, w, 9, 2) : ctx.rect(g.x-w/2, y-7, w, 9); ctx.fill();
     ctx.fillStyle = a.col || '#ffd36b'; ctx.textAlign = 'center'; ctx.fillText(tag, g.x, y);
@@ -12520,7 +12523,7 @@ function sendWasher(k){
   const r = rt('main'); if(awayWasher()) return toast('Мойщица уже ушла. Посуда ждёт');
   const s = workingStaff('main').find(x=>x.role==='Мойщица' && !x.distract); if(!s) return toast('Мойщицы нет на смене. Только ты или клининг');
   const p = r.staff[s.id]; if(!p) return;
-  if(k==='wc' && chance(0.25*washerQ(s)) && s.legendId!==1){ addFault(s, 'refuse'); bubble2(0, 0, pick(['Я посудомойка, а не туалетная фея','За туалет не доплачивают','Пусть тот, кто там был, и моет']), 2600, p); toast(s.name+' отказалась. Можно настоять в разговоре с ней'); return; }
+  if(k==='wc' && chance(0.25*washerQ(s)) && s.legendId!==1){ addFault(s, 'refuse'); bubble2(0, 0, pick(['Я посудомойка, а не туалетная фея','За туалет не доплачивают','Пусть тот, кто там был, и моет']), 2600, p); toast(s.name+' отказался. Можно настоять в разговоре'); return; }
   startBack(s, p, k);
 }
 function startBack(s, p, k){ const d = BACK[k]; p.back = {kind:k, phase:'go', dur:R(d.dur[0], d.dur[1]) * (chance(0.15*washerQ(s)) ? 2 : 1)}; p.back.stuck = p.back.dur > d.dur[1]; p.goal = null; p.job = null; p.out = false; bubble2(0, 0, pick(d.go), 2400, p); }
@@ -12597,9 +12600,8 @@ const posOf = s => { const r = R0(); return r && r.staff[s.id]; };
 const sayS = (s, t, ms) => { const p = posOf(s); if(p && p.x < 330 && S.active==='main') try{ bubble2(0, 0, fem(t, s), ms||2600, p); }catch(e){} };
 const toastS = (s, t) => toast(fem(t, s));
 const sx = (s, m, f) => he(s, m, f);
-const FEM = {'поправил':'поправила','начал':'начала','узнал':'узнала','сообщил':'сообщила','разговорился':'разговорилась','принял':'приняла','завёл':'завела','отодвинул':'отодвинула','объявил':'объявила','рявкнул':'рявкнула','похвалил':'похвалила','предложил':'предложила','пришёл':'пришла','какой-то':'какая-то','такой':'такая','Видел':'Видела','видел':'видела','шёлковый':'шёлковая','стал':'стала','порвал':'порвала','уехал':'уехала','остался':'осталась','стучал':'стучала','Зашёл':'Зашла','перебрал':'перебрала','уснул':'уснула','ушёл':'ушла','поступил':'поступила','устал':'устала','думал':'думала','посчитал':'посчитала','обновил':'обновила','Понял':'Поняла','понял':'поняла','запомнил':'запомнила','спал':'спала','слышал':'слышала','готов':'готова','Ты убил':'Ты убил','Оттащить его':'Оттащить её'};
-const fem = (t, s) => !s || s.sex!=='f' ? t : t.replace(/[А-Яа-яЁё-]+/g, w => FEM[w] || w);
-const fill = (t, s, x) => fem(t.replace(/\{s\}/g, s ? s.name : '').replace(/\{x\}/g, x || 'кое-кто'), s);
+const fem = (t, s) => !s || !window.__bc2g ? t : window.__bc2g.byName(t, s.name, s.sex!=='f');
+const fill = (t, s, x) => fem(t.replace(/\{s:([a-z]+)\}/g, (a, c) => s && window.__bc2g ? window.__bc2g.decl(s.name, c, s.sex) : (s ? s.name : '')).replace(/\{s\}/g, s ? s.name : '').replace(/\{x:([a-z]+)\}/g, (a, c) => { const xs = x && S.staff.find(q=>q.name===x); return x ? (window.__bc2g ? window.__bc2g.decl(x, c, xs && xs.sex) : x) : 'кое-кем'; }).replace(/\{x\}/g, x || 'кое-кто'), s);
 const team = () => S.staff.filter(s=>!s.isYou);
 const pathNow = () => { if(S.path) return S.path; try{ const p = pathShares(); const k = Object.keys(p).sort((a,b)=>p[b]-p[a])[0]; return p[k] > 0.42 ? k : null; }catch(e){ return null; } };
 
@@ -12623,7 +12625,7 @@ const gamble = (p, win, lose) => chance(p) ? win() : lose();
 const WHY = {
   money:  {n:'деньги', clue:['Видел, сколько курьеры получают? Я видел','Интересно, а на кассе в «Кофе Кофе» сколько платят...','Аренда опять подорожала. Опять','Я посчитал, сколько стоит мой час. Лучше бы не считал'], fix:['raise','bonus']},
   burn:   {n:'выгорание', clue:['Мне снится кофемашина. Она кричит','Я не помню, когда у меня был выходной. А, никогда','Я устал не телом. Душой','Если ещё раз услышу «а можно на овсяном» — я лягу на пол'], fix:['rest','heart']},
-  conflict:{n:'конфликт с {x}', clue:['Если {x} ещё раз тронет мой питчер — я за себя не отвечаю','Не ставь меня больше с {x}. Пожалуйста','Есть люди, с которыми не дышится. Не буду показывать пальцем на {x}'], fix:['split','heart']},
+  conflict:{n:'конфликт с {x:ins}', clue:['Если {x} ещё раз тронет мой питчер — я за себя не отвечаю','Не ставь меня больше с {x:ins}. Пожалуйста','Есть люди, с которыми не дышится. Не буду показывать пальцем на {x:acc}'], fix:['split','heart']},
   boss:   {n:'то, как ты с ним обращаешься', clue:['Можно со мной разговаривать без крика? Нет? Понял','Я не робот. Хотя иногда хочется','У меня от твоего голоса глаз дёргается. Серьёзно'], fix:['sorry','bonus']},
   bored:  {n:'скука', clue:['Каждый день одно и то же. Капучино, капучино, капучино','Я тут уже всё умею. Скучно','Хочу чему-то научиться. Но тут не научат'], fix:['train','trust']},
   life:   {n:'жизнь вне работы', clue:['Я поступил на вечернее. Не знаю, как совмещать','Дома сейчас... сложно','Я разрываюсь между работой и всем остальным'], fix:['flex','heart']},
@@ -12798,7 +12800,7 @@ const busy = (s, kind, sec) => { s.distract = {kind, until:Date.now() + sec*1000
 const traffic = (m, h, l) => { try{ addMod('traffic', m, h, l); }catch(e){} };
 const SCENES = [
   {q:'bore', a:'karen', t:'Душнила против скандалистки', x:'{s} поправил очки и начал объяснять ей, почему пенка физически не может быть «грустной». С графиками.', o:(s,g)=>[
-    ['Пусть добьёт её фактами', ()=>gamble(0.5, ()=>{ leaveG(g); meter('pathos', 2); s.mood = clamp(s.mood+12,0,100); gsay(g, 'Я... я подумаю над своим поведением'); toast('Скандалистка ушла, извиняясь. Очередь аплодирует '+s.name); }, ()=>{ meter('chaos', 4); repAdd(-0.06); gsay(g, 'ОН МЕНЯ ЕЩЁ И УЧИТ?!'); toast('Стало только хуже. Теперь орут оба'); })],
+    ['Пусть добьёт её фактами', ()=>gamble(0.5, ()=>{ leaveG(g); meter('pathos', 2); s.mood = clamp(s.mood+12,0,100); gsay(g, 'Я... я подумаю над своим поведением'); toast('Скандалистка ушла, извиняясь. Очередь аплодирует '+window.__bc2g.decl(s.name, 'dat', s.sex)); }, ()=>{ meter('chaos', 4); repAdd(-0.06); gsay(g, 'ОН МЕНЯ ЕЩЁ И УЧИТ?!'); toast('Стало только хуже. Теперь орут оба'); })],
     ['Оттащить', ()=>{ s.mood = clamp(s.mood-6,0,100); sayS(s, 'Я не закончил про пенку'); }]]},
   {q:'bore', a:'critic', t:'Душнила спорит с критиком', x:'{s} узнал критика и сообщил ему, что тот неправильно понимает степень обжарки. Громко.', o:(s,g)=>[
     ['Пусть спорят', ()=>gamble(0.4, ()=>{ repAdd(0.25); toast('Критик впечатлён: «Наконец-то бариста, который разбирается». Рейтинг +0,25'); }, ()=>{ repAdd(-0.25); toast('Критик записал: «персонал считает себя умнее гостей». Рейтинг −0,25'); })],
@@ -12880,7 +12882,7 @@ function morning(){
 // пафос: дресс-код бьёт по рейтингу при важных гостях
 let dressT = 0;
 function dressTick(dt){ dressT += dt; if(dressT < 10) return; dressT = 0; if(!S.isOpen) return; const bad = workingStaff('main').filter(s=>s.dress && s.dressOk !== S.day); if(!bad.length) return;
-  const r = R0(); const vip = r.guests.find(g=>(g.boss || g.arch==='blogger') && g.state!=='leave' && !g.dressSeen); if(vip){ vip.dressSeen = 1; repAdd(-0.08); toast((vip.boss ? 'Важный гость' : 'Блогер')+' заметил '+bad[0].name+' '+bad[0].dress+'. Рейтинг −0,08'); } else if(chance(0.15)) repAdd(-0.01); }
+  const r = R0(); const vip = r.guests.find(g=>(g.boss || g.arch==='blogger') && g.state!=='leave' && !g.dressSeen); if(vip){ vip.dressSeen = 1; repAdd(-0.08); toast((vip.boss ? 'Важный гость' : 'Блогер')+' заметил '+window.__bc2g.decl(bad[0].name, 'acc', bad[0].sex)+' '+bad[0].dress+'. Рейтинг −0,08'); } else if(chance(0.15)) repAdd(-0.01); }
 
 /* ---------- метки над сотрудниками ---------- */
 const DTAG = {phone:'В ТЕЛЕФОНЕ', sleep:'СПИТ', smoke:'КУРИТ', chat:'БОЛТАЕТ'};
@@ -12904,6 +12906,117 @@ setInterval(()=>{ try{ const now = performance.now(), dt = Math.min(1, (now-lt)/
 window.__bc2staff = {startLeave, showLetter, talkMenu, morning, dayGrudge, SCENES};
 })();
 
+/* ================= BC2 РОД И ПАДЕЖИ: глаголы по полу, имена по падежам ================= */
+(function(){
+const NOUNS = new Set('зал бал вал нал кал скандал сериал сигнал канал журнал финал подвал идеал материал вокзал генерал персонал терминал капитал ритуал интервал карнавал оригинал потенциал минерал арсенал трибунал накал причал завал обвал провал перевал развал запал аврал штурвал сандал пьедестал квартал опал мал отдел предел пепел дятел ангел павел вертел раздел удел обстрел расстрел прицел отстрел пробел мел дел тел ил михаил даниил гавриил крокодил тыл пыл стул гул аул мул разгул караул стамбул футбол рассол укол угол пол стол посол козёл котёл орёл осёл чел цел смел нул'.split(' '));
+const SPEC = {'умер':'умерла','смог':'смогла','помог':'помогла','мог':'могла','лёг':'легла','слёг':'слегла','принёс':'принесла','унёс':'унесла','занёс':'занесла','понёс':'понесла','вынес':'вынесла','отнёс':'отнесла','замёрз':'замёрзла','привык':'привыкла','запер':'заперла','стёр':'стёрла','вышел':'вышла','пришёл':'пришла','ушёл':'ушла','нашёл':'нашла','зашёл':'зашла','вошёл':'вошла','пошёл':'пошла','дошёл':'дошла','подошёл':'подошла','отошёл':'отошла','перешёл':'перешла','прошёл':'прошла','обошёл':'обошла','сошёл':'сошла','шёл':'шла','влез':'влезла','залез':'залезла','вылез':'вылезла','испёк':'испекла','сжёг':'сожгла','поджёг':'подожгла','принёсся':'принеслась'};
+const ADJ = {'сам':'сама','один':'одна','одинок':'одинока','готов':'готова','рад':'рада','должен':'должна','уверен':'уверена','согласен':'согласна','занят':'занята','живой':'живая','больной':'больная','голодный':'голодная','пьяный':'пьяная','трезвый':'трезвая','злой':'злая','виноват':'виновата','нужен':'нужна','счастлив':'счастлива','свободен':'свободна','влюблён':'влюблена','шёлковый':'шёлковая','седым':'седой','злым':'злой','какой-то':'какая-то','такой':'такая','бывший':'бывшая'};
+const RSPEC = {}, RADJ = {}; for(const k in SPEC) RSPEC[SPEC[k]] = k; for(const k in ADJ) RADJ[ADJ[k]] = k;
+const FNOUNS = new Set([...[...NOUNS].map(w=>w+'а'), ...'угла козла орла осла котла посла дятла пепла павла мила сила игла пила мгла скала юла стрела метла смола зола похвала мала цела смела дела тела села пчела глава'.split(' ')]);
+const cap = (w, r) => r && w[0] !== w[0].toLowerCase() ? r[0].toUpperCase() + r.slice(1) : r;
+function femWord(w){ const lo = w.toLowerCase(); let r = null;
+  if(ADJ[lo]) r = ADJ[lo]; else if(SPEC[lo]) r = SPEC[lo]; else if(NOUNS.has(lo)) return null;
+  else if(/вёл$/.test(lo)) r = lo.replace(/вёл$/, 'вела'); else if(/шёл$/.test(lo)) r = lo.replace(/шёл$/, 'шла');
+  else if(/[аеиоуыя]лся$/.test(lo) && lo.length > 5) r = lo.slice(0, -2) + 'ась';
+  else if(/[аеиуыя]л$/.test(lo) && lo.length >= 3) r = lo + 'а';
+  return cap(w, r); }
+function mascWord(w){ const lo = w.toLowerCase(); let r = null;
+  if(RADJ[lo]) r = RADJ[lo]; else if(RSPEC[lo]) r = RSPEC[lo]; else if(FNOUNS.has(lo)) return null;
+  else if(/вела$/.test(lo)) r = lo.replace(/вела$/, 'вёл'); else if(/шла$/.test(lo)) r = lo.replace(/шла$/, 'шёл');
+  else if(/[аеиоуыя]лась$/.test(lo) && lo.length > 6) r = lo.slice(0, -3) + 'ся';
+  else if(/[аеиуыя]ла$/.test(lo) && lo.length >= 4) r = lo.slice(0, -1);
+  return cap(w, r); }
+const STOPW = new Set(['тот','та','он','она','они','гость','гостья','очередь','ты','вы','мы','кто-то']);
+const TOK = /\{s2?(?::[a-z]+)?\}|[А-Яа-яЁё]+(?:-[А-Яа-яЁё]+)?|[.!?…;:«»,—\n]/g;
+function clauseFrom(text, from, fn){
+  fn = fn || femWord; let out = text.slice(0, from), last = from, on = true, m;
+  TOK.lastIndex = from;
+  while((m = TOK.exec(text))){ const t = m[0];
+    if(/^[.!?…;:«»\n]$/.test(t)){ on = false; continue; }
+    if(t === ',' || t === '—' || t[0] === '{') break;
+    if(!on){ const f0 = fn(t); if(f0 && t[0] !== t[0].toLowerCase()) on = true; else break; }
+    if(STOPW.has(t.toLowerCase())) break;
+    const f = fn(t); if(f){ out += text.slice(last, m.index) + f; last = m.index + t.length; } }
+  return out + text.slice(last); }
+function byName(text, name, male){ if(!name) return text; const fn = male ? mascWord : femWord; let i = 0, res = text;
+  while((i = res.indexOf(name, i)) >= 0){ const end = i + name.length; const prev = res[i-1], next = res[end]; if((prev && /[А-Яа-яЁё]/.test(prev)) || (next && /[А-Яа-яЁё]/.test(next))){ i = end; continue; } res = clauseFrom(res, end, fn); i = end; }
+  return res; }
+function speech(text, male){ const fn = male ? mascWord : femWord, D = male ? RADJ : ADJ;
+  let res = text, m; const re = /(^|[.!?…]\s*)([А-ЯЁ][а-яё]+)/g; const starts = [];
+  while((m = re.exec(res))) if(fn(m[2]) && !D[m[2].toLowerCase()]) starts.push(m.index + m[1].length);
+  for(let k = starts.length-1; k >= 0; k--) res = clauseFrom(res, starts[k], fn);
+  const re2 = /(^|[^А-Яа-яЁё])([Яя])(?=[^А-Яа-яЁё]|$)/g; const ya = [];
+  while((m = re2.exec(res))) ya.push(m.index + m[1].length + 1);
+  for(let k = ya.length-1; k >= 0; k--) res = clauseFrom(res, ya[k], fn);
+  return res; }
+
+/* ---------- падежи имён ---------- */
+const MANUAL = {
+  'Вечный стажёр Гоша':['Вечного стажёра Гоши','Вечному стажёру Гоше','Вечного стажёра Гошу','Вечным стажёром Гошей','Вечном стажёре Гоше'],
+  'Королева пенки Лиля':['Королевы пенки Лили','Королеве пенки Лиле','Королеву пенки Лилю','Королевой пенки Лилей','Королеве пенки Лиле'],
+  'Тётя Валя-Молния':['Тёти Вали-Молнии','Тёте Вале-Молнии','Тётю Валю-Молнию','Тётей Валей-Молнией','Тёте Вале-Молнии'],
+  'Официант Ветер':['Официанта Ветра','Официанту Ветру','Официанта Ветра','Официантом Ветром','Официанте Ветре'],
+  'Су-шеф Марат':['Су-шефа Марата','Су-шефу Марату','Су-шефа Марата','Су-шефом Маратом','Су-шефе Марате'],
+  'Бариста-бариста':['Бариста-бариста','Бариста-бариста','Бариста-бариста','Бариста-бариста','Бариста-бариста'],
+  'Дед Бариста':['Деда Баристы','Деду Баристе','Деда Баристу','Дедом Баристой','Деде Баристе']
+};
+const CI = {gen:0, dat:1, acc:2, ins:3, prep:4};
+const STEM = {'пётр':'Петр','павел':'Павл','лев':'Льв','ветер':'Ветр'};
+const MALE_A = new Set('илья никита кузьма фома лёва жора гоша миша лёха митя кеша боря саша дима ваня петя вася коля серёжа паша женя валера слава сеня тёма гена вова толя юра костя федя гриша андрюша'.split(' '));
+function declWord(w, c, fem, adj){
+  if(!/^[А-Яа-яЁё]+$/.test(w)) return w;
+  const lo = w.toLowerCase(), i = CI[c];
+  if(adj && /(ый|ой|ий)$/.test(lo)){ const st = w.slice(0, -2), soft = /ий$/.test(lo) && !/[кгхжшчщ]ий$/.test(lo); return st + (soft ? ['его','ему','его','им','ем'] : ['ого','ому','ого','ым','ом'])[i]; }
+  if(/[оеиуюэы]$/.test(lo)) return w;
+  if(/ия$/.test(lo)){ const st = w.slice(0, -1); return st + ['и','и','ю','ей','и'][i]; }
+  if(/ья$/.test(lo)){ const st = w.slice(0, -1); return st + ['и','е','ю','ёй','е'][i]; }
+  if(/я$/.test(lo)){ const st = w.slice(0, -1); return st + ['и','е','ю','ей','е'][i]; }
+  if(/а$/.test(lo)){ const st = w.slice(0, -1); return st + [/[гкхжшчщ]$/.test(st) ? 'и' : 'ы', 'е', 'у', /[жшчщц]$/.test(st) ? 'ей' : 'ой', 'е'][i]; }
+  if(fem) return w;
+  if(/ий$/.test(lo)){ const st = w.slice(0, -1); return st + ['я','ю','я','ем','и'][i]; }
+  if(/й$/.test(lo)){ const st = w.slice(0, -1); return st + ['я','ю','я','ем','е'][i]; }
+  if(/ь$/.test(lo)){ const st = w.slice(0, -1); return st + ['я','ю','я','ем','е'][i]; }
+  const st = STEM[lo] || w; return st + ['а','у','а', /[жшчщц]$/.test(lo) ? 'ем' : 'ом','е'][i];
+}
+function decl(name, c, sex){
+  if(!name || !(c in CI)) return name;
+  if(MANUAL[name]) return MANUAL[name][CI[c]];
+  if(/[^А-Яа-яЁё \-]/.test(name)) return name;
+  const fem = sex === 'f'; const words = name.split(' ');
+  return words.map((w, k) => { if(w[0] === w[0].toLowerCase()) return w; const adj = words.length > 1 && k < words.length - 1;
+    if(w.includes('-')){ const parts = w.split('-'); return parts.map((pp, j) => (j === 0 || pp[0] !== pp[0].toLowerCase()) ? declWord(pp, c, fem, false) : pp).join('-'); }
+    return declWord(w, c, fem, adj); }).join(' ');
+}
+window.__bc2g = {femWord, mascWord, clauseFrom, byName, speech, decl};
+
+/* ---------- события: {s}, {s2}, {s:acc} ---------- */
+function genderPass(t, who){ const anchors = []; const re = /\{(s2?)(?::[a-z]+)?\}/g; let m; while((m = re.exec(t))){ const st = who[m[1]]; if(st && st.sex) anchors.push([m.index + m[0].length, st.sex==='m']); }
+  for(let k = anchors.length-1; k >= 0; k--) t = clauseFrom(t, anchors[k][0], anchors[k][1] ? mascWord : femWord); return t; }
+const _fillTextG = fillText;
+fillText = function(str, inc){ try{ if(str && inc){ let t = String(str);
+  const st = inc.sid ? S.staff.find(x=>x.id===inc.sid) : null, st2 = inc.sid2 ? S.staff.find(x=>x.id===inc.sid2) : null;
+  t = genderPass(t, {s:st, s2:st2});
+  t = t.replace(/\{(s2?):([a-z]+)\}/g, (all, k, c) => { const x = k==='s' ? st : st2; return x ? decl(x.name, c, x.sex) : (k==='s' ? (inc.sname||'Сотрудник') : 'коллега'); });
+  str = t; } }catch(e){} return _fillTextG.call(this, str, inc); };
+
+/* ---------- тосты: после имени сотрудника — его род ---------- */
+const _toastG = toast;
+toast = function(msg){ try{ if(typeof msg === 'string' && S && S.staff){ for(const s of S.staff) if(!s.isYou && s.name && s.name.length > 2 && msg.includes(s.name)) msg = byName(msg, s.name, s.sex !== 'f'); } }catch(e){} return _toastG.call(this, msg); };
+
+/* ---------- реплики над головой: говорит о себе ---------- */
+function sexOfFollow(f){ if(!f || typeof f !== 'object') return null;
+  for(const id in RT){ const r = RT[id]; if(!r || !r.staff) continue; for(const sid in r.staff) if(r.staff[sid] === f){ const s = S.staff.find(x=>x.id===sid); return s ? s.sex || 'm' : null; } }
+  if(f.spr != null && f.state) return FEM.has(f.spr) ? 'f' : 'm'; return null; }
+const _bubble2G = bubble2;
+bubble2 = function(x, y, text, ms, follow){ try{ const sx = typeof text === 'string' ? sexOfFollow(follow) : null; if(sx) text = speech(text, sx === 'm'); }catch(e){} return _bubble2G.call(this, x, y, text, ms, follow); };
+
+/* ---------- отзывы: род автора ---------- */
+function femAuthor(a){ if(!a) return false; const w = String(a).replace(/[^А-Яа-яЁё ]/g, ' ').trim().split(/\s+/)[0] || ''; const lo = w.toLowerCase();
+  if(/^(мама|бабушка|тётя|девушка|гостья|студентка|соседка|королева)$/.test(lo)) return true;
+  if(typeof NAMES_F !== 'undefined' && NAMES_F.includes(w)) return true;
+  return /[ая]$/.test(lo) && !MALE_A.has(lo) && /^[А-ЯЁ]/.test(w) && lo.length > 2 && !/(служба|санэпидстанция|звезда|команда)/.test(lo); }
+setInterval(()=>{ try{ for(const r of (S.reviews||[]).slice(0, 30)){ if(r.gx) continue; r.gx = 1; if(typeof r.text === 'string' && femAuthor(r.author)) r.text = speech(r.text, false); } }catch(e){} }, 700);
+})();
 /* ---------- запуск: в самом конце, когда всё объявлено ---------- */
 boot(loadLocal());
 loadConfig();
