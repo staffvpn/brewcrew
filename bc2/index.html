@@ -12006,7 +12006,7 @@ function spawnHP(kind){
 window.__bc2hp = k => spawnHP(k);
 function fixHP(kind){
   const p = HP[kind]; if(!p) return; HP[kind] = null; try{ sfx('tap'); }catch(e){}
-  const quick = Date.now() - p.at < 8000; try{ window.__bc2fixed && window.__bc2fixed(quick); }catch(e){}
+  const quick = Date.now() - p.at < 8000; try{ window.__bc2fixed && window.__bc2fixed(quick, Date.now() - p.at); }catch(e){}
   toast({spill:pick(['Вытер. Гость сказал «спасибо», хотя упал бы','Лужа побеждена. Тряпка героически погибла']), term:pick(['Перезагрузил. «Выключить и включить» снова работает','Терминал ожил. Очередь выдохнула']), smoke:pick(['Почистил и продул. Машина кашлянула и заработала','Дым ушёл. Запах горелого остался как воспоминание'])}[kind] + (quick ? '. Быстро!' : ''));
   if(quick) meter('chaos', -2);
 }
@@ -12097,32 +12097,33 @@ draw = function(){ const out = _drawC.apply(this, arguments); try{ drawHP(); }ca
 
 /* ================= BC2 ЗНАЧКИ: 20 значков с весом + особые значки от команды ================= */
 (function(){
-const TIER = { b:{n:'Бронза', pts:1, c1:'#d08a4e', c2:'#7a4421'}, s:{n:'Серебро', pts:2, c1:'#dfe5ea', c2:'#7d8790'}, g:{n:'Золото', pts:3, c1:'#ffd36b', c2:'#a8741a'}, l:{n:'Легенда', pts:5, c1:'#ff6a55', c2:'#6d0f0a'}, x:{n:'Особый', pts:0, c1:'#9fe0c8', c2:'#1d5e4a'} };
+const TIER = { s:{n:'Редкий', pts:0, c1:'#dfe5ea', c2:'#6d7780'}, g:{n:'Эпический', pts:0, c1:'#ffd36b', c2:'#a8741a'}, l:{n:'Легендарный', pts:0, c1:'#ff6a55', c2:'#6d0f0a'}, x:{n:'Особый', pts:0, c1:'#9fe0c8', c2:'#1d5e4a'} };
+const mvpIds = () => Object.keys(EV).filter(k=>k.startsWith('mvp_') || k.startsWith('core_'));
 const BD = [
-  // id, тир, знак, название, за что, условие
-  ['b_fire','b','ЗП','Боевое крещение','Пережить первую лютую запару', S=>S.c.rushes>=1],
-  ['b_floor','b','СЗ','Санитар зала','Руками устранить 25 проблем в зале: лужи, зависший терминал, дым', S=>S.c.hpFix>=25],
-  ['b_deals','b','РШ','Решала','Самому решить 50 дел, не дожидаясь, пока решится само', S=>S.c.cardsSolved>=50],
-  ['b_turn','b','ТК','Текучка кадров','10 сотрудников ушли сами. Есть повод задуматься', S=>S.c.quits>=10],
-  ['b_fines','b','ЛИ','Любимец инспекторов','Получить 10 штрафов. Тебя уже узнают в лицо', S=>S.c.fines>=10],
-  ['b_absurd','b','ВВ','Видал всякое','Пережить 50 абсурдных ситуаций и не сойти с ума', S=>S.c.absurd>=50],
-  ['b_clean','s','НУ','Ни одного ушедшего','Пережить лютую запару и не потерять ни одного гостя', S=>S.c.rushClean>=1],
-  ['b_react','s','РК','Реакция бариста','30 раз устранить проблему в зале быстрее 8 секунд', S=>S.c.hpQuick>=30],
-  ['b_hell','s','ИА','Из ада обратно','Бардак дошёл до 90 — и за тот же день вернуть его ниже 20', S=>S.c.chaosSaved>=1],
-  ['b_insp','s','ЧО','Чисто, как в операционной','Пройти 5 проверок без единого нарушения', S=>S.c.passed>=5],
-  ['b_iron','s','ЖР','Железная рука','Дать пиздюлей 100 раз. Команда тебя боится, но работает', S=>S.c.scolded>=100],
-  ['b_father','s','ОР','Отец родной','Похвалить сотрудников 150 раз. Тебя любят. Пока', S=>S.c.praised>=150],
-  ['b_reg','s','СЧ','Свой человек','Довести постоянного гостя до лояльности 90', S=>S.regs.some(r=>r.loyal>=90)],
-  ['b_mill','g','МС','Миллион за смену','Выручка за один день — 1 000 000 ₽', S=>S.c.maxDayRev>=1000000],
-  ['b_love','g','НЛ','Народная любовь','Рейтинг кофейни 4,8 и выше', S=>S.rep>=4.8],
-  ['b_own','g','ВС','Вырастил своего','Сотрудник дорос с нуля до управляющего зала', S=>S.staff.some(s=>s.rank===3)],
-  ['b_qtr','g','КВ','Квартал на рынке','Проработать 90 игровых дней', S=>S.day>=90],
-  ['b_vet','g','ВЗ','Ветеран запар','10 лютых запар без единого ушедшего гостя', S=>S.c.rushClean>=10],
-  ['b_team','l','СЛ','Сборная легенд','Три легенды в команде одновременно', S=>S.staff.filter(s=>s.legendId).length>=3],
-  ['b_phoenix','l','ФН','Феникс','Обанкротиться — и потом сделать день на 1 000 000 ₽', S=>S.bankrupts>=1 && S.c.maxDayRev>=1000000]
+  // id, тир, знак, название, за что, условие, секретный
+  ['r_nerves','l','СН','Стальные нервы','10 лютых запар подряд — и ни одного ушедшего гостя', S=>S.c.rushStreakMax>=10],
+  ['r_phoenix','l','ФН','Феникс','Обанкротиться — и после этого сделать день на 1 000 000 ₽', S=>S.bankrupts>=1 && S.c.maxDayRev>=1000000],
+  ['r_legends','l','СЛ','Сборная легенд','Три легенды в команде одновременно', S=>S.staff.filter(s=>s.legendId).length>=3],
+  ['r_solo','l','ПГ','Последний герой','Пережить лютую запару в одиночку, без единого сотрудника на смене, и не потерять ни одного гостя', S=>S.c.soloClean>=1, 1],
+  ['r_seen','l','ВВ','Видел всё','Пережить каждую ситуацию, которая есть в игре', S=>{ const ids = mvpIds(); const l = S.evLast||{}; return ids.length>30 && ids.every(id=>l[id]); }, 1],
+  ['r_iron','l','ДК','Диктатор','500 пиздюлей — и ни один сотрудник не ушёл сам', S=>S.c.scolded>=500 && !S.c.quits, 1],
+  ['r_saint','g','СВ','Святой','30 игровых дней подряд: ни одного пиздюля, ни одного увольнения, никто не ушёл', S=>S.c.saintMax>=30],
+  ['r_five','g','ПЗ','Пять звёзд','Продержать рейтинг 5,0 семь игровых дней подряд', S=>S.c.fiveMax>=7],
+  ['r_empire','g','ИМ','Империя','Выручка 5 000 000 ₽ за один день', S=>S.c.maxDayRev>=5000000],
+  ['r_hell','g','ИА','Из ада обратно','Бардак дошёл до 100 — и в тот же день вернуть его к нулю', S=>S.c.hellSaved>=1],
+  ['r_family','g','СМ','Семья','Один сотрудник проработал у тебя 200 игровых дней', S=>Object.values(S.c.tenure||{}).some(d=>d>=200)],
+  ['r_school','g','КК','Кузница кадров','Трое выращенных тобой сотрудников одновременно управляют залами', S=>S.staff.filter(s=>s.rank===3).length>=3],
+  ['r_year','g','ГД','Год на рынке','365 игровых дней', S=>S.day>=365],
+  ['r_quiet','g','НЗ','Ни одной звезды злости','30 игровых дней подряд без отзыва на 1 или 2 звезды', S=>S.c.goodRevMax>=30, 1],
+  ['r_calm','g','ТЗ','Тишина в зале','30 игровых дней подряд бардак не поднимался выше 5', S=>S.c.calmMax>=30, 1],
+  ['r_cobra','s','РК','Реакция кобры','100 раз устранить проблему в зале быстрее 5 секунд', S=>S.c.hpQuick5>=100],
+  ['r_clean','s','ЧЛ','Чистый лист','20 проверок подряд — ни одного штрафа', S=>S.c.inspMax>=20],
+  ['r_fixer','s','РГ','Решала года','Лично решить 1000 дел', S=>S.c.cardsSolved>=1000],
+  ['r_circle','s','СК','Свой круг','Пять постоянных гостей с лояльностью 100 одновременно', S=>S.regs.filter(r=>r.loyal>=100).length>=5],
+  ['r_district','s','ХР','Хозяин района','Все конкуренты в районе закрылись', S=>S.rivals.length>0 && S.rivals.every(r=>r.status==='gone')]
 ];
-const META = {}; BD.forEach(b=>META[b[0]] = {tier:b[1], mono:b[2]});
-ACH.length = 0; BD.forEach(([id,t,m,n,d,f])=>ACH.push([id, n, d, S=>{ try{ return f(S); }catch(e){ return false; } }, TIER[t].pts]));
+const META = {}; BD.forEach(b=>META[b[0]] = {tier:b[1], mono:b[2], secret:!!b[6]});
+ACH.length = 0; BD.forEach(([id,t,m,n,d,f])=>ACH.push([id, n, d, S=>{ try{ return f(S); }catch(e){ return false; } }, 0]));
 
 const css = document.createElement('style');
 css.textContent = `
@@ -12151,21 +12152,38 @@ function popNext(){ const it = popQ.shift(); if(!it) return; const [tier, mono, 
   try{ sfx('level'); }catch(e){}
 }
 // всплывает медаль вместо тоста
-HOOK.modal = (function(fn){ return m => { if(m && m.kind==='ach'){ const b = BD.find(x=>x[3]===m.n); if(b){ pop(b[1], b[2], b[3], b[4] + (m.reward ? '. Награда: +'+(m.reward*3)+'% к доходу навсегда.' : '')); return; } } return fn(m); }; })(HOOK.modal);
+HOOK.modal = (function(fn){ return m => { if(m && m.kind==='ach'){ const b = BD.find(x=>x[3]===m.n); if(b){ pop(b[1], b[2], b[3], b[4] + '.'); return; } } return fn(m); }; })(HOOK.modal);
 
-/* ---------- счётчики для новых значков ---------- */
-function c(){ S.c = S.c || {}; ['rushes','hpFix','hpQuick','cardsSolved','rushClean','chaosSaved'].forEach(k=>{ if(typeof S.c[k] !== 'number') S.c[k] = 0; }); return S.c; }
+/* ---------- счётчики ---------- */
+function c(){ S.c = S.c || {}; ['rushes','hpFix','hpQuick','hpQuick5','cardsSolved','rushClean','rushStreak','rushStreakMax','soloClean','hellSaved','inspStreak','inspMax','saintStreak','saintMax','fiveStreak','fiveMax','goodRev','goodRevMax','calm','calmMax','dayChaosMax'].forEach(k=>{ if(typeof S.c[k] !== 'number') S.c[k] = 0; }); S.c.tenure = S.c.tenure || {}; return S.c; }
 const _resolveB = resolveIncident;
 resolveIncident = function(inc, i, auto){ const r = _resolveB.apply(this, arguments); try{ if(!auto) c().cardsSolved++; }catch(e){} return r; };
-window.__bc2fixed = quick => { c().hpFix++; if(quick) c().hpQuick++; };
-let rushSeen = null, lostAt = 0, chaosPeakDay = -1;
-setInterval(()=>{ try{ if(!S) return; c();
-  const lost = () => Object.values((S.fin && S.fin.today && S.fin.today.lost) || {}).reduce((a,b)=>a+(+b||0),0);
+window.__bc2fixed = (quick, ms) => { c().hpFix++; if(quick) S.c.hpQuick++; if(ms !== undefined && ms < 5000) S.c.hpQuick5++; };
+let rushSeen = null, lostAt = 0, solo = false, hellPeak = -1, snap = null;
+const lostNow = () => Object.values((S.fin && S.fin.today && S.fin.today.lost) || {}).reduce((a,b)=>a+(+b||0),0);
+setInterval(()=>{ try{ if(!S || !S.c) return; c();
   const on = S.rush && S.rush.mvp && S.rush.until > absNow() && (!S.rush.start || S.rush.start <= absNow());
-  if(on && rushSeen !== S.rush){ rushSeen = S.rush; lostAt = lost(); }
-  if(!on && rushSeen){ S.c.rushes++; if(lost() - lostAt <= 0) S.c.rushClean++; rushSeen = null; }
-  const ch = S.meters && S.meters.chaos || 0;
-  if(ch >= 90) chaosPeakDay = S.day; if(ch < 20 && chaosPeakDay === S.day){ S.c.chaosSaved++; chaosPeakDay = -1; }
+  if(on && rushSeen !== S.rush){ rushSeen = S.rush; lostAt = lostNow(); solo = workingStaff(S.active).filter(x=>!x.isYou).length === 0; }
+  if(on && rushSeen && workingStaff(S.active).filter(x=>!x.isYou).length) solo = false;
+  if(!on && rushSeen){ S.c.rushes++; const clean = lostNow() - lostAt <= 0;
+    if(clean){ S.c.rushClean++; S.c.rushStreak++; S.c.rushStreakMax = Math.max(S.c.rushStreakMax, S.c.rushStreak); if(solo) S.c.soloClean++; } else S.c.rushStreak = 0; rushSeen = null; }
+  const ch = (S.meters && S.meters.chaos) || 0;
+  S.c.dayChaosMax = Math.max(S.c.dayChaosMax, ch);
+  if(ch >= 99) hellPeak = S.day; if(ch <= 1 && hellPeak === S.day){ S.c.hellSaved++; hellPeak = -1; }
+  if(!snap) snap = {day:S.day, scolded:S.c.scolded||0, fired:S.c.fired||0, quits:S.c.quits||0, passed:S.c.passed||0, fines:S.c.fines||0};
+  if((S.c.fines||0) > snap.fines){ S.c.inspStreak = 0; snap.fines = S.c.fines; }
+  if((S.c.passed||0) > snap.passed){ S.c.inspStreak += (S.c.passed - snap.passed); S.c.inspMax = Math.max(S.c.inspMax, S.c.inspStreak); snap.passed = S.c.passed; }
+  if(S.day !== snap.day){ const d = snap.day;
+    const calmDay = (S.c.scolded||0) === snap.scolded && (S.c.fired||0) === snap.fired && (S.c.quits||0) === snap.quits;
+    S.c.saintStreak = calmDay ? S.c.saintStreak + 1 : 0; S.c.saintMax = Math.max(S.c.saintMax, S.c.saintStreak);
+    S.c.fiveStreak = S.rep >= 4.95 ? S.c.fiveStreak + 1 : 0; S.c.fiveMax = Math.max(S.c.fiveMax, S.c.fiveStreak);
+    const bad = (S.reviews||[]).some(r=>r.day===d && r.stars<=2);
+    S.c.goodRev = bad ? 0 : S.c.goodRev + 1; S.c.goodRevMax = Math.max(S.c.goodRevMax, S.c.goodRev);
+    S.c.calm = S.c.dayChaosMax <= 5 ? S.c.calm + 1 : 0; S.c.calmMax = Math.max(S.c.calmMax, S.c.calm); S.c.dayChaosMax = ch;
+    const ids = new Set(); S.staff.forEach(x=>{ if(!x.isYou){ ids.add(String(x.id)); S.c.tenure[x.id] = (S.c.tenure[x.id]||0) + 1; } });
+    for(const k in S.c.tenure) if(!ids.has(String(k))) delete S.c.tenure[k];
+    snap = null;
+  }
 }catch(e){} }, 1000);
 
 /* ---------- особые значки: выдаёт команда через бота ---------- */
@@ -12189,15 +12207,16 @@ const _renderMoreB = renderMore;
 renderMore = function(p){ if(sub === 'ach') return; return _renderMoreB.apply(this, arguments); };
 /* ---------- экран значков ---------- */
 window.__bc2badgeList = function(p){
-  const got = BD.filter(b=>S.ach[b[0]]).length, pts = BD.filter(b=>S.ach[b[0]]).reduce((a,b)=>a+TIER[b[1]].pts,0);
+  const got = BD.filter(b=>S.ach[b[0]]).length;
   p.appendChild(el(`<div class="h">Значки · ${got} из ${BD.length}</div>`));
-  p.appendChild(el(`<div class="card"><div class="d">Каждый значок — это навсегда: бронза +3% к доходу, серебро +6%, золото +9%, легенда +15%. Сейчас у тебя +${pts*3}%.</div></div>`));
+  p.appendChild(el(`<div class="card"><div class="d">Эти значки есть у единиц. Никаких бонусов — только уважение. Некоторые настолько редкие, что их условия держатся в секрете.</div></div>`));
   const cb = S.customBadges || [];
   if(cb.length){ p.appendChild(el(`<div class="h">Особые · от команды</div>`)); cb.forEach(b=>p.appendChild(el(`<div class="card bcard">${medal('x', mono(b.name), true)}<div><div class="tr">Особый</div><div class="tt">${esc(b.name)}</div><div class="d">${esc(b.descr||'Выдан командой лично')}</div></div></div>`))); }
-  for(const t of ['l','g','s','b']){
+  for(const t of ['l','g','s']){
     p.appendChild(el(`<div class="h">${TIER[t].n}</div>`));
-    BD.filter(b=>b[1]===t).forEach(([id,tt,m,n,d])=>{ const ok = !!S.ach[id];
-      p.appendChild(el(`<div class="card bcard">${medal(tt, m, ok)}<div><div class="tr">${TIER[tt].n} · +${TIER[tt].pts*3}%</div><div class="tt">${esc(n)}</div><div class="d">${esc(d)}</div></div></div>`)); });
+    BD.filter(b=>b[1]===t).forEach(([id,tt,m,n,d,f,sec])=>{ const ok = !!S.ach[id];
+      const title = ok || !sec ? n : 'Секретный значок', text = ok || !sec ? d : 'Условие откроется, когда получишь. Говорят, это возможно.';
+      p.appendChild(el(`<div class="card bcard">${medal(tt, m, ok)}<div><div class="tr">${TIER[tt].n}${sec?' · секрет':''}</div><div class="tt">${esc(title)}</div><div class="d">${esc(text)}</div></div></div>`)); });
   }
 };
 })();
