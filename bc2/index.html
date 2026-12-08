@@ -1520,7 +1520,7 @@ function closeDay(){
     if(s.isYou) continue;
     if(s.notice && s.notice <= S.day){ removeStaff(s.id); S.c.quits++; HOOK.toast(s.name+' '+he(s,'отработал и ушёл','отработала и ушла')); continue; }
     if(s.promise && s.promise < S.day && s.rank < s.promiseRank){ HOOK.event('promise_broken', {sid:s.id}); s.promise = 0; continue; }
-    const stv = staffState(s); let p = (stv<30 ? 0.06 : 0.004) + (unpaid ? 0.12 : 0);
+    const stv = staffState(s); let p = 0; s._unpaid = unpaid; // bc2: уход только через обиду и признаки
     if(s.legendId) p *= 0.4;
     if(!s.notice && chance(p)){
       const why = unpaid ? 'money' : s.fatigue>75 ? 'burn' : s.mood<35 ? pick(['money','burn','conflict']) : pick(['life','odd','money','odd']);
@@ -12588,6 +12588,320 @@ window.__bc2pathShares = () => { try{ return pathShares(); }catch(e){ return {so
 const _finishJobP = finishJob;
 finishJob = function(id, j){ const g = j && j.g; const out = _finishJobP.apply(this, arguments);
   try{ const p = pathShares(); if(g && p.soul > 0.4 && chance(p.soul*0.25)){ const t = RI(3, 12)*10; income(t, 'tips', 'Чаевые от своих'); if(id===S.active) flyMoney(g.x, g.y-g.h-8, t); } }catch(e){} return out; };
+})();
+
+/* ================= BC2 ПЕРСОНАЛ: уход с признаками, быстрые решения, сцены с гостями, характер кофейни ================= */
+(function(){
+const R0 = () => rt('main');
+const posOf = s => { const r = R0(); return r && r.staff[s.id]; };
+const sayS = (s, t, ms) => { const p = posOf(s); if(p && p.x < 330 && S.active==='main') try{ bubble2(0, 0, fem(t, s), ms||2600, p); }catch(e){} };
+const toastS = (s, t) => toast(fem(t, s));
+const sx = (s, m, f) => he(s, m, f);
+const FEM = {'поправил':'поправила','начал':'начала','узнал':'узнала','сообщил':'сообщила','разговорился':'разговорилась','принял':'приняла','завёл':'завела','отодвинул':'отодвинула','объявил':'объявила','рявкнул':'рявкнула','похвалил':'похвалила','предложил':'предложила','пришёл':'пришла','какой-то':'какая-то','такой':'такая','Видел':'Видела','видел':'видела','шёлковый':'шёлковая','стал':'стала','порвал':'порвала','уехал':'уехала','остался':'осталась','стучал':'стучала','Зашёл':'Зашла','перебрал':'перебрала','уснул':'уснула','ушёл':'ушла','поступил':'поступила','устал':'устала','думал':'думала','посчитал':'посчитала','обновил':'обновила','Понял':'Поняла','понял':'поняла','запомнил':'запомнила','спал':'спала','слышал':'слышала','готов':'готова','Ты убил':'Ты убил','Оттащить его':'Оттащить её'};
+const fem = (t, s) => !s || s.sex!=='f' ? t : t.replace(/[А-Яа-яЁё-]+/g, w => FEM[w] || w);
+const fill = (t, s, x) => fem(t.replace(/\{s\}/g, s ? s.name : '').replace(/\{x\}/g, x || 'кое-кто'), s);
+const team = () => S.staff.filter(s=>!s.isYou);
+const pathNow = () => { if(S.path) return S.path; try{ const p = pathShares(); const k = Object.keys(p).sort((a,b)=>p[b]-p[a])[0]; return p[k] > 0.42 ? k : null; }catch(e){ return null; } };
+
+/* ---------- всплывашки по очереди ---------- */
+const POPQ = [];
+function pop(o){ POPQ.push(o); if(!document.getElementById('gAct')) nextPop(); }
+function nextPop(){
+  const o = POPQ.shift(); if(!o) return;
+  const d = document.createElement('div'); d.id = 'gAct';
+  d.innerHTML = `<div class="in"><div class="tg">${esc(o.tag||'')}</div><h3>${esc(o.title)}</h3><p>${esc(o.text)}</p><div class="op" ${o.grid?'style="display:grid;grid-template-columns:1fr 1fr;gap:6px"':''}></div></div>`;
+  let done = false; const close = () => { if(done) return; done = true; d.remove(); setTimeout(nextPop, 250); };
+  o.opts.forEach(([t, f, sub])=>{ const b = document.createElement('button'); b.innerHTML = esc(t) + (sub ? `<div style="font:500 11px system-ui;opacity:.7;margin-top:2px">${esc(sub)}</div>` : ''); if(o.grid) b.style.padding = '9px 8px';
+    b.onclick = () => { close(); try{ sfx('tap'); }catch(e){} try{ f(); }catch(e){ console.error(e); } }; d.querySelector('.op').appendChild(b); });
+  d.onclick = e => { if(e.target === d){ close(); if(o.dismiss) try{ o.dismiss(); }catch(err){} } };
+  document.body.appendChild(d);
+}
+const busyPop = () => !!document.getElementById('gAct') || POPQ.length > 0;
+const gamble = (p, win, lose) => chance(p) ? win() : lose();
+
+/* ================= 1. УХОД: обида копится, признаки, разговоры, заявление ================= */
+const WHY = {
+  money:  {n:'деньги', clue:['Видел, сколько курьеры получают? Я видел','Интересно, а на кассе в «Кофе Кофе» сколько платят...','Аренда опять подорожала. Опять','Я посчитал, сколько стоит мой час. Лучше бы не считал'], fix:['raise','bonus']},
+  burn:   {n:'выгорание', clue:['Мне снится кофемашина. Она кричит','Я не помню, когда у меня был выходной. А, никогда','Я устал не телом. Душой','Если ещё раз услышу «а можно на овсяном» — я лягу на пол'], fix:['rest','heart']},
+  conflict:{n:'конфликт с {x}', clue:['Если {x} ещё раз тронет мой питчер — я за себя не отвечаю','Не ставь меня больше с {x}. Пожалуйста','Есть люди, с которыми не дышится. Не буду показывать пальцем на {x}'], fix:['split','heart']},
+  boss:   {n:'то, как ты с ним обращаешься', clue:['Можно со мной разговаривать без крика? Нет? Понял','Я не робот. Хотя иногда хочется','У меня от твоего голоса глаз дёргается. Серьёзно'], fix:['sorry','bonus']},
+  bored:  {n:'скука', clue:['Каждый день одно и то же. Капучино, капучино, капучино','Я тут уже всё умею. Скучно','Хочу чему-то научиться. Но тут не научат'], fix:['train','trust']},
+  life:   {n:'жизнь вне работы', clue:['Я поступил на вечернее. Не знаю, как совмещать','Дома сейчас... сложно','Я разрываюсь между работой и всем остальным'], fix:['flex','heart']},
+  poach:  {n:'оффер от «Кофе Кофе»', clue:['Мне тут позвонили из «Кофе Кофе». Просто позвонили','Говорят, у конкурентов бесплатные обеды','У них там форма красивая. И зарплата тоже'], fix:['counter','promote']}
+};
+const SIGN1 = ['Я тут думаю о будущем...','*тяжело вздыхает*','Ничего. Всё нормально. Правда','А трудовая у тебя или у меня?'];
+const SIGN2 = ['*листает вакансии*','Алло? Да, могу на собеседование в четверг','Я просто резюме обновил. Просто так','*фотографирует свою трудовую*'];
+const partnerOf = s => { let best = null, v = 0; for(const k in (S.tension||{})){ const [a, b] = k.split('_'); if(a!==s.id && b!==s.id) continue; const o = a===s.id ? b : a; if(S.tension[k] > v){ v = S.tension[k]; best = o; } } const st = best && S.staff.find(x=>x.id===best); return v >= 30 && st ? st : null; };
+function pickWhy(s){
+  if(s._unpaid) return 'money';
+  if(s.fatigue > 70) return 'burn';
+  if(partnerOf(s)) return 'conflict';
+  if((s.harsh||0) >= 2.5 && pathNow()!=='chaos') return 'boss';
+  const w = {money:3, burn:1, bored:(s.lvl||1) >= 4 ? 3 : 1, life:2, poach:S.level >= 4 ? 2 : 0.5};
+  let x = Math.random() * Object.values(w).reduce((a,b)=>a+b, 0); for(const k in w){ x -= w[k]; if(x < 0) return k; } return 'money';
+}
+function startLeave(s){
+  const why = pickWhy(s); const pt = why==='conflict' ? partnerOf(s) : null;
+  s.leave = {why, x:pt ? pt.name : null, xid:pt ? pt.id : null, stage:1, prog:0, tried:[], moved:-1, asked:-1};
+  if(s.today==='work') setTimeout(()=>toastS(s, s.name+' сегодня какой-то не такой. Присмотрись'), 4000);
+}
+function clueOf(s){ const L = s.leave; return fill(pick(WHY[L.why].clue), s, L.x); }
+
+// обида копится каждый день
+const FIT = {
+  pathos:{good:['bore','genius','workaholic'], bad:['drinker','smoker','blogger','sleepy','lover']},
+  chaos: {good:['drinker','smoker','talker','lover','blogger'], bad:['bore','workaholic','genius']},
+  soul:  {good:['talker','philo','lover'], bad:['genius','bore']}
+};
+function fitOf(s){ const p = pathNow(); if(!p || !FIT[p]) return 0; return FIT[p].good.includes(s.quirk) ? 1 : FIT[p].bad.includes(s.quirk) ? -1 : 0; }
+function dayGrudge(){
+  const path = pathNow();
+  for(const s of team()){
+    if(s.notice) continue;
+    let d = 0; const st = staffState(s);
+    d += st < 35 ? 10 : st < 50 ? 4 : st > 75 ? -7 : -2;
+    if(s._unpaid) d += 30;
+    d += fitOf(s) < 0 ? 5 : fitOf(s) > 0 ? -3 : 0;
+    if(path==='chaos') d -= 3;
+    if(path==='soul' && s.refused) d += 6;
+    if(s.flex) d -= 2;
+    if(d > 0 && s.legendId) d *= 0.7;
+    s.grudge = clamp((s.grudge||0) + d, 0, 100); s.harsh = Math.max(0, (s.harsh||0) - 0.5); s.refused = 0;
+    if(s.saboteur && chance(0.35)){ const loss = RI(15, 40)*100; spend(loss, 'other', 'Касса не сошлась'); addFault(s, pick(['rude','eat','mistake'])); }
+    if(!s.leave){ if(s.grudge >= 60) startLeave(s); continue; }
+    const L = s.leave; L.stage++;
+    if(L.stage >= (s.legendId ? 4 : 3)) L.letter = true;
+  }
+}
+// признаки на смене
+let signT = 30;
+function signTick(dt){
+  if(!S.isOpen || S.active!=='main') return; signT -= dt; if(signT > 0) return; signT = R(30, 55);
+  const list = workingStaff('main').filter(s=>s.leave && !s.isYou); if(!list.length) return; const s = pick(list), L = s.leave;
+  if(L.letter) return showLetter(s);
+  if(chance(0.45)) sayS(s, clueOf(s)); else sayS(s, pick(L.stage >= 2 ? SIGN2 : SIGN1));
+  if(L.stage >= 2 && !s.distract && chance(0.35)){ s.distract = {kind:'phone', until:Date.now() + 30000}; structDirty = true; }
+}
+const _staffSpeedL = staffSpeed;
+staffSpeed = function(s){ let v = _staffSpeedL.apply(this, arguments); try{ if(s.leave) v *= s.leave.stage >= 2 ? 0.85 : 0.92; if(s.flex) v *= 0.93; if(s.notice && s.halfway) v *= 0.6; }catch(e){} return v; };
+
+// ходы удержания
+const MOVES = {
+  raise:  {t:'Прибавка +15%', d:'Навсегда', go:s=>{ s.rateMul = (s.rateMul||1)*1.15; }},
+  bonus:  {t:'Премия 5 000 ₽', d:'Разово', go:s=>{ spend(5000, 'other', 'Премия: '+s.name); }},
+  rest:   {t:'Два выходных', d:'Сегодня и завтра без него', go:s=>{ s.vacation = S.day + 2; s.today = 'off'; s.fatigue = Math.max(0, s.fatigue - 70); structDirty = true; }},
+  heart:  {t:'Поговорить по душам', d:'Без денег, но долго', go:s=>{ s.mood = clamp(s.mood + 6, 0, 100); meter('soul', 1); }},
+  split:  {t:'Развести по сменам', d:'С тем, с кем не ладит', go:s=>{ const L = s.leave; if(L.xid) S.tension[tKey(s.id, L.xid)] = 0; }},
+  sorry:  {t:'Извиниться за крики', d:'Потом не срываться', go:s=>{ s.sorryDay = S.day; }},
+  train:  {t:'Курсы — 12 000 ₽', d:'Научится новому', go:s=>{ spend(12000, 'other', 'Курсы: '+s.name); s.lvl = (s.lvl||1) + 1; }},
+  trust:  {t:'Доверить ключи', d:'Открывать смену самому', go:s=>{ s.trust = 1; }},
+  flex:   {t:'Гибкий график', d:'Будет чуть медленнее', go:s=>{ s.flex = 1; }},
+  counter:{t:'Перебить оффер +30%', d:'Навсегда', go:s=>{ s.rateMul = (s.rateMul||1)*1.3; }},
+  promote:{t:'Пообещать повышение', d:'Через 10 дней надо выполнить', go:s=>{ s.promise = S.day + 10; s.promiseRank = Math.min(3, s.rank + 1); }}
+};
+const RIGHT = ['Ну... это приятно. Посмотрим','Хм. Об этом я и думал','Ладно, это уже разговор','Вот. Вот этого не хватало'];
+const WRONG = ['Ты вообще меня слышишь?','Ты не понял. Совсем не понял','Спасибо, конечно. Но дело не в этом','Это не то. Ладно, проехали'];
+function tryMove(s, k){
+  const L = s.leave; if(!L) return;
+  MOVES[k].go(s); L.moved = S.day;
+  if(WHY[L.why].fix.includes(k) && !L.tried.includes(k)){ L.tried.push(k); L.prog++; s.grudge = Math.max(0, s.grudge - 15);
+    if(L.prog >= 2){ s.leave = null; s.grudge = 15; s.mood = clamp(s.mood + 20, 0, 100); S.c.kept = (S.c.kept||0) + 1; sayS(s, pick(['Ладно. Остаюсь. Но я запомнил, что ты услышал','Хорошо. Я остаюсь','Окей. Попробуем ещё'])); toast(s.name+' остаётся. Причина была: '+fill(WHY[L.why].n, s, L.x)); return; }
+    sayS(s, pick(RIGHT)); toast('Попал. '+s.name+' оттаивает. Нужен ещё один верный шаг, но не сегодня'); }
+  else { L.tried.push(k); L.prog = Math.max(0, L.prog - 1); s.grudge = clamp(s.grudge + 8, 0, 100); sayS(s, pick(WRONG)); toastS(s, 'Мимо. '+s.name+' стал ещё дальше'); }
+}
+function talkMenu(s){
+  const L = s.leave; const today = L.moved === S.day;
+  const opts = [];
+  if(L.asked !== S.day) opts.push(['Спросить, что случилось', ()=>{ L.asked = S.day; const clear = pathNow()==='soul' || chance(0.65); const line = clear ? clueOf(s) : pick(['Всё нормально. Правда','Да ничего. Отстань','Сам не знаю']); sayS(s, line, 3200); pop({tag:'РАЗГОВОР', title:s.name+':', text:'«'+line+'»', opts:[['Понятно', ()=>{}]]}); }, 'Бесплатно, раз в день']);
+  if(today) return pop({tag:'РАЗГОВОР', title:s.name+' пока не готов говорить', text:'Сегодня ты уже сделал шаг. Дави — будет хуже. Приходи завтра.', opts:opts.concat([['Ладно', ()=>{}]])});
+  for(const k in MOVES){ if(k==='split' && !L.xid) continue; if(L.tried.includes(k)) continue; opts.push([MOVES[k].t, ()=>tryMove(s, k), MOVES[k].d]); }
+  opts.push(['Пригрозить плохой рекомендацией', ()=>{ s.leave = null; s.grudge = 70; s.saboteur = 1; s.mood = clamp(s.mood - 25, 0, 100); meter('pathos', 1); sayS(s, 'Понял. Остаюсь. *улыбается очень нехорошо*'); toastS(s, s.name+' остался. Касса теперь иногда не сходится. Совпадение?'); }, 'Останется. Но запомнит']);
+  pop({tag:'УДЕРЖАТЬ', title:s.name+': как удержать?', text:'Один шаг в день. Нужно два верных, разными способами. Не угадаешь — станет хуже. Сначала узнай, в чём дело.', grid:true, opts});
+}
+function leaveNow(s, slam){
+  if(slam){ meter('chaos', 5); repAdd(-0.05); S.reviews = S.reviews || []; S.reviews.unshift({id:S.uid++, day:S.day, stars:1, author:s.name+' (бывший сотрудник)', text:pick(['Работодатель — тиран. Бегите','Платят мало, орут много. Кофе, кстати, так себе','Ушёл посреди смены и ни о чём не жалею']), reply:null}); toast(s.name+' '+sx(s,'снял фартук, бросил его на стойку и ушёл посреди смены','сняла фартук, бросила его на стойку и ушла посреди смены')+'. И оставил отзыв'); }
+  else toast(s.name+' '+sx(s,'забрал вещи и ушёл','забрала вещи и ушла'));
+  removeStaff(s.id); S.c.quits = (S.c.quits||0) + 1; structDirty = true;
+}
+function showLetter(s){
+  const L = s.leave; if(!L || L.shown === S.day || busyPop()) return; L.shown = S.day;
+  const opts = [];
+  for(const k in MOVES){ if(k==='split' && !L.xid) continue; if(L.tried.includes(k) && !WHY[L.why].fix.includes(k)) continue; opts.push([MOVES[k].t, ()=>{ MOVES[k].go(s);
+    const ok = WHY[L.why].fix.includes(k) && chance((s.legendId ? 0.4 : 0.55) + (L.prog ? 0.2 : 0));
+    if(ok){ s.leave = null; s.grudge = 25; s.mood = clamp(s.mood + 15, 0, 100); S.c.kept = (S.c.kept||0) + 1; sayS(s, 'Ладно. Порву заявление. Последний раз'); toastS(s, s.name+' порвал заявление. В последний момент'); }
+    else leaveNow(s, s.grudge >= 90); }, MOVES[k].d]); }
+  opts.push(['Подписать', ()=>leaveNow(s, false)]);
+  opts.push(['Пусть отработает три дня', ()=>{ s.notice = S.day + 3; s.halfway = 1; s.leave = null; toast(s.name+' будет работать ещё три дня. Вполсилы и с лицом'); }]);
+  pop({tag:'ЗАЯВЛЕНИЕ', title:s.name+' кладёт заявление на стойку', text:L.prog ? 'Ты почти до него достучался. Последний шанс — один шаг.' : 'Признаки были, ты их не услышал. Последний шанс — один шаг, и он должен попасть в точку.', grid:true, opts, dismiss:()=>{ L.shown = -1; }});
+}
+// крики копят обиду
+const _punishL = punish;
+punish = function(s, mode){ const out = _punishL.apply(this, arguments); try{ if(mode==='hit' || mode==='fine'){ s.harsh = (s.harsh||0) + 1; s.grudge = clamp((s.grudge||0) + (mode==='hit' ? 8 : 5), 0, 100);
+  if(s.sorryDay && S.day - s.sorryDay <= 3 && mode==='hit'){ s.sorryDay = 0; s.grudge = 100; if(!s.leave) startLeave(s); s.leave.letter = true; s.leave.why = 'boss'; setTimeout(()=>{ sayS(s, 'Ты же извинялся. Три дня назад'); showLetter(s); }, 1500); } } }catch(e){} return out; };
+
+/* ================= 2. ТАП ПО СОТРУДНИКУ: быстрые решения прямо в зале ================= */
+const harsh = (s, g) => { s.harsh = (s.harsh||0) + 0.5; s.grudge = clamp((s.grudge||0) + g, 0, 100); };
+function contagion(s, kind){ if(!chance(0.35)) return; const o = workingStaff('main').find(x=>!x.isYou && x!==s && !x.distract); if(!o) return; o.distract = {kind, until:Date.now() + 25000}; setTimeout(()=>sayS(o, pick(['А ему можно, значит?','Я тоже тогда пять минут','Ну раз все сидят...'])), 800); structDirty = true; }
+const backToWork = s => { s.distract = null; structDirty = true; };
+function distractMenu(s){
+  const k = s.distract.kind, nm = s.name, card = ['Открыть карточку', ()=>queueModal({kind:'staff', sid:s.id}, true)];
+  const D = {
+    phone:{title:nm+' в телефоне', text:'Очередь стоит. '+nm+' листает ленту и иногда хихикает.', o:[
+      ['Забрать телефон', ()=>{ backToWork(s); harsh(s, 4); s.mood = clamp(s.mood-8,0,100); if(s.quirk==='blogger' && chance(0.4)){ sayS(s, 'Я это в сторис выложу. «Мой босс — диктатор»'); if(chance(0.5)){ repAdd(-0.05); toast('Сторис про босса-диктатора набрала просмотры. Рейтинг −0,05'); } } else sayS(s, pick(['Ну и ладно','Верни потом','Я вообще-то маме писал'])); }],
+      ['Крикнуть через весь зал', ()=>{ backToWork(s); harsh(s, 6); meter('pathos', 1); qShake(); sayS(s, pick(['Да иду я, иду!','Чего орать-то'])); }],
+      ['Пусть досидит', ()=>{ s.mood = clamp(s.mood+3,0,100); contagion(s, 'phone'); }]]},
+    sleep:{title:nm+' спит за стойкой', text:'Прямо стоя. С открытыми глазами. Гости машут рукой перед лицом.', o:[
+      ['Разбудить и налить эспрессо', ()=>{ backToWork(s); income(-120); s.fatigue = Math.max(0, s.fatigue-15); sayS(s, 'Я не спал. Я моргал. Долго'); }, '−120 ₽'],
+      ['Облить водой', ()=>{ backToWork(s); harsh(s, 10); s.mood = clamp(s.mood-15,0,100); const p = posOf(s); if(p){ const r = R0(); r.mess = r.mess||[]; r.mess.push({kind:'spill', x:p.x, y:p.y+4, t:0}); } meter('chaos', 1); sayS(s, 'А-А-А! Ты больной?!'); }, 'Мгновенно, но он запомнит'],
+      ['Отправить домой', ()=>{ s.distract = null; s.away = true; s.awayUntil = absNow() + 240; s.fatigue = 0; structDirty = true; toastS(s, nm+' уехал отсыпаться. Смена без него'); }]]},
+    smoke:{title:nm+' на перекуре', text:'Третий за час. Очередь растёт, '+nm+' стоит у чёрного входа и смотрит в небо.', o:[
+      ['Позвать обратно', ()=>{ s.distract.until = Date.now() + 8000; sayS(s, 'Докурю и приду'); }, 'Придёт через пару секунд'],
+      ['Закрыть дверь изнутри', ()=>{ backToWork(s); harsh(s, 12); s.mood = clamp(s.mood-20,0,100); meter('chaos', 1); toastS(s, nm+' стучал в дверь пять минут. Зашёл через главный вход под аплодисменты очереди'); }],
+      ['Сигарету ему за счёт заведения', ()=>{ s.mood = clamp(s.mood+12,0,100); s.grudge = Math.max(0, (s.grudge||0)-5); meter('soul', 0.5); contagion(s, 'smoke'); sayS(s, 'Вот это начальник!'); }]]},
+    chat:{title:nm+' болтает с гостем', text:'Уже десять минут. Про сериалы, бывших и знаки зодиака.', o:[
+      ['Разогнать', ()=>{ backToWork(s); harsh(s, 3); sayS(s, 'Ладно, потом договорим'); }],
+      ['Пусть болтает', ()=>{ s.mood = clamp(s.mood+4,0,100); if(chance(0.4)){ repAdd(0.03); toast('Гость в восторге от общения. Рейтинг +0,03'); } }],
+      ['Позвать гостя на кассу', ()=>{ backToWork(s); income(RI(2,5)*100); sayS(s, 'О, а он ещё и закажет'); }]]}
+  }[k];
+  if(!D) return false;
+  pop({tag:'СОТРУДНИК', title:D.title, text:D.text, opts:D.o.concat([card])}); return true;
+}
+function qShake(){ try{ const r = R0(); r.queue.forEach(g=>{ g.wait = Math.max(0, g.wait - 2); }); }catch(e){} }
+function dressMenu(s){
+  pop({tag:'ДРЕСС-КОД', title:s.name+' '+(s.dress||'в шлёпках'), text:'Пафосная кофейня, а у тебя за стойкой вот это. Гости фотографируют.', opts:[
+    ['Отправить переодеться', ()=>{ s.dress = null; s.away = true; s.awayUntil = absNow() + 20; s.mood = clamp(s.mood-5,0,100); structDirty = true; sayS(s, 'Да господи, сейчас'); }, 'Минут двадцать без него'],
+    ['Штраф', ()=>{ s.dress = null; toast(punish(s, 'fine')); }],
+    ['Не заметить', ()=>{ s.dressOk = S.day; }],
+    ['Открыть карточку', ()=>queueModal({kind:'staff', sid:s.id}, true)]]});
+}
+function leaveMenu(s){
+  pop({tag:'ДУМАЕТ УЙТИ', title:fem(s.name+' какой-то не такой', s), text:'Вздыхает, отвечает односложно'+(s.leave.stage>=2?', на перерыве листает вакансии':'')+'. Если ничего не сделать, скоро положит заявление.', opts:[
+    ['Поговорить о будущем', ()=>talkMenu(s)], ['Открыть карточку', ()=>queueModal({kind:'staff', sid:s.id}, true)]]});
+}
+window.addEventListener('pointerdown', e => {
+  if(e.target !== cv || !S || sheet || S.active!=='main' || e.pointerId===99) return;
+  const b = cv.getBoundingClientRect(); const x = OX + (e.clientX-b.left)/b.width*VW, y = (e.clientY-b.top)/b.height*H; const r = R0(); if(!r) return;
+  for(const s of workingStaff('main')){ if(s.isYou) continue; const p = r.staff[s.id]; if(!p || p.x > W+4) continue;
+    if(x > p.x-14 && x < p.x+14 && y > p.y-62 && y < p.y+4){
+      let ok = false;
+      if(s.distract) ok = distractMenu(s);
+      else if(s.dress && s.dressOk !== S.day){ dressMenu(s); ok = true; }
+      else if(s.leave){ if(s.leave.letter){ s.leave.shown = -1; showLetter(s); } else leaveMenu(s); ok = true; }
+      if(ok){ e.stopImmediatePropagation(); e.preventDefault(); } return; }
+  }
+}, true);
+
+/* ================= 3. СЦЕНЫ: характер сотрудника × особый гость ================= */
+const leaveG = g => { const r = R0(); r.queue = r.queue.filter(x=>x!==g); r.pickup = r.pickup.filter(x=>x!==g); r.pickup.forEach((x,i)=>x.pi=i); r.jobs = r.jobs.filter(j=>j.g!==g); if(g.seat!=null && r.seats[g.seat]===g) r.seats[g.seat] = null; g.state = 'leave'; g.hidden = false; };
+const gsay = (g, t) => { try{ bubble2(0, 0, t, 2600, g); }catch(e){} };
+const busy = (s, kind, sec) => { s.distract = {kind, until:Date.now() + sec*1000}; structDirty = true; };
+const traffic = (m, h, l) => { try{ addMod('traffic', m, h, l); }catch(e){} };
+const SCENES = [
+  {q:'bore', a:'karen', t:'Душнила против скандалистки', x:'{s} поправил очки и начал объяснять ей, почему пенка физически не может быть «грустной». С графиками.', o:(s,g)=>[
+    ['Пусть добьёт её фактами', ()=>gamble(0.5, ()=>{ leaveG(g); meter('pathos', 2); s.mood = clamp(s.mood+12,0,100); gsay(g, 'Я... я подумаю над своим поведением'); toast('Скандалистка ушла, извиняясь. Очередь аплодирует '+s.name); }, ()=>{ meter('chaos', 4); repAdd(-0.06); gsay(g, 'ОН МЕНЯ ЕЩЁ И УЧИТ?!'); toast('Стало только хуже. Теперь орут оба'); })],
+    ['Оттащить', ()=>{ s.mood = clamp(s.mood-6,0,100); sayS(s, 'Я не закончил про пенку'); }]]},
+  {q:'bore', a:'critic', t:'Душнила спорит с критиком', x:'{s} узнал критика и сообщил ему, что тот неправильно понимает степень обжарки. Громко.', o:(s,g)=>[
+    ['Пусть спорят', ()=>gamble(0.4, ()=>{ repAdd(0.25); toast('Критик впечатлён: «Наконец-то бариста, который разбирается». Рейтинг +0,25'); }, ()=>{ repAdd(-0.25); toast('Критик записал: «персонал считает себя умнее гостей». Рейтинг −0,25'); })],
+    ['Заткнуть и извиниться', ()=>{ s.mood = clamp(s.mood-10,0,100); harsh(s, 4); }]]},
+  {q:'talker', a:'babka', t:'Болтун и бабушка', x:'{s} разговорился с бабушкой. Про внуков, давление и цены на гречку. Мелочь она уже не считает.', o:(s,g)=>[
+    ['Пусть болтают', ()=>{ g.kind = 'fast'; meter('soul', 1); busy(s, 'chat', 25); gsay(g, 'Какой хороший мальчик'); }],
+    ['Вернуть к работе', ()=>{}]]},
+  {q:'blogger', a:'blogger', t:'Тиктокер узнал блогера', x:'{s} предлагает снять коллаб прямо за стойкой. Блогер уже включил кольцевую лампу.', o:(s,g)=>[
+    ['Снимаем!', ()=>{ busy(s, 'phone', 30); gamble(0.6, ()=>{ traffic(1.3, 6, 'Коллаб с блогером: гостей +30%'); g.viral = 1; toast('Коллаб залетел. Гостей +30% на полдня'); }, ()=>{ g.viral = 1; repAdd(-0.2); toast('В кадр попала липкая стойка и бариста, который ковыряет в носу. Рейтинг −0,2'); }); }],
+    ['Работать, а не снимать', ()=>{ s.mood = clamp(s.mood-10,0,100); harsh(s, 4); sayS(s, 'Ты убиваешь мой контент'); }]]},
+  {q:'lover', a:'star', t:'Строит глазки звезде', x:'{s} подаёт звезде кофе с сердечком, подмигивает и пишет свой номер на стаканчике.', o:(s,g)=>[
+    ['Пусть очаровывает', ()=>gamble(0.5, ()=>{ traffic(1.35, 6, 'Звезда: «бариста — огонь». Гостей +35%'); toast('Звезда выложила сторис: «бариста — огонь». Гостей +35%'); }, ()=>{ repAdd(-0.25); meter('chaos', 3); toast('Звезда выложила сторис: «бариста клеился, жуть». Рейтинг −0,25'); })],
+    ['Оттащить за фартук', ()=>{ s.mood = clamp(s.mood-6,0,100); sayS(s, 'Это была любовь!'); }]]},
+  {q:'lover', a:'critic', t:'Флиртует с критиком', x:'{s} принял критика за симпатичного гостя и пытается взять у него номер.', o:(s,g)=>[
+    ['Пусть', ()=>gamble(0.35, ()=>{ repAdd(0.2); toast('Критику польстило. В обзоре: «тёплый персонал». Рейтинг +0,2'); }, ()=>{ repAdd(-0.2); toast('В обзоре: «бариста флиртует вместо работы». Рейтинг −0,2'); })],
+    ['Спасти ситуацию', ()=>{ s.mood = clamp(s.mood-5,0,100); }]]},
+  {q:'drinker', a:'drunk', t:'Нашли друг друга', x:'{s} и пьяный гость нашли общий язык. Пьяный достал фляжку и предлагает «за знакомство».', o:(s,g)=>[
+    ['Выгнать гостя', ()=>{ leaveG(g); s.mood = clamp(s.mood-5,0,100); sayS(s, 'Эх. Хороший был мужик'); }],
+    ['Не заметить', ()=>{ meter('chaos', 3); setTimeout(()=>{ if(S.staff.includes(s)){ busy(s, 'sleep', 60); toastS(s, s.name+' «за знакомство» перебрал и уснул на мешках с зерном'); } }, 20000); }]]},
+  {q:'philo', a:'laptop', t:'Философ и ноутбучник', x:'{s} завёл с ноутбучником разговор о смысле жизни. Тот закрыл ноутбук. Впервые за шесть часов.', o:(s,g)=>[
+    ['Пусть говорят', ()=>{ busy(s, 'chat', 30); gamble(0.5, ()=>{ income(700); flyMoney(g.x, g.y-g.h, 700); g.sit = 10; toast('Ноутбучник прозрел, заказал на 700 ₽ и пошёл менять жизнь'); }, ()=>{ g.sit = 900; toast('Ноутбучник решил, что смысл жизни — сидеть здесь. Навсегда'); }); }],
+    ['Вернуть к работе', ()=>{}]]},
+  {q:'smoker', a:'courier', t:'Перекур с курьером', x:'Курьер и {s} вышли покурить. Пять рафов стоят на стойке и остывают.', o:(s,g)=>[
+    ['Загнать обоих обратно', ()=>{ harsh(s, 3); meter('pathos', 1); gsay(g, 'Ладно, ладно'); }],
+    ['Ладно, пять минут', ()=>{ busy(s, 'smoke', 30); g.patience += 30; meter('chaos', 1); }]]},
+  {q:'thief', a:'free', t:'Кормит халявщика', x:'{s} тайком выносит халявщику десерты со склада. «Ну он же голодный».', o:(s,g)=>[
+    ['Пусть, жалко парня', ()=>{ try{ if(stockQty('desserts') > 0) takeStock({desserts:Math.min(2, stockQty('desserts'))}); }catch(e){} meter('soul', 1); g.freeSit = false; gsay(g, 'Я буду к вам ходить! И даже платить. Иногда'); }],
+    ['Прекратить', ()=>{ s.mood = clamp(s.mood-5,0,100); }]]},
+  {q:'genius', a:'critic', t:'Гений узнал критика', x:'{s} отодвинул всех и объявил, что сейчас сделает «напиток всей жизни». Очередь ждёт.', o:(s,g)=>[
+    ['Пусть творит', ()=>gamble(0.5, ()=>{ repAdd(0.3); toast('Критик плакал. Рейтинг +0,3'); }, ()=>{ s.away = true; s.awayUntil = absNow()+90; repAdd(-0.15); toast('Шедевр не удался. '+s.name+' в слезах ушёл в подсобку. Критик морщится'); })],
+    ['Просто нормальный капучино', ()=>{ s.mood = clamp(s.mood-12,0,100); harsh(s, 5); sayS(s, 'Ты убил искусство'); }]]},
+  {q:'workaholic', a:'cutter', t:'Трудоголик и наглец', x:'{s} рявкнул на того, кто лезет без очереди: «В КОНЕЦ!» Весь зал замер.', o:(s,g)=>[
+    ['Поддержать', ()=>{ const r = R0(); const i = r.queue.indexOf(g); if(i >= 0){ r.queue.splice(i,1); r.queue.push(g); } g.arch = null; meter('pathos', 1); gsay(g, 'Да понял я'); }],
+    ['Извиниться перед гостем', ()=>{ meter('soul', 0.5); s.mood = clamp(s.mood-6,0,100); }]]},
+  {q:'sleepy', a:'office', t:'Соня и офисный заказ', x:'{s} принимает заказ на шесть капучино и засыпает на четвёртом. Офис смотрит.', o:(s,g)=>[
+    ['Разбудить', ()=>{ g.patience += 10; sayS(s, 'Я тут. Я всё слышал. Сколько, говорите?'); }],
+    ['Принять заказ самому', ()=>{ busy(s, 'sleep', 30); income(300); toast('Принял сам. Офис оставил чаевые из жалости'); }]]},
+  {q:'talker', a:'karen', t:'Болтун заболтал скандалистку', x:'{s} похвалил её сумку. Она растерялась. Скандал под угрозой.', o:(s,g)=>[
+    ['Продолжай!', ()=>gamble(0.6, ()=>{ g.kind = 'norm'; meter('soul', 1); gsay(g, 'Ну... спасибо. Это Италия'); }, ()=>{ gsay(g, 'Не заговаривайте мне зубы!'); meter('chaos', 2); })],
+    ['Не надо', ()=>{}]]},
+  {q:'drinker', a:'ninja', t:'Что-то не так', x:'{s} предложил «вон тому серьёзному мужчине в очереди» по пятьдесят за счёт заведения.', o:(s,g)=>[
+    ['Остановить', ()=>{ harsh(s, 3); }],
+    ['Поздно', ()=>{ spend(10000, 'fines', 'Алкоголь на смене'); S.c.fines = (S.c.fines||0) + 1; toast('Мужчина оказался из санэпидстанции. Штраф 10 000 ₽ за алкоголь на смене'); }]]}
+];
+let sceneT = 8;
+function sceneTick(dt){
+  if(!S.isOpen || S.active!=='main' || busyPop()) return; sceneT -= dt; if(sceneT > 0) return; sceneT = R(6, 12);
+  const r = R0(); const staff = workingStaff('main').filter(s=>!s.isYou && !s.distract && s.quirk && s.quirk!=='none');
+  if(!staff.length) return;
+  for(const g of r.guests){ if(!g.arch || g.scene || g.state==='leave' || g.hidden) continue;
+    for(const sc of SCENES){ if(sc.a !== g.arch) continue; const s = staff.find(x=>x.quirk===sc.q); if(!s) continue; if(!chance(0.5)){ g.scene = 1; break; }
+      g.scene = 1; const o = sc.o(s, g); pop({tag:'СЦЕНА', title:sc.t, text:fill(sc.x, s), opts:o, dismiss:o[o.length-1][1]}); return; }
+  }
+}
+
+/* ================= 4. ХАРАКТЕР КОФЕЙНИ меняет персонал ================= */
+const DRESS = ['в шлёпках','в футболке «Я люблю пиво»','в пижаме','в трениках с лампасами','в шапке-ушанке','в футболке конкурентов'];
+const ASKS = [
+  {t:'{s}: «Можно я сегодня уйду пораньше? У дочки утренник»', yes:['Отпустить', s=>{ s.away = true; s.awayUntil = absNow() + 180; s.mood = clamp(s.mood+15,0,100); s.grudge = Math.max(0,(s.grudge||0)-10); }]},
+  {t:'{s}: «Можно аванс пять тысяч? До зарплаты не дотягиваю»', yes:['Дать 5 000 ₽', s=>{ spend(5000, 'other', 'Аванс: '+s.name); s.mood = clamp(s.mood+12,0,100); s.grudge = Math.max(0,(s.grudge||0)-10); }]},
+  {t:'{s}: «Можно я приведу собаку? Она тихая. Почти»', yes:['Пусть приводит', s=>{ meter('soul', 1); s.mood = clamp(s.mood+10,0,100); traffic(1.1, 6, 'Собака в кофейне: гостей +10%'); setTimeout(()=>{ try{ const r = R0(); r.mess = r.mess||[]; r.mess.push({kind:'spill', x:R(80,220), y:R(330,430), t:0}); toast('Собака «почти тихая» опрокинула чей-то латте'); }catch(e){} }, 60000); }]},
+  {t:'{s}: «Можно я заберу домой десерты, которые не продались?»', yes:['Забирай', s=>{ try{ const n = stockQty('desserts'); if(n) takeStock({desserts:Math.min(n, 4)}); }catch(e){} s.mood = clamp(s.mood+10,0,100); }]},
+  {t:'{s}: «Можно я поставлю свою музыку? Тебе понравится»', yes:['Ставь', s=>{ s.mood = clamp(s.mood+8,0,100); gamble(0.5, ()=>{ repAdd(0.04); toast('Гостям зашло. Кто-то спросил название трека'); }, ()=>{ traffic(0.9, 3, 'Странная музыка: гостей −10%'); toast('Это был нойз-рок. Гости уходят быстрее'); }); }]},
+  {t:'{s}: «Можно завтра выходной? Очень надо. Не спрашивай»', yes:['Можно', s=>{ s.vacation = S.day + 2; s.mood = clamp(s.mood+15,0,100); s.grudge = Math.max(0,(s.grudge||0)-12); }]}
+];
+function morning(){
+  const path = pathNow(); const here = workingStaff('main').filter(s=>!s.isYou);
+  for(const s of S.staff) s.dress = null;
+  if(!here.length) return;
+  if(path==='pathos'){ const bad = here.filter(s=>chance(FIT.pathos.bad.includes(s.quirk) ? 0.5 : 0.18)); bad.slice(0, 2).forEach(s=>{ s.dress = pick(DRESS); }); if(bad.length) setTimeout(()=>{ toastS(bad[0], bad[0].name+' пришёл '+bad[0].dress+'. В пафосную кофейню. Тапни по нему'); sayS(bad[0], pick(['А что не так?','Дресс-код? Не слышал','Это стиль, ты не понимаешь'])); }, 3000); }
+  if(path==='soul' && chance(0.75)){ const s = pick(here), a = pick(ASKS); setTimeout(()=>pop({tag:'ДУШЕВНАЯ КОФЕЙНЯ', title:'Просьба', text:fill(a.t, s), opts:[[a.yes[0], ()=>a.yes[1](s)], ['Нет', ()=>{ s.grudge = clamp((s.grudge||0) + 12, 0, 100); s.refused = 1; sayS(s, pick(['А я думал, мы семья','Понятно. Работа есть работа','Ладно. Я запомню']), 3000); }]]}), 6000); }
+  if(path==='chaos'){
+    const lost = Math.round(Math.max(20000, (S.c.maxDayRev||0)*0.5) * 0.04 / 10) * 10;
+    if(lost > 0 && chance(0.7)) setTimeout(()=>{ spend(lost, 'other', 'Касса не сошлась'); toast(pick(['Касса не сошлась на ','Из кассы исчезло ','Утром в кассе не хватило '])+fmt(lost)+' ₽. Все смотрят в потолок'); }, 5000);
+    if(here.length >= 2 && chance(0.4)){ const a = pick(here), b = pick(here.filter(x=>x!==a)); addTension(a.id, b.id, 45, 'бардак'); }
+    here.filter(s=>s.quirk==='drinker' || chance(0.15)).slice(0,1).forEach(s=>setTimeout(()=>{ if(!s.distract){ busy(s, 'sleep', 40); sayS(s, 'Я в норме. Я в полной норме'); } }, R(20000, 60000)));
+  }
+}
+// пафос: дресс-код бьёт по рейтингу при важных гостях
+let dressT = 0;
+function dressTick(dt){ dressT += dt; if(dressT < 10) return; dressT = 0; if(!S.isOpen) return; const bad = workingStaff('main').filter(s=>s.dress && s.dressOk !== S.day); if(!bad.length) return;
+  const r = R0(); const vip = r.guests.find(g=>(g.boss || g.arch==='blogger') && g.state!=='leave' && !g.dressSeen); if(vip){ vip.dressSeen = 1; repAdd(-0.08); toast((vip.boss ? 'Важный гость' : 'Блогер')+' заметил '+bad[0].name+' '+bad[0].dress+'. Рейтинг −0,08'); } else if(chance(0.15)) repAdd(-0.01); }
+
+/* ---------- метки над сотрудниками ---------- */
+const DTAG = {phone:'В ТЕЛЕФОНЕ', sleep:'СПИТ', smoke:'КУРИТ', chat:'БОЛТАЕТ'};
+const _drawS = draw;
+draw = function(){ const out = _drawS.apply(this, arguments); try{ if(S.active!=='main') return out; const r = R0(); ctx.setTransform(scale,0,0,scale,-OX*scale,0);
+  for(const s of workingStaff('main')){ if(s.isYou) continue; const p = r.staff[s.id]; if(!p || p.x > W+4) continue;
+    const tag = s.distract ? DTAG[s.distract.kind] : (s.dress && s.dressOk !== S.day) ? 'ДРЕСС-КОД' : s.leave && s.leave.letter ? 'ЗАЯВЛЕНИЕ' : null; if(!tag) continue;
+    ctx.font = '800 6.5px system-ui,sans-serif'; const w = ctx.measureText(tag).width + 6, y = p.y - 66;
+    ctx.fillStyle = 'rgba(20,13,9,.85)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(p.x-w/2, y-7, w, 9, 2) : ctx.rect(p.x-w/2, y-7, w, 9); ctx.fill();
+    ctx.fillStyle = tag==='ЗАЯВЛЕНИЕ' ? '#e0574a' : '#ffb84a'; ctx.textAlign = 'center'; ctx.fillText(tag, p.x, y); }
+} catch(e){} return out; };
+
+/* ---------- день и тик ---------- */
+const _closeDayS = closeDay;
+closeDay = function(){ const out = _closeDayS.apply(this, arguments); try{ dayGrudge(); }catch(e){ console.error(e); } return out; };
+let lastDay = null, lt = performance.now();
+setInterval(()=>{ try{ const now = performance.now(), dt = Math.min(1, (now-lt)/1000); lt = now; if(!S) return;
+  if(S.isOpen && lastDay !== S.day){ lastDay = S.day; morning(); }
+  signTick(dt); sceneTick(dt); dressTick(dt);
+}catch(e){ console.error(e); } }, 250);
+window.__bc2staff = {startLeave, showLetter, talkMenu, morning, dayGrudge, SCENES};
 })();
 
 /* ---------- запуск: в самом конце, когда всё объявлено ---------- */
