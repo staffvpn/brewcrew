@@ -5360,10 +5360,27 @@ function drawGuestBadges(id){
   for(const k of ['machine','terminal','kkt','fridge']) if(room(id).broken[k]){ const pos = {machine:[22,62], terminal:[196,BAR_TOP-26], kkt:[196,BAR_TOP-26], fridge:[150,62]}[k]; txt('СЛОМАНО', pos[0], pos[1], '800 8px "Golos Text",sans-serif', '#e0574a'); }
 }
 function drawKitchen(){}
+function evSpot(inc, k){
+  // место для гостей-событий: свободный пятачок в зале, а не низ экрана
+  if(!inc._spot || inc._spotH !== H){
+    const used = S.incidents.filter(i=>i!==inc && i._spot).map(i=>i._spot);
+    const cand = [];
+    for(let x = 28; x <= 236; x += 13) for(let y = 272; y <= Math.min(H - 60, 410); y += 12){
+      if(TABLES.some(t=>Math.abs(t.x-x) < 26 && Math.abs(t.y-y) < 18)) continue;
+      if(TABLE_SLOTS.some(t=>t[2]==='table' && Math.abs(t[0]-x) < 15 && Math.abs(t[1]-y) < 14)) continue;
+      if(used.some(u=>Math.abs(u[0]-x) < 80 && Math.abs(u[1]-y) < 34)) continue;
+      if(x > 222 && y > 280) continue;
+      cand.push([x, y]); }
+    const pickc = cand.length ? cand[(inc.uid*7919 + k*31) % cand.length] : [120 - (k%3)*50, H - 30];
+    inc._spot = pickc; inc._spotH = H; inc._t0 = inc._t0 || performance.now();
+  }
+  const T = Math.min(1, (performance.now() - inc._t0) / 2200), e = 1 - Math.pow(1 - T, 2);
+  return [DOOR[0] + (inc._spot[0] - DOOR[0]) * e, DOOR[1] - 4 + (inc._spot[1] - DOOR[1] + 4) * e];
+}
 function drawStoryVisitor(){
   const inc = S.incidents.find(i=>{ const d = evDef(i); return d && d.who; }); if(!inc) return;
   const d = evDef(inc); const t = performance.now()/1000;
-  const x = 196, y = H - 10;
+  const [x, y] = evSpot(inc, 9); EV_SPOTS.push({x, y, uid:inc.uid});
   EL(x, y, 11, 3.8, 'rgba(0,0,0,.25)');
   drawSprite(charSpr(d.who), x, y - Math.abs(Math.sin(t*1.5))*0.6, 60, false, 0);
   if(d.who==='palych'){ drawSprite(GUESTS[0], x+28, y+2, 56, true, 0, 0.9); drawSprite(GUESTS[2]||GUESTS[0], x-28, y+2, 56, false, 0, 0.9); }
@@ -5376,7 +5393,7 @@ function drawEventVisitors(){
   const t = performance.now()/1000;
   list.forEach((inc, k)=>{
     const look = EV_LOOK[inc.id] || [GUESTS[inc.uid % GUESTS.length]];
-    const bx = 120 - k*64, by = H - 8;
+    const [bx, by] = evSpot(inc, k);
     look.slice(0,4).forEach((sp, j)=>{ let spr = sp, h = SPR_H; if(sp==='dog'){ spr = POOL.dog[inc.uid % POOL.dog.length]; h = 32; } else if(sp==='kid'){ spr = KIDS[(inc.uid+j) % KIDS.length]; h = SPR_KID; }
       const x = bx + j*15, y = by - (j%2)*5; shadow(x, y, 9); drawSprite(spr, x, y - Math.abs(Math.sin(t*2+j))*0.8, h, j%2===1, 0); });
     EL(bx, by-68, 6.5, 6.5, '#e8a548'); txt('!', bx, by-64.5, '800 9px sans-serif', '#1d1410', 'center');
