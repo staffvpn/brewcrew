@@ -5360,19 +5360,36 @@ function drawGuestBadges(id){
   for(const k of ['machine','terminal','kkt','fridge']) if(room(id).broken[k]){ const pos = {machine:[22,62], terminal:[196,BAR_TOP-26], kkt:[196,BAR_TOP-26], fridge:[150,62]}[k]; txt('СЛОМАНО', pos[0], pos[1], '800 8px "Golos Text",sans-serif', '#e0574a'); }
 }
 function drawKitchen(){}
+// где происходит событие: у кассы, за столом, у двери или людей нет вовсе
+const EV_PLACE = {mvp_funeral:'table', mvp_cockroach:'none', mvp_fight_croissant:'reg', mvp_mlm:'reg', mvp_stream:'none', mvp_no_hot_water:'none', mvp_wedding_tab:'reg', mvp_cop_complaint:'reg', mvp_spy:'table', mvp_forgotten_kid:'table', mvp_power_out:'none', mvp_extort:'reg', mvp_allergy:'reg', mvp_courier_strike:'door', mvp_staff_cat:'none', mvp_fire_inspector:'reg', mvp_secret_menu:'reg', mvp_snorer:'table', mvp_rent_twice:'door', mvp_night_shift_ghost:'none', mvp_bad_date:'table', mvp_grandpa_vet:'reg', mvp_teambuilding:'none', mvp_crypto_bro:'reg', mvp_sick_staff:'none', mvp_breakup:'none', mvp_inspector_fake2:'reg', mvp_owner_mother:'reg', core_karen:'reg', core_babka:'reg', core_courier:'door', core_blogger:'table', core_drunk:'reg', core_laptop:'table', core_nocoffee:'reg', core_owner_call:'none', e_ghost:'none', e_rat_race:'none', e_kefir:'none', e_beans_mold:'none', e_grinder_scream:'none', e_milk_vegan:'reg', e_staff_tattoo:'none', e_staff_band:'none', e_staff_horoscope:'none', e_staff_steal_milk:'none', k_fire:'none', k_rat:'none', k_cook_diva:'none', k_lunch_war:'none', d_review_war:'none', e_complaint_letter:'none', e_heater:'none', e_neighbour_noise:'none', e_viral_bad:'none', e_lottery:'reg', e_wifi_name:'none', e_wifi_name2:'none', wifi2:'none', wifi3:'none', tiktok2:'none', fish15:'none', claw15:'none', toilet15:'none', ci_sound:'none', e_ownbook:'reg', e_exams:'table', f_prank:'none', milk_out:'none', pricehike:'none', landlord:'door', rival_promo:'none', supplier_sour:'none', rival_coop:'door', rival_sale:'none', laptop:'table', critic:'table', blogger:'table', blogger_back:'table', dog:'door', school:'reg', courier:'door', fakebill:'reg', e_wifi:'reg', e_cert:'none', e_umbrella:'none', e_rain:'door', e_parking:'none', manager:'reg', staff_eat:'none', couriers:'door', critic15:'table', blogfree15:'reg', e_coins:'reg', e_pensioner:'reg', e_nomilk:'reg', l_cards:'reg', l_stamp:'reg', d_huge:'reg', e_bigorder:'reg', d_lost_courier:'door', e_wrong_door:'door', e_wrongorder:'door', req_oleg:'reg', req_vera:'reg', req_anya:'reg', req_gleb:'table', req_mihalych:'table', req_sema:'table', e_queue_fight:'reg', e_tax_advice:'reg', e_strange_payment:'reg', e_crypto_tip:'reg', tip_thief:'none', e_lost_ring:'none', e_lost_tooth:'table', e_sock:'table', e_name_cup:'reg', e_wrongname:'reg', e_rich_kid:'door', e_mother_in_law:'reg', e_lostkid_dad:'door', e_fake_review_bot:'reg', e_review_blogger2:'table', e_grandson:'reg', e_superfan:'reg', e_ex:'reg', e_double:'reg', e_alien:'reg', e_queen:'reg', e_psychic:'table', e_parrot:'table', e_bigdog:'door', e_influencer_dog:'table', e_saxophone:'door', e_soundcheck:'door', e_flashmob:'reg', e_night_taxi:'reg', e_night_guard:'reg', e_night_dj:'table', e_inspector_fake:'reg', e_inspector_fake2:'reg', e_power_bank:'reg', e_handsink:'reg', e_quietcall:'table', e_loud:'table', e_tourists:'door', e_hiking:'door', e_cosplay:'table', e_mafia:'table', e_photo:'table', e_tiktok:'reg', e_birthday:'table', e_proposal:'table', e_wedding_night:'reg', e_stroller:'table', e_exams:'table', e_tinder:'table', e_boss_baby:'table', e_double_booking:'table', granny2:'table', granny3:'table', wedding2:'table', h_halloween:'door', h_newyear:'table', h_valentine:'table', h_march8:'reg', h_sept1:'door', corp:'reg', guide2:'door', ci_flash:'reg', ci_snore:'table', ci_couple:'table', ci_argue:'table', ci_spoiler:'table'};
+const PLACE_NONE = /молок|зерн|аренд|подорож|акци|конкурент|поставщ|кефир|вайфай|wi-?fi|потол|замок|газ|туалет|отоплен|сверху|витрин|мыш|крыс|рыбк|пожар|кофемолк|штамп|чаевые|видео|сертификат|звук|трек|татуиров|меркури|клининг|жара|экскаватор|асфальт|труб|подпис|собрани|решение|здани|аукцион|сюжет|выпуск|звонок|снег|свет отключ|темнеет|отзыв|война|сеть|скидк|какао|подарки|31 декабря|унитаз|автомат|выстрелил/i;
+const PLACE_TABLE = /ноутбук|созвон|рождени|свидани|предложение в зале|сесси|ролевик|гадалк|совещани|храп|кино|мамск|косплеер|тиндер|свадьб|тихий|фотосесси|бабушк|клуб|носок|зуб|сидит|спит|уснул/i;
+const PLACE_DOOR = /курьер|перепутал|перекрыл|экскурси|тургрупп|школьник|первоклашк|пёс|корги|собак|таксист|вход|на пороге|у двери/i;
+function evPlace(inc){
+  if(inc._place) return inc._place;
+  const d = evDef(inc); let pl = EV_PLACE[inc.id];
+  if(!pl && d && d.who) pl = 'reg';
+  if(!pl){ const txt = (d ? (fillText(d.t||'', inc) + ' ' + fillText(d.x||'', inc)) : ''); pl = PLACE_TABLE.test(txt) ? 'table' : PLACE_DOOR.test(txt) ? 'door' : PLACE_NONE.test(txt) ? 'none' : (EV_LOOK[inc.id] ? 'reg' : 'none'); }
+  return inc._place = pl;
+}
+function evMember(inc, j, bx, by){
+  // за столом садятся на стулья, остальные стоят рядом; у кассы и двери — кучкой
+  if(inc._place === 'table' && inc._table != null && TABLES[inc._table] && performance.now() - inc._t0 > 2200){ const tb = TABLES[inc._table];
+    return [[tb.x-25, tb.y, false, true], [tb.x+25, tb.y, true, true], [tb.x-9, tb.y+20, false, false], [tb.x+9, tb.y+22, true, false]][j] || [bx + j*12, by, false, false]; }
+  if(inc._place === 'door') return [bx - j*12, by + (j%2)*6, true, false];
+  return [bx + j*14, by + (j%2)*6, j%2===1, false];
+}
 function evSpot(inc, k){
-  // место для гостей-событий: свободный пятачок в зале, а не низ экрана
+  const pl = evPlace(inc); if(pl === 'none') return null;
   if(!inc._spot || inc._spotH !== H){
-    const used = S.incidents.filter(i=>i!==inc && i._spot).map(i=>i._spot);
-    const cand = [];
-    for(let x = 28; x <= 236; x += 13) for(let y = 272; y <= Math.min(H - 60, 410); y += 12){
-      if(TABLES.some(t=>Math.abs(t.x-x) < 26 && Math.abs(t.y-y) < 18)) continue;
-      if(TABLE_SLOTS.some(t=>t[2]==='table' && Math.abs(t[0]-x) < 15 && Math.abs(t[1]-y) < 14)) continue;
-      if(used.some(u=>Math.abs(u[0]-x) < 80 && Math.abs(u[1]-y) < 34)) continue;
-      if(x > 222 && y > 280) continue;
-      cand.push([x, y]); }
-    const pickc = cand.length ? cand[(inc.uid*7919 + k*31) % cand.length] : [120 - (k%3)*50, H - 30];
-    inc._spot = pickc; inc._spotH = H; inc._t0 = inc._t0 || performance.now();
+    const others = S.incidents.filter(i=>i!==inc && i._spot && i._place===pl).length;
+    if(pl === "reg") inc._spot = [172 - others*50, 268];
+    else if(pl === 'door') inc._spot = [298 - others*30, DOOR[1] - 24 - others*16];
+    else { const r = rt(S.active); const tabs = TABLES.map((t, ti)=>({t, ti, busy:TABLE_SLOTS.filter((sl, si)=>sl[2]==='table' && sl[3]===ti && r && r.seats && r.seats[si]).length}));
+      const usedT = S.incidents.filter(i=>i!==inc && i._table!=null).map(i=>i._table);
+      const free = tabs.filter(x=>!usedT.includes(x.ti)).sort((a, b)=>a.busy - b.busy);
+      const tb = free[0] || tabs[0]; inc._table = tb ? tb.ti : null; inc._spot = tb ? [tb.t.x - 4, tb.t.y + 14] : [130, 320]; }
+    inc._spotH = H; inc._t0 = inc._t0 || performance.now();
   }
   const T = Math.min(1, (performance.now() - inc._t0) / 2200), e = 1 - Math.pow(1 - T, 2);
   return [DOOR[0] + (inc._spot[0] - DOOR[0]) * e, DOOR[1] - 4 + (inc._spot[1] - DOOR[1] + 4) * e];
@@ -5380,7 +5397,7 @@ function evSpot(inc, k){
 function drawStoryVisitor(){
   const inc = S.incidents.find(i=>{ const d = evDef(i); return d && d.who; }); if(!inc) return;
   const d = evDef(inc); const t = performance.now()/1000;
-  const [x, y] = evSpot(inc, 9); EV_SPOTS.push({x, y, uid:inc.uid});
+  const [x, y] = evSpot(inc, 9) || [190, 268]; EV_SPOTS.push({x, y, uid:inc.uid});
   EL(x, y, 11, 3.8, 'rgba(0,0,0,.25)');
   drawSprite(charSpr(d.who), x, y - Math.abs(Math.sin(t*1.5))*0.6, 60, false, 0);
   if(d.who==='palych'){ drawSprite(GUESTS[0], x+28, y+2, 56, true, 0, 0.9); drawSprite(GUESTS[2]||GUESTS[0], x-28, y+2, 56, false, 0, 0.9); }
@@ -5389,13 +5406,14 @@ function drawStoryVisitor(){
 }
 function drawEventVisitors(){
   EV_SPOTS = [];
+  { const si = S.incidents.find(i=>{ const d = evDef(i); return d && d.who; }); if(si && si._spot) EV_SPOTS.push({x:si._spot[0], y:si._spot[1], uid:si.uid}); }
   const list = S.incidents.filter(i=>{ const d = evDef(i); return d && !d.who && d.cat!=='staff' && d.cat!=='inspect' && d.cat!=='money' && i.id!=='absurd'; }).slice(-2);
   const t = performance.now()/1000;
   list.forEach((inc, k)=>{
     const look = EV_LOOK[inc.id] || [GUESTS[inc.uid % GUESTS.length]];
-    const [bx, by] = evSpot(inc, k);
+    const sp0 = evSpot(inc, k); if(!sp0) return; const [bx, by] = sp0;
     look.slice(0,4).forEach((sp, j)=>{ let spr = sp, h = SPR_H; if(sp==='dog'){ spr = POOL.dog[inc.uid % POOL.dog.length]; h = 32; } else if(sp==='kid'){ spr = KIDS[(inc.uid+j) % KIDS.length]; h = SPR_KID; }
-      const x = bx + j*15, y = by - (j%2)*5; shadow(x, y, 9); drawSprite(spr, x, y - Math.abs(Math.sin(t*2+j))*0.8, h, j%2===1, 0); });
+      const [x, y, fl, sit] = evMember(inc, j, bx, by); if(!sit) shadow(x, y, 9); drawSprite(spr, x, y - (sit ? 0 : Math.abs(Math.sin(t*2+j))*0.8), h, fl, 0); });
     EL(bx, by-68, 6.5, 6.5, '#e8a548'); txt('!', bx, by-64.5, '800 9px sans-serif', '#1d1410', 'center');
     EV_SPOTS.push({x:bx, y:by, uid:inc.uid});
   });
