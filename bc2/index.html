@@ -13070,7 +13070,12 @@ body{background:#6B3F24!important}
 .top .meta{color:#f1dcc0!important;font-weight:700}
 .top .money{background:#FFF3DE;color:${K}!important;border:3px solid ${K};border-radius:10px;box-shadow:3px 3px 0 ${K};padding:4px 10px 3px!important;font:900 18px Arial,sans-serif!important;display:inline-block}
 .top .inc{color:#d9f2c9!important}
-.scene{border:3px solid ${K}!important;border-radius:14px!important;box-shadow:4px 4px 0 ${K}!important;overflow:hidden}
+#app.game{padding-left:0!important;padding-right:0!important;max-width:none!important}
+#app.game>.pills{padding-left:max(12px,env(safe-area-inset-left,0px))!important}
+#app.game>.pillrow{padding-left:max(12px,env(safe-area-inset-left,0px))!important;padding-right:max(12px,env(safe-area-inset-right,0px))!important}
+#app.game>.top,#app.game>.dock{margin-left:max(12px,env(safe-area-inset-left,0px));margin-right:max(12px,env(safe-area-inset-right,0px))}
+.scene{border:0!important;border-top:3px solid ${K}!important;border-bottom:3px solid ${K}!important;border-radius:0!important;box-shadow:none!important;overflow:hidden;background:#b9875a!important;outline:none!important}
+.scene canvas{display:block}
 .pill{background:#FFF3DE!important;color:${K}!important;border:2.5px solid ${K}!important;border-radius:20px!important;box-shadow:2px 2px 0 ${K}!important;font-weight:800!important}
 .dock{display:flex!important;gap:6px!important}
 .dockb{flex:1;background:#FFF3DE!important;color:${K}!important;border:3px solid ${K}!important;border-radius:12px!important;box-shadow:3px 3px 0 ${K}!important;font:900 10.5px Arial,sans-serif!important;min-height:58px!important;padding:3px 0!important}
