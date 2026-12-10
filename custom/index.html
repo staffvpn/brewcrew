@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Brew Crew — настраиваемая версия</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:#fff7ec;--card:#fff;--ink:#241a12;--mut:#7a6a5a;--line:#e8d9c5;--acc:#b5651d;--ok:#2d8a4e;--bad:#c0392b}
+@media(prefers-color-scheme:dark){:root{--bg:#1d1611;--card:#2a2018;--ink:#f6ead9;--mut:#b09c86;--line:#44352a;--acc:#e0954a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,sans-serif;padding:12px 12px 96px}
+h1{font-size:18px;margin:4px 0 2px}.sub{color:var(--mut);font-size:13px;margin-bottom:10px}
+input,textarea,button{font:inherit;color:inherit}
+.search{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);margin-bottom:8px}
+.row{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;display:flex;gap:10px;align-items:center}
+.row.ch{border-color:var(--acc)}.row .t{flex:1;min-width:0}.row b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row small{color:var(--mut)}.price{font-weight:600;white-space:nowrap}.arch{opacity:.5}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px}
+.btn{flex:1;padding:11px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer}
+.btn.p{background:var(--acc);border-color:var(--acc);color:#fff}.btn:disabled{opacity:.4}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;z-index:5}.sheet.on{display:flex}
+.panel{background:var(--bg);width:100%;max-height:88%;overflow:auto;border-radius:16px 16px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom))}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+.f{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.msg{text-align:center;color:var(--mut);padding:40px 10px}.tag{font-size:12px;color:var(--ok)}
+</style>
+</head>
+<body>
+<h1>Настраиваемая версия</h1>
+<div class="sub" id="st">Загрузка…</div>
+<input class="search" id="q" placeholder="Поиск товара" oninput="draw()">
+<div id="list"></div>
+<div class="bar"><button class="btn" id="bh" onclick="hist()">История</button><button class="btn" id="bs" onclick="save()" disabled>Черновик</button><button class="btn p" id="bp" onclick="pub()" disabled>Опубликовать</button></div>
+<div class="sheet" id="sh" onclick="if(event.target===this)closeSheet()"><div class="panel" id="pn"></div></div>
+<script>
+var tg=window.Telegram&&Telegram.WebApp;if(tg){tg.ready();tg.expand();}
+var CAT=[],PUB={},DR={},dirty=false,saved=false;
+function api(action,extra){return fetch('/api/cfg-admin',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.assign({initData:tg&&tg.initData||'',action:action},extra||{}))}).then(function(r){return r.json()});}
+function eff(it){return Object.assign({},it,DR[it.sku]||{});}
+function fmt(n){return Math.round(n).toLocaleString('ru-RU');}
+function priceOf(e){return e.currency==='GAME'?fmt(e.gamePrice)+' ₽кассы':fmt(e.stars)+' ★';}
+function draw(){var q=document.getElementById('q').value.trim().toLowerCase(),h='';
+ CAT.forEach(function(it){var e=eff(it);if(q&&(e.title+' '+it.sku).toLowerCase().indexOf(q)<0)return;
+  h+='<div class="row'+(DR[it.sku]?' ch':'')+(e.archived?' arch':'')+'" onclick="edit(\''+it.sku+'\')"><div class="t"><b>'+esc(e.title)+'</b><small>'+esc(it.sku)+(e.archived?' · в архиве':'')+(DR[it.sku]?' · <span class="tag">изменено</span>':'')+'</small></div><div class="price">'+priceOf(e)+'</div></div>';});
+ document.getElementById('list').innerHTML=h||'<div class="msg">Ничего не найдено</div>';
+ var n=Object.keys(DR).length;document.getElementById('st').textContent='Опубликована версия '+PUB.version+' · изменений в черновике: '+n;
+ document.getElementById('bs').disabled=!dirty;document.getElementById('bp').disabled=!(saved||n)||dirty;}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]});}
+function edit(sku){var it=CAT.find(function(x){return x.sku===sku}),e=eff(it),g=it.currency==='GAME';
+ document.getElementById('pn').innerHTML='<b>'+esc(sku)+'</b><label>Название</label><input class="f" id="e_t" value="'+esc(e.title)+'"><label>Описание</label><textarea class="f" id="e_d" rows="4">'+esc(e.desc)+'</textarea>'
+ +(g?'<label>Цена в кассе кофейни</label><input class="f" id="e_g" type="number" min="0" value="'+e.gamePrice+'">':'<label>Цена в Telegram Stars</label><input class="f" id="e_s" type="number" min="0" value="'+e.stars+'">')
+ +'<label><input type="checkbox" id="e_a"'+(e.archived?' checked':'')+'> В архиве (скрыть из магазина)</label><div style="display:flex;gap:8px;margin-top:14px"><button class="btn" onclick="reset(\''+sku+'\')">Сбросить</button><button class="btn p" onclick="apply(\''+sku+'\')">Готово</button></div>';
+ document.getElementById('sh').classList.add('on');}
+function closeSheet(){document.getElementById('sh').classList.remove('on');}
+function apply(sku){var it=CAT.find(function(x){return x.sku===sku}),o={},t=val('e_t'),d=val('e_d');
+ if(t&&t!==it.title)o.title=t;if(d&&d!==it.description&&d!==it.desc)o.desc=d;
+ var g=document.getElementById('e_g'),s=document.getElementById('e_s');
+ if(g&&parseInt(g.value,10)!==it.gamePrice&&g.value!=='')o.gamePrice=parseInt(g.value,10);
+ if(s&&parseInt(s.value,10)!==it.stars&&s.value!=='')o.stars=parseInt(s.value,10);
+ var a=document.getElementById('e_a').checked;if(a!==it.archived)o.archived=a;
+ if(Object.keys(o).length)DR[sku]=o;else delete DR[sku];dirty=true;saved=false;closeSheet();draw();}
+function reset(sku){delete DR[sku];dirty=true;saved=false;closeSheet();draw();}
+function val(id){return document.getElementById(id).value.trim();}
+function save(){api('save',{shop:DR}).then(function(r){if(r&&r.ok){DR=r.shop;dirty=false;saved=true;draw();toast('Черновик сохранён');}else toast((r&&r.error)||'Ошибка');});}
+function pub(){var n=Object.keys(DR).length;if(!confirm('Опубликовать '+n+' изм.? Версия появится в настройках игры.'))return;
+ api('publish',{}).then(function(r){if(r&&r.ok){PUB={version:r.version};saved=false;draw();toast('Опубликовано: версия '+r.version);}else toast((r&&r.error)||'Ошибка');});}
+function hist(){api('history').then(function(r){if(!r||!r.ok)return toast('Ошибка');
+ var h='<b>История версий</b>'+(r.versions.length?'':'<div class="msg">Пока пусто</div>');
+ r.versions.forEach(function(v){h+='<div class="row"><div class="t"><b>Версия '+v.id+'</b><small>'+new Date(v.at).toLocaleString('ru-RU')+(v.note?' · '+esc(v.note):'')+'</small></div><button class="btn" style="flex:none" onclick="back('+v.id+')">Вернуть</button></div>';});
+ document.getElementById('pn').innerHTML=h;document.getElementById('sh').classList.add('on');});}
+function back(v){if(!confirm('Вернуть версию '+v+'? Она станет текущей.'))return;api('rollback',{version:v}).then(function(r){if(r&&r.ok){closeSheet();load();toast('Возвращена версия '+v);}else toast((r&&r.error)||'Ошибка');});}
+function toast(t){if(tg&&tg.showAlert)tg.showAlert(t);else alert(t);}
+function load(){if(!tg||!tg.initData){document.getElementById('st').textContent='';document.getElementById('list').innerHTML='<div class="msg">Откройте редактор из бота командой /custom.</div>';return;}
+ api('load').then(function(r){if(!r||!r.ok){document.getElementById('st').textContent='';document.getElementById('list').innerHTML='<div class="msg">'+esc((r&&r.error)||'Нет доступа')+'</div>';return;}
+  CAT=r.catalog;PUB=r.published;DR=JSON.parse(JSON.stringify((r.draft&&r.draft.shop)||r.published.shop||{}));dirty=false;saved=!!r.draft;draw();});}
+load();
+</script>
+</body>
+</html>
