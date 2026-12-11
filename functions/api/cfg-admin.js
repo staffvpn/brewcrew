@@ -1,7 +1,7 @@
 // POST /api/cfg-admin — редактор настроек (только ADMINS). Подпись Telegram проверяется при каждом запросе.
 // action: load | save | publish | rollback | history
 import { json, verifyInitData, ADMINS } from '../_lib.js';
-import { ensureCfg, readPublished, readDraft, cleanShop, catalog } from '../_cfg.js';
+import { ensureCfg, readPublished, readDraft, cleanShop, cleanBc2, catalog, BC2_DEFAULTS } from '../_cfg.js';
 
 export async function onRequestPost({ request, env }) {
   if (!env.BOT_TOKEN || !env.DB) return json({ ok: false, error: 'not configured' }, 503);
@@ -15,14 +15,15 @@ export async function onRequestPost({ request, env }) {
 
   if (body.action === 'load') {
     const pub = await readPublished(env), dr = await readDraft(env);
-    return json({ ok: true, catalog: catalog(), published: { version: pub.version, at: pub.at, shop: pub.data.shop || {} },
-      draft: dr ? { at: dr.at, shop: dr.data.shop || {} } : null });
+    return json({ ok: true, catalog: catalog(), published: { version: pub.version, at: pub.at, shop: pub.data.shop || {}, bc2: pub.data.bc2 || {} },
+      draft: dr ? { at: dr.at, shop: dr.data.shop || {}, bc2: dr.data.bc2 || {} } : null });
   }
+  if (body.action === 'bc2defaults') return json({ ok: true, tables: BC2_DEFAULTS });
   if (body.action === 'save') {
-    const shop = cleanShop(body.shop);
+    const shop = cleanShop(body.shop), bc2 = cleanBc2(body.bc2);
     await env.DB.prepare('INSERT INTO cfg_draft (id, data, by_id, at) VALUES (1, ?1, ?2, ?3) ON CONFLICT(id) DO UPDATE SET data = ?1, by_id = ?2, at = ?3')
-      .bind(JSON.stringify({ shop }), user.id, now).run();
-    return json({ ok: true, shop, at: now });
+      .bind(JSON.stringify({ shop, bc2 }), user.id, now).run();
+    return json({ ok: true, shop, bc2, at: now });
   }
   if (body.action === 'publish') {
     const dr = await readDraft(env);
