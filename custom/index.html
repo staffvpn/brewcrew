@@ -23,18 +23,37 @@ input,textarea,button{font:inherit;color:inherit}
 label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 .f{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
 .msg{text-align:center;color:var(--mut);padding:40px 10px}.tag{font-size:12px;color:var(--ok)}
+
+.tabs{display:flex;gap:6px;margin:8px 0 10px}.tab{flex:1;padding:9px;border-radius:10px;border:1px solid var(--line);background:var(--card);text-align:center;cursor:pointer}.tab.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.chips{display:flex;gap:6px;margin-bottom:8px}.chip{padding:5px 10px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-size:13px;cursor:pointer}.chip.on{border-color:var(--acc);color:var(--acc)}
+.warn{background:rgba(224,149,74,.15);border:1px solid var(--acc);border-radius:10px;padding:8px 10px;font-size:13px;margin-bottom:8px}
+.scr{position:fixed;inset:0;background:var(--bg);z-index:8;display:none;flex-direction:column}.scr.on{display:flex}
+.scr .hd{display:flex;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--card)}.scr .hd b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scr .bd{flex:1;overflow:auto;padding:10px 12px calc(20px + env(safe-area-inset-bottom))}
+.sm{padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:13px;flex:none}
+.nd{border:1px solid var(--line);border-radius:10px;background:var(--card);margin-bottom:6px}.nd>.h{display:flex;gap:6px;align-items:center;padding:8px 10px;cursor:pointer}.nd>.h span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nd>.c{padding:2px 10px 10px;border-top:1px solid var(--line)}
+.kv{display:flex;gap:8px;align-items:flex-start;margin-top:8px}.kv>label{flex:0 0 34%;margin:8px 0 0;font-size:12px;word-break:break-all}.kv>div{flex:1;min-width:0}
+.cd{display:inline-block;font-size:12px;color:var(--mut);border:1px dashed var(--line);border-radius:8px;padding:4px 8px;word-break:break-all}
+.ed{border-color:var(--acc)!important}
+textarea.js{font:12px/1.4 ui-monospace,monospace;min-height:55vh}
 </style>
 </head>
 <body>
 <h1>Настраиваемая версия</h1>
 <div class="sub" id="st">Загрузка…</div>
-<input class="search" id="q" placeholder="Поиск товара" oninput="draw()">
-<div id="list"></div>
+<div class="tabs"><div class="tab on" id="t_shop" onclick="tab('shop')">Магазин</div><div class="tab" id="t_bc2" onclick="tab('bc2')">bc2: данные</div></div>
+<div id="p_shop"><input class="search" id="q" placeholder="Поиск товара" oninput="draw()"><div id="list"></div></div>
+<div id="p_bc2" style="display:none">
+<div class="warn">Правки bc2 вступают в силу после «Опубликовать», при следующем открытии /bc2/. Если игра сломалась, откройте /bc2/?nocfg=1 и верните прошлую версию в «Истории».</div>
+<input class="search" id="bq" placeholder="Поиск по названию таблицы или тексту" oninput="bdraw()">
+<div class="chips"><div class="chip on" id="f_all" onclick="bfilter('all')">Все</div><div class="chip" id="f_ch" onclick="bfilter('ch')">Изменённые</div></div>
+<div id="blist"><div class="msg">Загрузка…</div></div></div>
+<div class="scr" id="scr"><div class="hd"><button class="sm" onclick="bclose()">‹ Назад</button><b id="s_t"></b><button class="sm" id="s_js" onclick="bjson()">JSON</button><button class="sm" onclick="breset()">Сбросить</button></div><div class="bd" id="s_b"></div></div>
 <div class="bar"><button class="btn" id="bh" onclick="hist()">История</button><button class="btn" id="bs" onclick="save()" disabled>Черновик</button><button class="btn p" id="bp" onclick="pub()" disabled>Опубликовать</button></div>
 <div class="sheet" id="sh" onclick="if(event.target===this)closeSheet()"><div class="panel" id="pn"></div></div>
 <script>
 var tg=window.Telegram&&Telegram.WebApp;if(tg){tg.ready();tg.expand();}
-var CAT=[],PUB={},DR={},dirty=false,saved=false;
+var CAT=[],PUB={},DR={},dirty=false,saved=false,BCS={},BCW={},BCD=null,CUR='shop',BFIL='all',OPEN=null,JSMODE=false;
 function api(action,extra){return fetch('/api/cfg-admin',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.assign({initData:tg&&tg.initData||'',action:action},extra||{}))}).then(function(r){return r.json()});}
 function eff(it){return Object.assign({},it,DR[it.sku]||{});}
 function fmt(n){return Math.round(n).toLocaleString('ru-RU');}
@@ -43,8 +62,8 @@ function draw(){var q=document.getElementById('q').value.trim().toLowerCase(),h=
  CAT.forEach(function(it){var e=eff(it);if(q&&(e.title+' '+it.sku).toLowerCase().indexOf(q)<0)return;
   h+='<div class="row'+(DR[it.sku]?' ch':'')+(e.archived?' arch':'')+'" onclick="edit(\''+it.sku+'\')"><div class="t"><b>'+esc(e.title)+'</b><small>'+esc(it.sku)+(e.archived?' · в архиве':'')+(DR[it.sku]?' · <span class="tag">изменено</span>':'')+'</small></div><div class="price">'+priceOf(e)+'</div></div>';});
  document.getElementById('list').innerHTML=h||'<div class="msg">Ничего не найдено</div>';
- var n=Object.keys(DR).length;document.getElementById('st').textContent='Опубликована версия '+PUB.version+' · изменений в черновике: '+n;
- document.getElementById('bs').disabled=!dirty;document.getElementById('bp').disabled=!(saved||n)||dirty;}
+ var n=Object.keys(DR).length,nb=Object.keys(bc2Out()).length;document.getElementById('st').textContent='Опубликована версия '+PUB.version+' · изменений в черновике: магазин '+n+', bc2 '+nb;
+ document.getElementById('bs').disabled=!dirty;document.getElementById('bp').disabled=!(saved||n||nb)||dirty;}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]});}
 function edit(sku){var it=CAT.find(function(x){return x.sku===sku}),e=eff(it),g=it.currency==='GAME';
  document.getElementById('pn').innerHTML='<b>'+esc(sku)+'</b><label>Название</label><input class="f" id="e_t" value="'+esc(e.title)+'"><label>Описание</label><textarea class="f" id="e_d" rows="4">'+esc(e.desc)+'</textarea>'
@@ -61,7 +80,7 @@ function apply(sku){var it=CAT.find(function(x){return x.sku===sku}),o={},t=val(
  if(Object.keys(o).length)DR[sku]=o;else delete DR[sku];dirty=true;saved=false;closeSheet();draw();}
 function reset(sku){delete DR[sku];dirty=true;saved=false;closeSheet();draw();}
 function val(id){return document.getElementById(id).value.trim();}
-function save(){api('save',{shop:DR}).then(function(r){if(r&&r.ok){DR=r.shop;dirty=false;saved=true;draw();toast('Черновик сохранён');}else toast((r&&r.error)||'Ошибка');});}
+function save(){api('save',{shop:DR,bc2:bc2Out()}).then(function(r){if(r&&r.ok){DR=r.shop;dirty=false;saved=true;draw();toast('Черновик сохранён');}else toast((r&&r.error)||'Ошибка');});}
 function pub(){var n=Object.keys(DR).length;if(!confirm('Опубликовать '+n+' изм.? Версия появится в настройках игры.'))return;
  api('publish',{}).then(function(r){if(r&&r.ok){PUB={version:r.version};saved=false;draw();toast('Опубликовано: версия '+r.version);}else toast((r&&r.error)||'Ошибка');});}
 function hist(){api('history').then(function(r){if(!r||!r.ok)return toast('Ошибка');
@@ -72,8 +91,56 @@ function back(v){if(!confirm('Вернуть версию '+v+'? Она стан
 function toast(t){if(tg&&tg.showAlert)tg.showAlert(t);else alert(t);}
 function load(){if(!tg||!tg.initData){document.getElementById('st').textContent='';document.getElementById('list').innerHTML='<div class="msg">Откройте редактор из бота командой /custom.</div>';return;}
  api('load').then(function(r){if(!r||!r.ok){document.getElementById('st').textContent='';document.getElementById('list').innerHTML='<div class="msg">'+esc((r&&r.error)||'Нет доступа')+'</div>';return;}
-  CAT=r.catalog;PUB=r.published;DR=JSON.parse(JSON.stringify((r.draft&&r.draft.shop)||r.published.shop||{}));dirty=false;saved=!!r.draft;draw();});}
+  CAT=r.catalog;PUB=r.published;var src=r.draft||r.published;DR=JSON.parse(JSON.stringify(src.shop||{}));BCS=JSON.parse(JSON.stringify(src.bc2||{}));BCW={};dirty=false;saved=!!r.draft;draw();if(CUR==='bc2')bload();});}
 load();
+/* ===== bc2: редактор таблиц ===== */
+var LAB={MENU:'Меню: напитки и еда',UPG:'Улучшения кофейни',ACH:'Достижения',PERKS:'Перки (мета-прокачка)',ROOMS:'Залы и точки',BOSSES:'Боссы и проверяющие',STOCK:'Склад и закупки',WEEKDAYS:'Дни недели',NAMES_M:'Имена (мужские)',NAMES_F:'Имена (женские)',NAMES:'Имена',GUEST_LINES:'Реплики гостей',STAFF_LINES:'Реплики персонала'};
+function isCode(x){return x&&typeof x==='object'&&!Array.isArray(x)&&('$code' in x);}
+function clone(x){return JSON.parse(JSON.stringify(x));}
+function el(t,a,k){var e=document.createElement(t),i;if(a)for(i in a){if(i==='text')e.textContent=a[i];else if(i==='cls')e.className=a[i];else if(i.slice(0,2)==='on')e[i]=a[i];else e.setAttribute(i,a[i]);}(k||[]).forEach(function(c){if(c)e.appendChild(c);});return e;}
+function tab(t){CUR=t;['shop','bc2'].forEach(function(x){document.getElementById('t_'+x).classList.toggle('on',x===t);document.getElementById('p_'+x).style.display=x===t?'':'none';});if(t==='bc2')bload();}
+function bload(){if(BCD){bdraw();return;}api('bc2defaults').then(function(r){if(!r||!r.ok){document.getElementById('blist').innerHTML='<div class="msg">'+esc((r&&r.error)||'Не удалось загрузить таблицы')+'</div>';return;}BCD=r.tables;Object.keys(BCD).forEach(function(k){BCD[k]._s=(k+' '+(LAB[k]||'')+' '+JSON.stringify(BCD[k].value)).toLowerCase();});bdraw();});}
+function bfilter(f){BFIL=f;document.getElementById('f_all').classList.toggle('on',f==='all');document.getElementById('f_ch').classList.toggle('on',f==='ch');bdraw();}
+function bc2Out(){var out={};Object.keys(BCS).forEach(function(k){if(!BCW[k])out[k]=BCS[k];});Object.keys(BCW).forEach(function(k){var o=mkOverride(k);if(o)out[k]=o;});return out;}
+function mkOverride(k){var d=BCD&&BCD[k];if(!d)return BCS[k]||null;var cur=BCW[k];if(JSON.stringify(cur)===JSON.stringify(d.value))return null;if(d.pure)return{m:'r',v:cur};var s=[];(function w(a,b,p){if(isCode(a))return;if(Array.isArray(a)){for(var i=0;i<a.length;i++)w(a[i],b&&b[i],p.concat(String(i)));}else if(a&&typeof a==='object'){for(var q in a)w(a[q],b&&b[q],p.concat(q));}else if(a!==b&&b!==undefined)s.push({p:p,v:b});})(d.value,cur,[]);return s.length?{m:'p',s:s}:null;}
+function working(k){if(BCW[k])return BCW[k];var d=BCD[k],w=clone(d.value),o=BCS[k];if(o){if(o.m==='r'&&d.pure)w=clone(o.v);else if(o.m==='p')(o.s||[]).forEach(function(e){var x=w,i;for(i=0;i<e.p.length-1;i++){if(x==null||typeof x!=='object')return;x=x[e.p[i]];}var lk=e.p[e.p.length-1];if(x!=null&&typeof x==='object'&&!isCode(x[lk]))x[lk]=e.v;});}BCW[k]=w;return w;}
+function isCh(k){var o=BCW[k]?mkOverride(k):BCS[k];return !!o;}
+function bdraw(){if(!BCD)return;var q=document.getElementById('bq').value.trim().toLowerCase(),h='',n=0;Object.keys(BCD).forEach(function(k){var d=BCD[k];if(q&&d._s.indexOf(q)<0)return;var ch=isCh(k);if(BFIL==='ch'&&!ch)return;n++;h+='<div class="row'+(ch?' ch':'')+'" onclick="bopen(\''+k+'\')"><div class="t"><b>'+esc(LAB[k]||k)+'</b><small>'+esc(k)+' · значений: '+d.leaves+(d.pure?'':' · есть код')+(ch?' · <span class="tag">изменено</span>':'')+'</small></div><div class="price">›</div></div>';});document.getElementById('blist').innerHTML=h||'<div class="msg">Ничего не найдено</div>';draw();}
+function bopen(k){OPEN=k;JSMODE=false;document.getElementById('s_t').textContent=(LAB[k]||k)+' · '+k;document.getElementById('s_js').style.display=BCD[k].pure?'':'none';document.getElementById('scr').classList.add('on');brender();}
+function bclose(){document.getElementById('scr').classList.remove('on');OPEN=null;bdraw();}
+function breset(){if(!confirm('Вернуть таблицу '+OPEN+' к исходным значениям из кода?'))return;delete BCS[OPEN];BCW[OPEN]=clone(BCD[OPEN].value);mark();brender();}
+function mark(){dirty=true;saved=false;draw();}
+function bjson(){JSMODE=!JSMODE;brender();}
+function brender(){var b=document.getElementById('s_b');b.innerHTML='';var k=OPEN,w=working(k),d=BCD[k];
+ if(JSMODE){var ta=el('textarea',{cls:'f js',spellcheck:'false'});ta.value=JSON.stringify(w,null,1);b.appendChild(el('div',{cls:'sub',text:'Форма таблицы должна остаться прежней (массив или объект).'}));b.appendChild(ta);b.appendChild(el('button',{cls:'btn p',style:'margin-top:8px;width:100%',text:'Применить JSON',onclick:function(){try{var v=JSON.parse(ta.value);if(!v||typeof v!=='object'||Array.isArray(v)!==Array.isArray(w))throw new Error('форма');BCW[k]=v;mark();JSMODE=false;brender();}catch(e){toast('JSON не подходит: '+e.message);}}}));return;}
+ b.appendChild(el('div',{cls:'sub',text:d.pure?'Можно менять значения, добавлять, дублировать, удалять и переставлять строки.':'В таблице есть код: менять можно только значения (тексты, числа, флаги). Строки добавлять нельзя.'}));renderVal(b,w,d.value,d.pure,[]);}
+function label(v,i){if(Array.isArray(v)){var s=v.filter(function(x){return typeof x==='string'});return (i+1)+'. '+(s[1]||s[0]||'');}if(v&&typeof v==='object'){var ks=['n','name','title','t','id','x'],j;for(j=0;j<ks.length;j++)if(typeof v[ks[j]]==='string')return (i+1)+'. '+v[ks[j]];for(var q in v)if(typeof v[q]==='string')return (i+1)+'. '+v[q];}return (i+1)+'. '+(typeof v==='string'?v:'');}
+function renderVal(box,v,def,pure,path){if(isCode(def)){box.appendChild(el('span',{cls:'cd',text:'код: '+def.$code}));return;}
+ if(Array.isArray(v))return renderArr(box,v,def,pure,path);
+ if(v&&typeof v==='object'){Object.keys(v).forEach(function(k){var c=el('div'),kv=el('div',{cls:'kv'},[el('label',{text:k}),c]);box.appendChild(kv);renderChild(c,v,k,def&&def[k],pure,path.concat(k));});return;}
+ box.appendChild(el('span',{cls:'cd',text:String(v)}));}
+function renderChild(c,par,key,def,pure,path){var v=par[key];if(isCode(def)){c.appendChild(el('span',{cls:'cd',text:'код: '+def.$code}));return;}
+ if(v!==null&&typeof v==='object'){var node=el('div',{cls:'nd'}),cc=el('div',{cls:'c',style:'display:none'}),done=false,h=el('div',{cls:'h'},[el('span',{text:(Array.isArray(v)?'список ('+v.length+')':'группа ('+Object.keys(v).length+')')+' ▾'})]);h.onclick=function(){var open=cc.style.display==='none';cc.style.display=open?'':'none';if(open&&!done){done=true;renderVal(cc,v,def,pure,path);}};node.appendChild(h);node.appendChild(cc);c.appendChild(node);return;}
+ c.appendChild(leaf(par,key,def));}
+function leaf(par,key,def){var v=par[key],inp,ch=function(){mark();inp.classList.toggle('ed',JSON.stringify(par[key])!==JSON.stringify(def));};
+ if(typeof v==='boolean'){inp=el('input',{type:'checkbox'});inp.checked=v;inp.onchange=function(){par[key]=inp.checked;ch();};}
+ else if(typeof v==='number'){inp=el('input',{cls:'f',type:'number',step:'any',inputmode:'decimal'});inp.value=v;inp.oninput=function(){var n=parseFloat(inp.value);if(isFinite(n)){par[key]=n;ch();}};}
+ else if(typeof v==='string'){var long=v.length>60||v.indexOf('\n')>=0;inp=el(long?'textarea':'input',long?{cls:'f',rows:Math.min(6,Math.ceil(v.length/40)+1)}:{cls:'f'});inp.value=v;inp.oninput=function(){par[key]=inp.value;ch();};}
+ else return el('span',{cls:'cd',text:String(v)});
+ if(JSON.stringify(v)!==JSON.stringify(def))inp.classList.add('ed');return inp;}
+function renderArr(box,v,def,pure,path){var list=el('div');box.appendChild(list);
+ function sm(t,f){return el('button',{cls:'sm',text:t,onclick:function(e){e.stopPropagation();f();}});}
+ function paint(){list.innerHTML='';v.forEach(function(it,i){var d=def&&def[i];if(isCode(d)){list.appendChild(el('span',{cls:'cd',text:'код: '+d.$code}));return;}
+  var prim=it===null||typeof it!=='object';
+  if(prim&&!pure){var c1=el('div');c1.appendChild(leaf(v,i,d));list.appendChild(el('div',{cls:'kv'},[el('label',{text:String(i+1)}),c1]));return;}
+  var ctl=[];if(pure)ctl=[sm('↑',function(){if(i>0){var t=v[i-1];v[i-1]=v[i];v[i]=t;mark();paint();}}),sm('↓',function(){if(i<v.length-1){var t=v[i+1];v[i+1]=v[i];v[i]=t;mark();paint();}}),sm('⎘',function(){v.splice(i+1,0,clone(it));mark();paint();}),sm('✕',function(){if(confirm('Удалить строку '+(i+1)+'?')){v.splice(i,1);mark();paint();}})];
+  var node=el('div',{cls:'nd'});
+  if(prim){var c2=el('div');c2.appendChild(leaf(v,i,d));node.appendChild(el('div',{cls:'h'},[el('div',{cls:'kv',style:'flex:1;margin:0'},[el('label',{text:String(i+1)}),c2])].concat(ctl)));list.appendChild(node);return;}
+  var cc=el('div',{cls:'c',style:'display:none'}),done=false,h=el('div',{cls:'h'},[el('span',{text:label(it,i)})].concat(ctl));
+  h.onclick=function(e){if(e.target.tagName==='BUTTON')return;var open=cc.style.display==='none';cc.style.display=open?'':'none';if(open&&!done){done=true;renderVal(cc,it,d,pure,path.concat(String(i)));}};
+  node.appendChild(h);node.appendChild(cc);list.appendChild(node);});
+  if(pure)list.appendChild(el('button',{cls:'btn',style:'width:100%;margin-top:4px',text:'+ Добавить (копия последней)',onclick:function(){if(!v.length){toast('Список пуст: добавьте строку через JSON');return;}v.push(clone(v[v.length-1]));mark();paint();}}));}
+ paint();}
 </script>
 </body>
 </html>

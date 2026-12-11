@@ -1,6 +1,7 @@
 // Настраиваемая версия: настройки игры хранятся в D1 как версии (черновик → публикация → откат).
 // Редактируется каталог магазина (названия, описания, цены, архив); applyCfg подмешивает опубликованное в SHOP.
 import { SHOP } from './_lib.js';
+import BC2 from './_bc2defaults.js';
 
 // Исходный каталог из кода: снимок до любых настроек. Редактор сравнивает с ним, а applyCfg возвращает к нему.
 export const BASE = structuredClone(SHOP);
@@ -72,4 +73,70 @@ export function catalog() {
     sku, title: p.title || sku, desc: p.desc || '', category: p.category || '',
     currency: p.currency || 'XTR', stars: p.stars || 0, gamePrice: p.gamePrice || 0, archived: !!p.archived,
   }));
+}
+
+// ---------- bc2: таблицы данных ----------
+// Формат в настройках: bc2: { ИМЯ: { m: 'r', v: значение } }                — таблица целиком (только если в ней нет кода)
+//                       bc2: { ИМЯ: { m: 'p', s: [ { p: ['0','price'], v: 150 } ] } } — правка отдельных значений
+export const BC2_DEFAULTS = BC2;
+const BAD = new Set(['__proto__', 'constructor', 'prototype']);
+const isLocked = x => x && typeof x === 'object' && !Array.isArray(x) && '$code' in x;
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const MAX_STR = 3000, MAX_ONE = 120 * 1024, MAX_TOTAL = 700 * 1024, MAX_PATCH = 4000;
+
+function sanitizeValue(v, depth = 0) { // копия без служебных ключей; строки ограничены по длине
+  if (depth > 12) return undefined;
+  if (v === null || typeof v === 'boolean') return v;
+  if (typeof v === 'number') return Number.isFinite(v) ? v : undefined;
+  if (typeof v === 'string') return v.slice(0, MAX_STR);
+  if (Array.isArray(v)) { const a = v.map(x => sanitizeValue(x, depth + 1)); return a.some(x => x === undefined) ? undefined : a; }
+  if (v && typeof v === 'object') {
+    const o = {};
+    for (const k of Object.keys(v)) { if (BAD.has(k)) return undefined; const c = sanitizeValue(v[k], depth + 1); if (c === undefined) return undefined; o[k] = c; }
+    return o;
+  }
+  return undefined;
+}
+// Форма значения не должна меняться: массив остаётся массивом, объект — объектом, у правок значений тип прежний.
+function leafAt(def, path) {
+  let x = def;
+  for (const k of path) {
+    if (x === null || typeof x !== 'object' || isLocked(x)) return { ok: false };
+    if (Array.isArray(x)) { if (!/^\d+$/.test(String(k)) || Number(k) >= x.length) return { ok: false }; x = x[Number(k)]; }
+    else { if (!Object.prototype.hasOwnProperty.call(x, k)) return { ok: false }; x = x[k]; }
+  }
+  return (x !== null && typeof x === 'object') ? { ok: false } : { ok: true, v: x };
+}
+
+export function cleanBc2(input) {
+  const out = {}; let total = 0;
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return out;
+  for (const name of Object.keys(input)) {
+    const d = BC2[name], o = input[name];
+    if (!Object.prototype.hasOwnProperty.call(BC2, name) || !d || !o || typeof o !== 'object') continue;
+    let c = null;
+    if (o.m === 'r' && d.pure) {
+      const v = sanitizeValue(o.v);
+      if (v !== undefined && Array.isArray(v) === Array.isArray(d.value) && v && typeof v === 'object' && !same(v, d.value)) c = { m: 'r', v };
+    } else if (o.m === 'p' && Array.isArray(o.s)) {
+      const seen = new Set(), s = [];
+      for (const e of o.s.slice(0, MAX_PATCH)) {
+        if (!e || !Array.isArray(e.p) || !e.p.length || e.p.length > 10 || e.p.some(k => (typeof k !== 'string' && !Number.isInteger(k)) || BAD.has(String(k)))) continue;
+        const path = e.p.map(String), id = JSON.stringify(path); if (seen.has(id)) continue;
+        const leaf = leafAt(d.value, path); if (!leaf.ok) continue;
+        let v = e.v;
+        if (typeof leaf.v === 'number') { if (typeof v !== 'number' || !Number.isFinite(v) || Math.abs(v) > 1e12) continue; }
+        else if (typeof leaf.v === 'string') { if (typeof v !== 'string') continue; v = v.slice(0, MAX_STR); }
+        else if (typeof leaf.v === 'boolean') { if (typeof v !== 'boolean') continue; }
+        else if (leaf.v === null) { if (v !== null) continue; }
+        if (v === leaf.v) continue;
+        seen.add(id); s.push({ p: path, v });
+      }
+      if (s.length) c = { m: 'p', s };
+    }
+    if (!c) continue;
+    const size = JSON.stringify(c).length; if (size > MAX_ONE || total + size > MAX_TOTAL) continue;
+    total += size; out[name] = c;
+  }
+  return out;
 }
