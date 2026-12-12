@@ -9,14 +9,14 @@
 :root{--bg:#fff7ec;--card:#fff;--ink:#241a12;--mut:#7a6a5a;--line:#e8d9c5;--acc:#b5651d;--ok:#2d8a4e;--bad:#c0392b}
 @media(prefers-color-scheme:dark){:root{--bg:#1d1611;--card:#2a2018;--ink:#f6ead9;--mut:#b09c86;--line:#44352a;--acc:#e0954a}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,sans-serif;padding:12px 12px 24px}
-body.bar{padding-bottom:96px}
+body.hasbar{padding-bottom:96px}
 h1{font-size:18px;margin:4px 0 2px}.sub{color:var(--mut);font-size:13px;margin-bottom:10px}
 input,textarea,button,select{font:inherit;color:inherit}
 .f,.search{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card)}.search{margin-bottom:8px}
 .row{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;display:flex;gap:10px;align-items:center;cursor:pointer}
 .row.ch{border-color:var(--acc)}.row .t{flex:1;min-width:0}.row b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row small{color:var(--mut)}.price{font-weight:600;white-space:nowrap}
-.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom));display:none;gap:8px}body.bar .bar{display:flex}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom));display:none;gap:8px}body.hasbar .bar{display:flex}
 .btn{flex:1;padding:11px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer}
 .btn.p{background:var(--acc);border-color:var(--acc);color:#fff}.btn.d{border-color:var(--bad);color:var(--bad)}.btn:disabled{opacity:.4}
 .sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;z-index:20}.sheet.on{display:flex}
@@ -83,7 +83,7 @@ function clone(x){return JSON.parse(JSON.stringify(x));}
 function el(t,a,k){var e=document.createElement(t),i;if(a)for(i in a){if(i==='text')e.textContent=a[i];else if(i==='cls')e.className=a[i];else if(i.slice(0,2)==='on')e[i]=a[i];else e.setAttribute(i,a[i]);}(k||[]).forEach(function(c){if(c)e.appendChild(c);});return e;}
 function closeSheet(){document.getElementById('sh').classList.remove('on');}
 function sheet(node){var p=document.getElementById('pn');p.innerHTML='';p.appendChild(node);document.getElementById('sh').classList.add('on');}
-function tab(t){CUR=t;['pl','bc2','gm'].forEach(function(x){document.getElementById('t_'+x).classList.toggle('on',x===t);document.getElementById('p_'+x).style.display=x===t?'':'none';});document.body.classList.toggle('bar',t==='bc2');if(t==='bc2')bload();if(t==='gm')gmLoad();if(t==='pl'&&!PLOADED)psearch();status();}
+function tab(t){CUR=t;['pl','bc2','gm'].forEach(function(x){document.getElementById('t_'+x).classList.toggle('on',x===t);document.getElementById('p_'+x).style.display=x===t?'':'none';});document.body.classList.toggle('hasbar',t==='bc2');if(t==='bc2')bload();if(t==='gm')gmLoad();if(t==='pl'&&!PLOADED)psearch();status();}
 function status(){var nb=Object.keys(bc2Out()).length;document.getElementById('st').textContent=CUR==='bc2'?('Опубликована версия '+PUB.version+' · изменений bc2 в черновике: '+nb):'';document.getElementById('bs').disabled=!dirty;document.getElementById('bp').disabled=!(saved||nb)||dirty;}
 
 /* ===== Игроки ===== */
