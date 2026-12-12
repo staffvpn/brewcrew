@@ -34,6 +34,8 @@ export async function ensureCfg(env) {
   await env.DB.batch([
     env.DB.prepare('CREATE TABLE IF NOT EXISTS cfg_versions (id INTEGER PRIMARY KEY AUTOINCREMENT, data TEXT NOT NULL, by_id INTEGER, at INTEGER NOT NULL, note TEXT)'),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS cfg_draft (id INTEGER PRIMARY KEY CHECK (id = 1), data TEXT NOT NULL, by_id INTEGER, at INTEGER NOT NULL)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS cfg_flags (key TEXT PRIMARY KEY, val TEXT, by_id INTEGER, at INTEGER)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS admin_log (id INTEGER PRIMARY KEY AUTOINCREMENT, by_id INTEGER NOT NULL, kind TEXT NOT NULL, scope TEXT NOT NULL, targets TEXT, params TEXT, n INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL, undone_at INTEGER)'),
   ]);
 }
 
@@ -140,3 +142,21 @@ export function cleanBc2(input) {
   }
   return out;
 }
+
+// ---------- какая игра открывается: main (основная) | testers (bc2 только у тестеров) | all (bc2 у всех) ----------
+export const VARIANT_MODES = ['main', 'testers', 'all'];
+export async function getVariant(env) {
+  const rows = ((await env.DB.prepare("SELECT key, val, by_id, at FROM cfg_flags WHERE key IN ('variant', 'testers')").all()).results) || [];
+  const m = Object.fromEntries(rows.map(r => [r.key, r]));
+  let testers = []; try { const t = JSON.parse((m.testers && m.testers.val) || '[]'); if (Array.isArray(t)) testers = t.filter(Number.isSafeInteger).slice(0, 200); } catch {}
+  const mode = m.variant && VARIANT_MODES.includes(m.variant.val) ? m.variant.val : 'main';
+  return { mode, testers, at: (m.variant && m.variant.at) || 0, by: (m.variant && m.variant.by_id) || null };
+}
+export async function setVariant(env, by, mode, testers) {
+  const now = Date.now(), st = [];
+  st.push(env.DB.prepare("INSERT INTO cfg_flags (key, val, by_id, at) VALUES ('variant', ?1, ?2, ?3) ON CONFLICT(key) DO UPDATE SET val = ?1, by_id = ?2, at = ?3").bind(mode, by, now));
+  if (Array.isArray(testers)) st.push(env.DB.prepare("INSERT INTO cfg_flags (key, val, by_id, at) VALUES ('testers', ?1, ?2, ?3) ON CONFLICT(key) DO UPDATE SET val = ?1, by_id = ?2, at = ?3").bind(JSON.stringify(testers.filter(Number.isSafeInteger).slice(0, 200)), by, now));
+  st.push(env.DB.prepare("INSERT INTO admin_log (by_id, kind, scope, targets, params, n, at) VALUES (?1, 'variant', 'all', NULL, ?2, 0, ?3)").bind(by, JSON.stringify({ mode, testers: Array.isArray(testers) ? testers : undefined }), now));
+  await env.DB.batch(st);
+}
+export const variantFor = (v, uid) => v.mode === 'all' || (v.mode === 'testers' && Number.isSafeInteger(uid) && v.testers.includes(uid)) ? 'bc2' : 'main';

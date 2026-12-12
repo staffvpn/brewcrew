@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="ru">
 <head>
+<script>/* переключатель игры: тестерам из редактора открывается bc2 */(function(){try{if(/[?&]main=1/.test(location.search))return;var d=new URLSearchParams(location.hash.slice(1)).get('tgWebAppData');if(!d){var s=JSON.parse(sessionStorage.getItem('__telegram__initParams')||'null');d=s&&s.tgWebAppData;}if(!d)return;var u=JSON.parse(new URLSearchParams(d).get('user')||'null');if(!u||!u.id)return;fetch('/api/variant?uid='+u.id,{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){if(j&&j.ok&&j.v==='bc2')location.replace('/bc2/'+location.search+location.hash);}).catch(function(){});}catch(e){}})();</script>
 <meta name="brewcrew-build" content="v15-full-account-recovery-20261116">
 <meta charset="utf-8">
 <script src="preview-sandbox.js?v=20261118-compact"></script>

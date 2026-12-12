@@ -3,29 +3,28 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Brew Crew — настраиваемая версия</title>
+<title>Brew Crew — управление</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 :root{--bg:#fff7ec;--card:#fff;--ink:#241a12;--mut:#7a6a5a;--line:#e8d9c5;--acc:#b5651d;--ok:#2d8a4e;--bad:#c0392b}
 @media(prefers-color-scheme:dark){:root{--bg:#1d1611;--card:#2a2018;--ink:#f6ead9;--mut:#b09c86;--line:#44352a;--acc:#e0954a}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,sans-serif;padding:12px 12px 96px}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,sans-serif;padding:12px 12px 24px}
+body.bar{padding-bottom:96px}
 h1{font-size:18px;margin:4px 0 2px}.sub{color:var(--mut);font-size:13px;margin-bottom:10px}
-input,textarea,button{font:inherit;color:inherit}
-.search{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);margin-bottom:8px}
-.row{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;display:flex;gap:10px;align-items:center}
+input,textarea,button,select{font:inherit;color:inherit}
+.f,.search{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card)}.search{margin-bottom:8px}
+.row{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;display:flex;gap:10px;align-items:center;cursor:pointer}
 .row.ch{border-color:var(--acc)}.row .t{flex:1;min-width:0}.row b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.row small{color:var(--mut)}.price{font-weight:600;white-space:nowrap}.arch{opacity:.5}
-.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px}
+.row small{color:var(--mut)}.price{font-weight:600;white-space:nowrap}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom));display:none;gap:8px}body.bar .bar{display:flex}
 .btn{flex:1;padding:11px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer}
-.btn.p{background:var(--acc);border-color:var(--acc);color:#fff}.btn:disabled{opacity:.4}
-.sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;z-index:5}.sheet.on{display:flex}
-.panel{background:var(--bg);width:100%;max-height:88%;overflow:auto;border-radius:16px 16px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom))}
+.btn.p{background:var(--acc);border-color:var(--acc);color:#fff}.btn.d{border-color:var(--bad);color:var(--bad)}.btn:disabled{opacity:.4}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;z-index:20}.sheet.on{display:flex}
+.panel{background:var(--bg);width:100%;max-height:90%;overflow:auto;border-radius:16px 16px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom))}
 label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
-.f{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
-.msg{text-align:center;color:var(--mut);padding:40px 10px}.tag{font-size:12px;color:var(--ok)}
-
-.tabs{display:flex;gap:6px;margin:8px 0 10px}.tab{flex:1;padding:9px;border-radius:10px;border:1px solid var(--line);background:var(--card);text-align:center;cursor:pointer}.tab.on{background:var(--acc);border-color:var(--acc);color:#fff}
-.chips{display:flex;gap:6px;margin-bottom:8px}.chip{padding:5px 10px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-size:13px;cursor:pointer}.chip.on{border-color:var(--acc);color:var(--acc)}
+.msg{text-align:center;color:var(--mut);padding:30px 10px}.tag{font-size:12px;color:var(--ok)}
+.tabs{display:flex;gap:6px;margin:8px 0 10px}.tab{flex:1;padding:9px 4px;border-radius:10px;border:1px solid var(--line);background:var(--card);text-align:center;cursor:pointer;font-size:14px}.tab.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.chips{display:flex;gap:6px;margin-bottom:8px;overflow-x:auto;padding-bottom:4px}.chip{padding:5px 10px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-size:13px;cursor:pointer;white-space:nowrap}.chip.on{border-color:var(--acc);color:var(--acc)}
 .warn{background:rgba(224,149,74,.15);border:1px solid var(--acc);border-radius:10px;padding:8px 10px;font-size:13px;margin-bottom:8px}
 .scr{position:fixed;inset:0;background:var(--bg);z-index:8;display:none;flex-direction:column}.scr.on{display:flex}
 .scr .hd{display:flex;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--card)}.scr .hd b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -34,86 +33,138 @@ label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
 .nd{border:1px solid var(--line);border-radius:10px;background:var(--card);margin-bottom:6px}.nd>.h{display:flex;gap:6px;align-items:center;padding:8px 10px;cursor:pointer}.nd>.h span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nd>.c{padding:2px 10px 10px;border-top:1px solid var(--line)}
 .kv{display:flex;gap:8px;align-items:flex-start;margin-top:8px}.kv>label{flex:0 0 34%;margin:8px 0 0;font-size:12px;word-break:break-all}.kv>div{flex:1;min-width:0}
 .cd{display:inline-block;font-size:12px;color:var(--mut);border:1px dashed var(--line);border-radius:8px;padding:4px 8px;word-break:break-all}
-.ed{border-color:var(--acc)!important}
-textarea.js{font:12px/1.4 ui-monospace,monospace;min-height:55vh}
+.ed{border-color:var(--acc)!important}textarea.js{font:12px/1.4 ui-monospace,monospace;min-height:55vh}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.grid .btn{flex:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px}.card h3{margin:0 0 6px;font-size:14px}
+.li{font-size:13px;padding:4px 0;border-top:1px solid var(--line)}.li:first-child{border-top:0}.mut{color:var(--mut)}
+.mode{display:block;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:12px;margin-bottom:8px;cursor:pointer}.mode.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}.mode b{display:block}
 </style>
 </head>
 <body>
-<h1>Настраиваемая версия</h1>
+<h1>Brew Crew: управление</h1>
 <div class="sub" id="st">Загрузка…</div>
-<div class="tabs"><div class="tab on" id="t_shop" onclick="tab('shop')">Магазин</div><div class="tab" id="t_bc2" onclick="tab('bc2')">bc2: данные</div></div>
-<div id="p_shop"><input class="search" id="q" placeholder="Поиск товара" oninput="draw()"><div id="list"></div></div>
+<div class="tabs"><div class="tab on" id="t_pl" onclick="tab('pl')">Игроки</div><div class="tab" id="t_bc2" onclick="tab('bc2')">Данные bc2</div><div class="tab" id="t_gm" onclick="tab('gm')">Игра</div></div>
+
+<div id="p_pl">
+ <div style="display:flex;gap:8px;margin-bottom:8px"><button class="btn p" onclick="massOpen()">Выдать всем…</button><button class="btn" onclick="journalOpen()">Журнал</button></div>
+ <input class="search" id="pq" placeholder="Поиск: имя, @ник, кофейня или ID" onkeydown="if(event.key==='Enter')psearch()" oninput="pdebounce()">
+ <div id="plist"><div class="msg">Загрузка…</div></div>
+</div>
+
 <div id="p_bc2" style="display:none">
-<div class="warn">Правки bc2 вступают в силу после «Опубликовать», при следующем открытии /bc2/. Если игра сломалась, откройте /bc2/?nocfg=1 и верните прошлую версию в «Истории».</div>
-<input class="search" id="bq" placeholder="Поиск по названию таблицы или тексту" oninput="bdraw()">
-<div class="chips"><div class="chip on" id="f_all" onclick="bfilter('all')">Все</div><div class="chip" id="f_ch" onclick="bfilter('ch')">Изменённые</div></div>
-<div id="blist"><div class="msg">Загрузка…</div></div></div>
+ <div class="warn">Правки bc2 вступают в силу после «Опубликовать», при следующем открытии bc2. Если игра сломалась, откройте /bc2/?nocfg=1 и верните прошлую версию в «Истории».</div>
+ <input class="search" id="bq" placeholder="Поиск по названию таблицы или тексту" oninput="bdraw()">
+ <div class="chips" id="bchips"></div>
+ <div id="blist"><div class="msg">Загрузка…</div></div>
+</div>
+
+<div id="p_gm" style="display:none"></div>
+
+<div class="bar"><button class="btn" onclick="hist()">История</button><button class="btn" id="bs" onclick="save()" disabled>Черновик</button><button class="btn p" id="bp" onclick="pub()" disabled>Опубликовать</button></div>
+
 <div class="scr" id="scr"><div class="hd"><button class="sm" onclick="bclose()">‹ Назад</button><b id="s_t"></b><button class="sm" id="s_js" onclick="bjson()">JSON</button><button class="sm" onclick="breset()">Сбросить</button></div><div class="bd" id="s_b"></div></div>
-<div class="bar"><button class="btn" id="bh" onclick="hist()">История</button><button class="btn" id="bs" onclick="save()" disabled>Черновик</button><button class="btn p" id="bp" onclick="pub()" disabled>Опубликовать</button></div>
+<div class="scr" id="pscr" style="z-index:9"><div class="hd"><button class="sm" onclick="pclose()">‹ Назад</button><b id="ps_t"></b><button class="sm" onclick="pcardLoad()">Обновить</button></div><div class="bd" id="ps_b"></div></div>
+<div class="scr" id="jscr" style="z-index:9"><div class="hd"><button class="sm" onclick="jclose()">‹ Назад</button><b>Журнал действий</b><button class="sm" onclick="journalOpen()">Обновить</button></div><div class="bd" id="j_b"></div></div>
 <div class="sheet" id="sh" onclick="if(event.target===this)closeSheet()"><div class="panel" id="pn"></div></div>
 <script>
 var tg=window.Telegram&&Telegram.WebApp;if(tg){tg.ready();tg.expand();}
-var CAT=[],PUB={},DR={},dirty=false,saved=false,BCS={},BCW={},BCD=null,CUR='shop',BFIL='all',OPEN=null,JSMODE=false;
-function api(action,extra){return fetch('/api/cfg-admin',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.assign({initData:tg&&tg.initData||'',action:action},extra||{}))}).then(function(r){return r.json()});}
-function eff(it){return Object.assign({},it,DR[it.sku]||{});}
-function fmt(n){return Math.round(n).toLocaleString('ru-RU');}
-function priceOf(e){return e.currency==='GAME'?fmt(e.gamePrice)+' ₽кассы':fmt(e.stars)+' ★';}
-function draw(){var q=document.getElementById('q').value.trim().toLowerCase(),h='';
- CAT.forEach(function(it){var e=eff(it);if(q&&(e.title+' '+it.sku).toLowerCase().indexOf(q)<0)return;
-  h+='<div class="row'+(DR[it.sku]?' ch':'')+(e.archived?' arch':'')+'" onclick="edit(\''+it.sku+'\')"><div class="t"><b>'+esc(e.title)+'</b><small>'+esc(it.sku)+(e.archived?' · в архиве':'')+(DR[it.sku]?' · <span class="tag">изменено</span>':'')+'</small></div><div class="price">'+priceOf(e)+'</div></div>';});
- document.getElementById('list').innerHTML=h||'<div class="msg">Ничего не найдено</div>';
- var n=Object.keys(DR).length,nb=Object.keys(bc2Out()).length;document.getElementById('st').textContent='Опубликована версия '+PUB.version+' · изменений в черновике: магазин '+n+', bc2 '+nb;
- document.getElementById('bs').disabled=!dirty;document.getElementById('bp').disabled=!(saved||n||nb)||dirty;}
+var CUR='pl',PUB={version:0},SHOPKEEP={},BCS={},BCW={},BCD=null,BFIL='all',OPEN=null,JSMODE=false,dirty=false,saved=false,ME=0;
+try{ME=tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user&&tg.initDataUnsafe.user.id||0;}catch(e){}
+function post(path,action,extra){return fetch(path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(Object.assign({initData:tg&&tg.initData||'',action:action},extra||{}))}).then(function(r){return r.json().catch(function(){return{ok:false,error:'Ошибка ответа'};});}).catch(function(){return{ok:false,error:'Нет связи с сервером'};});}
+function api(a,x){return post('/api/cfg-admin',a,x);}
+function papi(a,x){return post('/api/players-admin',a,x);}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]});}
-function edit(sku){var it=CAT.find(function(x){return x.sku===sku}),e=eff(it),g=it.currency==='GAME';
- document.getElementById('pn').innerHTML='<b>'+esc(sku)+'</b><label>Название</label><input class="f" id="e_t" value="'+esc(e.title)+'"><label>Описание</label><textarea class="f" id="e_d" rows="4">'+esc(e.desc)+'</textarea>'
- +(g?'<label>Цена в кассе кофейни</label><input class="f" id="e_g" type="number" min="0" value="'+e.gamePrice+'">':'<label>Цена в Telegram Stars</label><input class="f" id="e_s" type="number" min="0" value="'+e.stars+'">')
- +'<label><input type="checkbox" id="e_a"'+(e.archived?' checked':'')+'> В архиве (скрыть из магазина)</label><div style="display:flex;gap:8px;margin-top:14px"><button class="btn" onclick="reset(\''+sku+'\')">Сбросить</button><button class="btn p" onclick="apply(\''+sku+'\')">Готово</button></div>';
- document.getElementById('sh').classList.add('on');}
-function closeSheet(){document.getElementById('sh').classList.remove('on');}
-function apply(sku){var it=CAT.find(function(x){return x.sku===sku}),o={},t=val('e_t'),d=val('e_d');
- if(t&&t!==it.title)o.title=t;if(d&&d!==it.description&&d!==it.desc)o.desc=d;
- var g=document.getElementById('e_g'),s=document.getElementById('e_s');
- if(g&&parseInt(g.value,10)!==it.gamePrice&&g.value!=='')o.gamePrice=parseInt(g.value,10);
- if(s&&parseInt(s.value,10)!==it.stars&&s.value!=='')o.stars=parseInt(s.value,10);
- var a=document.getElementById('e_a').checked;if(a!==it.archived)o.archived=a;
- if(Object.keys(o).length)DR[sku]=o;else delete DR[sku];dirty=true;saved=false;closeSheet();draw();}
-function reset(sku){delete DR[sku];dirty=true;saved=false;closeSheet();draw();}
-function val(id){return document.getElementById(id).value.trim();}
-function save(){api('save',{shop:DR,bc2:bc2Out()}).then(function(r){if(r&&r.ok){DR=r.shop;dirty=false;saved=true;draw();toast('Черновик сохранён');}else toast((r&&r.error)||'Ошибка');});}
-function pub(){var n=Object.keys(DR).length;if(!confirm('Опубликовать '+n+' изм.? Версия появится в настройках игры.'))return;
- api('publish',{}).then(function(r){if(r&&r.ok){PUB={version:r.version};saved=false;draw();toast('Опубликовано: версия '+r.version);}else toast((r&&r.error)||'Ошибка');});}
-function hist(){api('history').then(function(r){if(!r||!r.ok)return toast('Ошибка');
- var h='<b>История версий</b>'+(r.versions.length?'':'<div class="msg">Пока пусто</div>');
- r.versions.forEach(function(v){h+='<div class="row"><div class="t"><b>Версия '+v.id+'</b><small>'+new Date(v.at).toLocaleString('ru-RU')+(v.note?' · '+esc(v.note):'')+'</small></div><button class="btn" style="flex:none" onclick="back('+v.id+')">Вернуть</button></div>';});
- document.getElementById('pn').innerHTML=h;document.getElementById('sh').classList.add('on');});}
-function back(v){if(!confirm('Вернуть версию '+v+'? Она станет текущей.'))return;api('rollback',{version:v}).then(function(r){if(r&&r.ok){closeSheet();load();toast('Возвращена версия '+v);}else toast((r&&r.error)||'Ошибка');});}
-function toast(t){if(tg&&tg.showAlert)tg.showAlert(t);else alert(t);}
-function load(){if(!tg||!tg.initData){document.getElementById('st').textContent='';document.getElementById('list').innerHTML='<div class="msg">Откройте редактор из бота командой /custom.</div>';return;}
- api('load').then(function(r){if(!r||!r.ok){document.getElementById('st').textContent='';document.getElementById('list').innerHTML='<div class="msg">'+esc((r&&r.error)||'Нет доступа')+'</div>';return;}
-  CAT=r.catalog;PUB=r.published;var src=r.draft||r.published;DR=JSON.parse(JSON.stringify(src.shop||{}));BCS=JSON.parse(JSON.stringify(src.bc2||{}));BCW={};dirty=false;saved=!!r.draft;draw();if(CUR==='bc2')bload();});}
-load();
-/* ===== bc2: редактор таблиц ===== */
-var LAB={MENU:'Меню: напитки и еда',UPG:'Улучшения кофейни',ACH:'Достижения',PERKS:'Перки (мета-прокачка)',ROOMS:'Залы и точки',BOSSES:'Боссы и проверяющие',STOCK:'Склад и закупки',WEEKDAYS:'Дни недели',NAMES_M:'Имена (мужские)',NAMES_F:'Имена (женские)',NAMES:'Имена',GUEST_LINES:'Реплики гостей',STAFF_LINES:'Реплики персонала'};
-function isCode(x){return x&&typeof x==='object'&&!Array.isArray(x)&&('$code' in x);}
+function fmt(n){return Math.round(Number(n)||0).toLocaleString('ru-RU');}
+function ago(ts){if(!ts)return 'никогда';var m=Math.round((Date.now()-ts)/60000);if(m<3)return 'в игре';if(m<60)return m+' мин назад';var h=Math.round(m/60);if(h<48)return h+' ч назад';return Math.round(h/24)+' дн назад';}
+function when(ts){return ts?new Date(ts).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';}
+function toast(t){if(tg&&tg.showAlert)tg.showAlert(String(t));else alert(t);}
+function ask(msg,cb){if(tg&&tg.showConfirm)tg.showConfirm(msg,function(ok){if(ok)cb();});else if(confirm(msg))cb();}
 function clone(x){return JSON.parse(JSON.stringify(x));}
 function el(t,a,k){var e=document.createElement(t),i;if(a)for(i in a){if(i==='text')e.textContent=a[i];else if(i==='cls')e.className=a[i];else if(i.slice(0,2)==='on')e[i]=a[i];else e.setAttribute(i,a[i]);}(k||[]).forEach(function(c){if(c)e.appendChild(c);});return e;}
-function tab(t){CUR=t;['shop','bc2'].forEach(function(x){document.getElementById('t_'+x).classList.toggle('on',x===t);document.getElementById('p_'+x).style.display=x===t?'':'none';});if(t==='bc2')bload();}
-function bload(){if(BCD){bdraw();return;}api('bc2defaults').then(function(r){if(!r||!r.ok){document.getElementById('blist').innerHTML='<div class="msg">'+esc((r&&r.error)||'Не удалось загрузить таблицы')+'</div>';return;}BCD=r.tables;Object.keys(BCD).forEach(function(k){BCD[k]._s=(k+' '+(LAB[k]||'')+' '+JSON.stringify(BCD[k].value)).toLowerCase();});bdraw();});}
-function bfilter(f){BFIL=f;document.getElementById('f_all').classList.toggle('on',f==='all');document.getElementById('f_ch').classList.toggle('on',f==='ch');bdraw();}
+function closeSheet(){document.getElementById('sh').classList.remove('on');}
+function sheet(node){var p=document.getElementById('pn');p.innerHTML='';p.appendChild(node);document.getElementById('sh').classList.add('on');}
+function tab(t){CUR=t;['pl','bc2','gm'].forEach(function(x){document.getElementById('t_'+x).classList.toggle('on',x===t);document.getElementById('p_'+x).style.display=x===t?'':'none';});document.body.classList.toggle('bar',t==='bc2');if(t==='bc2')bload();if(t==='gm')gmLoad();if(t==='pl'&&!PLOADED)psearch();status();}
+function status(){var nb=Object.keys(bc2Out()).length;document.getElementById('st').textContent=CUR==='bc2'?('Опубликована версия '+PUB.version+' · изменений bc2 в черновике: '+nb):'';document.getElementById('bs').disabled=!dirty;document.getElementById('bp').disabled=!(saved||nb)||dirty;}
+
+/* ===== Игроки ===== */
+var PLOADED=false,PID=0,PD=null,CATALOG=null,PTM=null;
+function pdebounce(){clearTimeout(PTM);PTM=setTimeout(psearch,450);}
+function psearch(){var q=document.getElementById('pq').value;papi('search',{q:q}).then(function(r){PLOADED=true;var b=document.getElementById('plist');if(!r||!r.ok){b.innerHTML='<div class="msg">'+esc((r&&r.error)||'Нет доступа')+'</div>';return;}
+ b.innerHTML='';if(!r.players.length){b.innerHTML='<div class="msg">Никого не найдено</div>';return;}
+ if(!q)b.appendChild(el('div',{cls:'sub',text:'Последние игроки. Для поиска введите имя, ник, кофейню или ID.'}));
+ r.players.forEach(function(p){b.appendChild(el('div',{cls:'row',onclick:function(){popen(p.tg_id);}},[el('div',{cls:'t'},[el('b',{text:(p.first_name||'?')+' · «'+(p.cafe||'без названия')+'»'}),el('small',{text:'ID '+p.tg_id+' · ур. '+p.level+' · '+fmt(p.money)+' ₽ · '+ago(p.last_seen)+(p.banned?' · бан':'')})]),el('div',{cls:'price',text:'›'})]));});});}
+function popen(id){PID=id;document.getElementById('pscr').classList.add('on');pcardLoad();}
+function pclose(){document.getElementById('pscr').classList.remove('on');}
+function pcardLoad(){var b=document.getElementById('ps_b');b.innerHTML='<div class="msg">Загрузка…</div>';papi('card',{id:PID}).then(function(r){if(!r||!r.ok){b.innerHTML='<div class="msg">'+esc((r&&r.error)||'Ошибка')+'</div>';return;}PD=r;var p=r.player;document.getElementById('ps_t').textContent=(p.first_name||'Игрок')+' · '+p.tg_id;b.innerHTML='';
+ var info=el('div',{cls:'card'},[el('h3',{text:'☕ '+(p.cafe||'Кофейня без названия')+(p.banned?' · заблокирован':'')}),
+  el('div',{cls:'li',text:(p.first_name||'')+(p.username?' · @'+p.username:'')+' · '+(p.city||'город не выбран')}),
+  el('div',{cls:'li',text:'Уровень '+p.level+' · залов '+(p.rooms||1)+' · франшиз '+(p.franchises||0)}),
+  el('div',{cls:'li',text:'Баланс на последней синхронизации: '+fmt(p.money)+' ₽ · заработано всего '+fmt(p.earned)+' ₽'}),
+  el('div',{cls:'li',text:'Заходов '+p.sessions+' · был(а) '+ago(p.last_seen)+' · с '+when(p.created_at)}),
+  el('div',{cls:'li',text:r.pending?('В очереди невыполненных операций: '+r.pending+' (применятся, когда игрок зайдёт)'):'Очередь операций пуста'})]);b.appendChild(info);
+ var g=el('div',{cls:'grid'});[['Начислить деньги','money_give'],['Списать деньги','money_take'],['Установить баланс','money_set'],['Выдать уровень','level'],['Выдать предмет','item_give'],['Забрать выданный предмет','item_take'],['Выдать значок','badge'],['Сообщение в игре','msg']].forEach(function(a){g.appendChild(el('button',{cls:'btn',text:a[0],onclick:function(){actForm(a[1],'one',[PID]);}}));});b.appendChild(g);
+ var pur=el('div',{cls:'card'},[el('h3',{text:'Покупки и выданное ('+r.purchases.length+')'})]);if(!r.purchases.length)pur.appendChild(el('div',{cls:'li mut',text:'Пока ничего'}));
+ r.purchases.forEach(function(x){pur.appendChild(el('div',{cls:'li',text:(x.refunded?'⛔ ':'')+x.title+' · '+(x.admin?'выдано админом':x.stars+' ★')+' · '+when(x.created_at)+(x.expires_at?' · до '+when(x.expires_at):'')}));});b.appendChild(pur);
+ var ops=el('div',{cls:'card'},[el('h3',{text:'Последние операции'})]);if(!r.ops.length)ops.appendChild(el('div',{cls:'li mut',text:'Пока ничего'}));
+ r.ops.forEach(function(o){ops.appendChild(el('div',{cls:'li',text:opName(o.op)+(o.amount!=null?' '+fmt(o.amount):'')+(o.text?' · '+String(o.text).slice(0,60):'')+' · '+when(o.created_at)+(o.applied_at?' ✓':' · ждёт входа')}));});b.appendChild(ops);
+ if(r.badges.length){var bd=el('div',{cls:'card'},[el('h3',{text:'Значки bc2'})]);r.badges.forEach(function(x){bd.appendChild(el('div',{cls:'li',text:x.name+' · '+when(x.at)}));});b.appendChild(bd);}});}
+var OPN={give:'Начислено',take:'Списано',set:'Баланс',level:'Уровень',badge:'Значок',msg:'Сообщение',ent:'Покупки обновлены',staff:'Легенда в команду',cash:'Покупка денег',refgift:'Реферальный бонус',grant:'Выдано',wipe:'Удаление',rename:'Переименование',xp:'Опыт',sp:'Очки сезона',manage:'Изменение имущества'};
+function opName(o){return OPN[o]||o;}
+var KT={money_give:'Начислить деньги',money_take:'Списать деньги',money_set:'Установить баланс',level:'Выдать уровень',badge:'Выдать значок',msg:'Сообщение в игре',item_give:'Выдать предмет',item_take:'Забрать выданный предмет'};
+function ensureCatalog(cb){if(CATALOG)return cb();papi('catalog').then(function(r){CATALOG=(r&&r.items)||[];cb();});}
+function actForm(kind,scope,ids){var run=function(){var box=el('div'),f={};box.appendChild(el('b',{text:KT[kind]+(scope==='all'?' · ВСЕМ':scope==='list'?' · списку ('+ids.length+')':'')}));
+ var field=function(lbl,input){box.appendChild(el('label',{text:lbl}));box.appendChild(input);return input;};
+ if(kind.indexOf('money_')===0){f.amount=field(kind==='money_set'?'Новый баланс, ₽':'Сумма, ₽',el('input',{cls:'f',type:'number',inputmode:'numeric',min:'0',placeholder:'например 50000'}));f.text=field('Подпись для игрока (необязательно)',el('input',{cls:'f',maxlength:'60'}));}
+ else if(kind==='level')f.amount=field('Уровень (1–60)',el('input',{cls:'f',type:'number',min:'1',max:'60'}));
+ else if(kind==='badge')f.text=field('Название значка (до 40 символов)',el('input',{cls:'f',maxlength:'40'}));
+ else if(kind==='msg')f.text=field('Текст сообщения',el('textarea',{cls:'f',rows:'4',maxlength:'500'}));
+ else{var q=field('Поиск предмета',el('input',{cls:'f',placeholder:'название или код'})),sel=el('select',{cls:'f',size:'7'});box.appendChild(sel);f.item=sel;
+  var paint=function(){var t=q.value.trim().toLowerCase(),n=0;sel.innerHTML='';CATALOG.forEach(function(x){if(n>=60)return;if(t&&(x.title+' '+x.id).toLowerCase().indexOf(t)<0)return;n++;var o=el('option',{value:x.id,text:x.title+(x.only_main?' (только основная игра)':'')+' · '+x.id});sel.appendChild(o);});if(sel.options.length)sel.selectedIndex=0;};q.oninput=paint;paint();
+  box.appendChild(el('div',{cls:'sub',style:'margin-top:6px',text:'Предметы «только основная игра» в bc2 не отображаются. Покупки за игровую валюту выдать нельзя.'}));}
+ var info=el('div',{cls:'sub',style:'margin-top:8px'});box.appendChild(info);var conf;
+ if(scope==='all'){info.textContent='Считаю, сколько игроков получит…';papi('preview',{scope:'all'}).then(function(r){info.textContent='Получат все активные игроки: '+(r&&r.n)+'.';});conf=field('Для подтверждения напишите ВСЕМ',el('input',{cls:'f',placeholder:'ВСЕМ'}));}
+ var go=el('button',{cls:'btn p',style:'width:100%;margin-top:12px',text:'Выполнить',onclick:function(){
+  var body={kind:kind,scope:scope,id:ids[0],ids:ids};if(f.amount)body.amount=Number(f.amount.value);if(f.text)body.text=f.text.value;if(f.item){if(!f.item.value)return toast('Выберите предмет');body.item=f.item.value;}
+  if(scope==='all'){if(!conf||conf.value.trim()!=='ВСЕМ')return toast('Напишите ВСЕМ для подтверждения');body.confirm='ВСЕМ';}
+  ask(KT[kind]+': '+(scope==='all'?'ВСЕМ игрокам':scope==='list'?ids.length+' игрокам':'этому игроку')+'?',function(){go.disabled=true;papi('act',body).then(function(r){go.disabled=false;if(r&&r.ok){closeSheet();toast('Готово. Затронуто игроков: '+r.n+'. Действие записано в журнал.');if(PID&&scope==='one')pcardLoad();}else toast((r&&r.error)||'Ошибка');});});}});
+ box.appendChild(go);sheet(box);};
+ if(kind.indexOf('item_')===0)ensureCatalog(run);else run();}
+function massOpen(){var box=el('div'),sc='all',idsTa=null;box.appendChild(el('b',{text:'Что сделать'}));
+ var kinds=el('select',{cls:'f'});['money_give','money_take','money_set','level','item_give','badge','msg'].forEach(function(k){kinds.appendChild(el('option',{value:k,text:KT[k]}));});box.appendChild(el('label',{text:'Действие'}));box.appendChild(kinds);
+ box.appendChild(el('label',{text:'Кому'}));var who=el('select',{cls:'f'},[el('option',{value:'all',text:'Всем активным игрокам'}),el('option',{value:'list',text:'Списку ID'})]);box.appendChild(who);
+ idsTa=el('textarea',{cls:'f',rows:'3',placeholder:'ID через пробел или запятую',style:'display:none;margin-top:6px'});box.appendChild(idsTa);who.onchange=function(){idsTa.style.display=who.value==='list'?'':'none';};
+ box.appendChild(el('button',{cls:'btn p',style:'width:100%;margin-top:12px',text:'Дальше',onclick:function(){var ids=idsTa.value.split(/[\s,;]+/).map(Number).filter(function(n){return n>0;});if(who.value==='list'&&!ids.length)return toast('Введите хотя бы один ID');actForm(kinds.value,who.value,ids);}}));sheet(box);}
+function journalOpen(){document.getElementById('jscr').classList.add('on');var b=document.getElementById('j_b');b.innerHTML='<div class="msg">Загрузка…</div>';papi('journal',{limit:60}).then(function(r){b.innerHTML='';if(!r||!r.ok){b.innerHTML='<div class="msg">'+esc((r&&r.error)||'Ошибка')+'</div>';return;}if(!r.log.length){b.innerHTML='<div class="msg">Журнал пуст</div>';return;}
+ r.log.forEach(function(x){var who=x.scope==='all'?'всем':(x.idsTotal>1?x.idsTotal+' игрокам':(x.ids&&x.ids[0])||'');var det=[x.item,x.amount!=null?fmt(x.amount):null,x.text,x.mode].filter(Boolean).join(' · ');
+  var row=el('div',{cls:'card'},[el('h3',{text:x.title+' · '+who+(x.undone?' · отменено':'')}),el('div',{cls:'li',text:det||'—'}),el('div',{cls:'li mut',text:'#'+x.id+' · '+when(x.at)+' · админ '+x.by+' · затронуто '+x.n})]);
+  if(x.canUndo)row.appendChild(el('button',{cls:'btn d',style:'width:100%;margin-top:6px',text:'Отменить',onclick:function(){ask('Отменить действие #'+x.id+'?',function(){papi('undo',{id:x.id}).then(function(u){if(u&&u.ok){toast('Отменено. Затронуто: '+u.n);journalOpen();}else toast((u&&u.error)||'Ошибка');});});}}));b.appendChild(row);});});}
+function jclose(){document.getElementById('jscr').classList.remove('on');}
+var LABRAW="WEEKDAYS|В|Дни недели\nCITIES|В|Города\nWEATHER|В|Погода\nPART_N|В|Части дня (утро, день, вечер)\nSEZ_MONTHS|В|Названия месяцев для сезонов\nSEZ_INFO|В|Описание сезона и его напиток\nWD_TRAFFIC|В|Поток гостей по дням недели\nSTOCK|М|Склад: сырьё, единицы, фасовка\nMENU|М|Меню: напитки и еда\nSUPPLIERS|М|Поставщики\nSERVICES|М|Услуги: клининг и другие\nKITCHEN|М|Кухня: ступени развития\nD_DRINKS|М|Напитки в заказах\nD_SIZES|М|Размеры порций\nD_MILKS|М|Виды молока\nD_ADDS|М|Добавки: сироп, сахар\nD_NOMILK|М|Напитки без молока\nCONSUMABLE|М|Расходуемые бонусы\nCONSUMABLE2|М|Расходуемые бонусы (вторая версия)\nLEVEL_MENU|Х|Что открывается в меню по уровням\nROOMS|К|Залы и точки\nUPG|К|Улучшения кофейни\nBUILD|К|Оснащение: оборудование\nEQ|К|Поломки оборудования\nDECOR|К|Декор\nDECOR_SETS|К|Наборы декора\nDECOR_SLOTS|К|Места под декор\nDECOR_POS|Х|Расположение декора\nDECOR_GONE|К|Пропавший декор: ключи\nDECOR_GONE_PRICE|К|Пропавший декор: цены\nDECOR_GONE_N|К|Пропавший декор: названия\nH2_DECOR|К|Декор второго зала\nH2_LOOK|К|Как выглядит второй зал\nHALL2_ROLES|П|Должности второго зала\nROOM_DEFS_ALL|К|Дополнительные залы: веранда, лаунж\nINTERIORS|К|Интерьеры: цвета\nINTERIOR_FX|К|Эффекты интерьеров\nINT_STYLE|Х|Связь стилей интерьера\nSCENE_STYLES|К|Стили сцены: цвета\nRIVAL_ROOM_THEME|К|Цвета зала конкурента\nSIGN_FRAMES|К|Рамки вывески\nFRAME_SHOP|К|Рамки в магазине\nFRAME29_D|К|Описания анимаций рамок\nSHOP29_TABS|Х|Вкладки магазина\nMESS|К|Виды беспорядка в зале\nUF34|К|Формы сотрудников: цвета\nMU34|К|Музыка: жанры\nCAT_PX|Х|Рисунок кота (пиксели)\nSTOOLS|Х|Барные стулья\nSINK|Х|Мойка: положение\nSINK_SPOT|Х|Мойка: места\nSPOT|Х|Служебные места в зале\nFOCUS|К|Фокус заведения\nFOCUS_PATH|Х|Связь фокуса и пути\nROLES|П|Должности и их описания\nRANKS|П|Ранги персонала\nRANK_PAY|П|Зарплата по рангам\nRANK_CAP|П|Лимиты по рангам\nRANK_REQ|П|Условия повышения в ранге\nQUIRKS|П|Черты характера сотрудников\nLEGENDS|П|Легендарные сотрудники\nNAMES_M|П|Имена: мужские\nNAMES_F|П|Имена: женские\nNAMES|П|Имена: общий список\nQ_F|П|Склонности сотрудниц\nABSENCE_REASONS|П|Причины прогулов\nQUIT_REASONS|П|Причины увольнения\nWISHES|П|Желания сотрудников\nWISH_ROLE|П|Желания по должностям\nFAULTS|П|Проступки сотрудников\nCONFLICT_REASONS|П|Причины конфликтов\nREVENGE|П|Как сотрудники мстят\nBEEF_REASONS|П|Причины ссор\nARGUE_PAIRS|П|Споры сотрудников: реплики\nDISTRACT|П|Чем отвлекаются сотрудники\nRIOT_LINES|П|Реплики бунта на мойке\nREFUSE_LINES|П|Отказы сотрудников\nSTAFF_LINES|П|Реплики персонала\nTIRED_LINES|П|Реплики уставших сотрудников\nTIRED_LINES14|П|Реплики уставших (версия 14)\nROLE_LINES|П|Реплики по должностям\nROLE_LINES14|П|Реплики по должностям (версия 14)\nCUPS_YELL|П|Крики «где стаканы»\nCUPS_SELF|П|Сам себе мойщица: реплики\nCUPS_BACK|П|Ответы на крики про стаканы\nWASH_LINES|П|Реплики мойщицы\nSTAFF_REV|П|Отзывы сотрудников о хозяине\nREL_N|П|Типы отношений\nCARPET_SAY|П|Вызов на ковёр: реплики\nCARPET_ANS|П|Вызов на ковёр: ответы\nCARPET_END|П|Вызов на ковёр: финалы\nINTERVIEW_Q|П|Собеседование: вопросы\nROLE_Q|П|Собеседование: вопросы по должностям\nROLE_A|П|Собеседование: ответы\nQ2_BY_ROLE|П|Собеседование: второй вопрос\nQ3_BY_ROLE|П|Собеседование: третий вопрос\nREPLIES|П|Собеседование: ваши реплики\nREPLY3|П|Собеседование: ответы на третий вопрос\nHARD|П|Трудные кандидаты\nCV_EXP|П|Резюме: опыт\nCV_WHY|П|Резюме: почему ушёл с прошлой работы\nCV_QUIRK|П|Резюме: о себе\nPRIZE_NAMES|Н|Имена призёров\nREGULARS|Г|Постоянные гости\nWHO|Г|Странные гости: кто пришёл\nWHAT|Г|Странные гости: чего хотят\nVIPS|Г|VIP-гости\nREV_AUTH|Г|Авторы отзывов\nREV_TXT|Г|Тексты отзывов\nANGRY_TXT|Г|Тексты злых отзывов\nGUEST_LINES|Г|Реплики гостей\nGUEST_LINES14|Г|Реплики гостей (версия 14)\nDUMB_LINES|Г|Реплики: гость ничего не понимает\nFAST_LINES|Г|Реплики: торопливые гости\nKID_LINES|Г|Реплики: дети\nCAT_LINES|Г|Реплики про кота\nLZ_CAT|Г|Реплики кота и про кота\nRUSH_LINES|Г|Реплики в запару\nRUSH_LINES14|Г|Реплики в запару (версия 14)\nDIRT_LINES|Г|Реплики про грязь\nDIRT_LINES14|Г|Реплики про грязь (версия 14)\nABSURD14|Г|Абсурдные сценки с гостями\nDUO15|Г|Диалоги сотрудников и гостей\nGUEST_DUO15|Г|Диалоги гостей про замену молока\nGL29_OUT|Г|Реплики гостей: просьбы (29)\nGL29_CTX|Г|Реплики гостей: поводы (29)\nRL29|Г|Реплики сотрудников (29)\nBF34_LINES|Г|Реплики гостей: завтрак\nNB34_LINES|Г|Реплики гостей: ночные\nFLAG34_LINES|Г|Реплики про вывеску\nOUT936|Г|Реплики гостей (936)\nCTX936|Г|Жалобы на обстановку\nREG_ASK|Г|Постоянные гости: просьбы\nREG_ANS|Г|Постоянные гости: ответы\nDIALOGS936|Г|Диалоги в очереди\nGOSSIP936|Г|Сплетни гостей\nNY936|Г|Новогодние реплики гостей\nSTALL937|Г|Реплики при зависшей кассе\nRETURN937|Г|Возвраты: жалобы гостей\nTOAST937|Х|Тосты (937)\nMETER_N|С|Шкалы: душа, пафос, бардак\nPATHS|С|Пути кофейни\nPATH_BONUS|С|Бонусы путей\nRIVALS|С|Конкуренты\nTASK_HINT|С|Подсказки к заданиям\nTASK_HINT7|С|Подсказки к заданиям (склад, запара, доставка)\nTASK_GO|Х|Переходы из заданий\nTWISTS|С|Повороты событий\nTWISTS15|С|Повороты событий (версия 15)\nPITCH|С|Варианты решений в сюжетных сценах\nNIGHT_WHY|С|Почему ночью много гостей\nRUSH_WHY|С|Причины запары\nWAVE_WHY|С|Причины наплыва гостей\nRUSH_EV|С|События запары\nEV_PLACE|С|Где происходят события\nEV_LOOK|С|Как выглядят участники событий\nCHAPTERS|С|Главы: цели на старте\nONB|С|Обучение: шаги\nSPENDS|С|Траты на команду: корпоратив и др.\nPARTY15|С|Последствия корпоратива\nCHARS|С|Персонажи сюжета\nSTORY_REL_FROM_RIVAL|Х|Связи сюжета с конкурентами\nSEASONS|С|Сюжетные сезоны\nGEN_VILLAINS|С|Злодеи\nARCS|С|Сюжетные арки\nCRISES|С|Кризисы\nFILMS|С|Названия фильмов\nWORLD|С|Новости мира\nKK_MOVES|С|Ходы конкурентов\nNEW29|С|Новинки\nCAFE_NAMES|С|Названия кофеен (готовые)\nNAME_A|С|Названия кофеен: прилагательные\nNAME_N|С|Названия кофеен: существительные\nNAME_S|С|Названия кофеен: место\nLZ_ADJ|С|Характеристика заведения: прилагательные\nLZ_NOUN|С|Характеристика заведения: титулы\nLZ_WHY|С|Характеристика заведения: пояснения\nLZ_ADJWHY|С|Характеристика заведения: короткие пояснения\nPERKS|Н|Стартовые перки\nACH|Н|Достижения\nLEVELS|Н|Что открывает каждый уровень\nBOSSES|Н|Боссы и проверяющие\nGOAL|Н|Общая цель игроков\nGOAL_MS|Н|Вехи общей цели\nLG_N|Н|Названия лиг\nSZ31_GEMS|Н|Камни ступеней сезона\nSZ_MILES|Н|Вехи сезона\nMILES34|Н|Вехи (набор 34)\nSZ51F|Н|Награды ступеней сезона (набор F)\nSZ51P|Н|Награды ступеней сезона (набор P)\nSZ51_DEF|Н|Описания наград сезона\nRNAME|Н|Названия редкости\nIN_N|Д|Статьи дохода\nOUT_N|Д|Статьи расхода\nNON_OP_IN|Д|Прочие доходы (коды)\nFINES|Д|Штрафы\nADS|Д|Реклама\nBANK29|Д|Банки и займы\nFIN_ROWS|Д|Строки финансового отчёта\nFIN_CAT_N|Д|Категории финансового отчёта\nREP_N|Д|Статьи репутации\nADMIN_LEG|Д|Подписи к выдаче денег админом\nFEM_SHORT|Х|Грамматика: женские формы слов\nFEM_SPECIAL|Х|Грамматика: женские формы глаголов\nMASC_SPECIAL|Х|Грамматика: мужские формы глаголов";
+var GROUPS={'В':'Мир и время','М':'Меню и склад','К':'Кофейня и интерьер','П':'Персонал','Г':'Гости и реплики','С':'Сюжет и события','Н':'Награды и прогресс','Д':'Деньги и отчёты','Х':'Служебное'};
+var LAB={},GRP={};LABRAW.split('\n').forEach(function(l){var p=l.split('|');LAB[p[0]]=p[2];GRP[p[0]]=p[1];});
+function labOf(k){return LAB[k]||('Служебная таблица '+k);}function grpOf(k){return GRP[k]||'Х';}
+
+/* ===== Данные bc2 ===== */
+function isCode(x){return x&&typeof x==='object'&&!Array.isArray(x)&&('$code' in x);}
+function bload(){if(BCD){bdraw();return;}api('bc2defaults').then(function(r){if(!r||!r.ok){document.getElementById('blist').innerHTML='<div class="msg">'+esc((r&&r.error)||'Не удалось загрузить таблицы')+'</div>';return;}BCD=r.tables;Object.keys(BCD).forEach(function(k){BCD[k]._s=(k+' '+labOf(k)+' '+JSON.stringify(BCD[k].value)).toLowerCase();});chips();bdraw();});}
+function chips(){var c=document.getElementById('bchips');c.innerHTML='';[['all','Все'],['ch','Изменённые']].concat(Object.keys(GROUPS).map(function(g){return[g,GROUPS[g]];})).forEach(function(x){c.appendChild(el('div',{cls:'chip'+(BFIL===x[0]?' on':''),text:x[1],onclick:function(){BFIL=x[0];chips();bdraw();}}));});}
 function bc2Out(){var out={};Object.keys(BCS).forEach(function(k){if(!BCW[k])out[k]=BCS[k];});Object.keys(BCW).forEach(function(k){var o=mkOverride(k);if(o)out[k]=o;});return out;}
 function mkOverride(k){var d=BCD&&BCD[k];if(!d)return BCS[k]||null;var cur=BCW[k];if(JSON.stringify(cur)===JSON.stringify(d.value))return null;if(d.pure)return{m:'r',v:cur};var s=[];(function w(a,b,p){if(isCode(a))return;if(Array.isArray(a)){for(var i=0;i<a.length;i++)w(a[i],b&&b[i],p.concat(String(i)));}else if(a&&typeof a==='object'){for(var q in a)w(a[q],b&&b[q],p.concat(q));}else if(a!==b&&b!==undefined)s.push({p:p,v:b});})(d.value,cur,[]);return s.length?{m:'p',s:s}:null;}
 function working(k){if(BCW[k])return BCW[k];var d=BCD[k],w=clone(d.value),o=BCS[k];if(o){if(o.m==='r'&&d.pure)w=clone(o.v);else if(o.m==='p')(o.s||[]).forEach(function(e){var x=w,i;for(i=0;i<e.p.length-1;i++){if(x==null||typeof x!=='object')return;x=x[e.p[i]];}var lk=e.p[e.p.length-1];if(x!=null&&typeof x==='object'&&!isCode(x[lk]))x[lk]=e.v;});}BCW[k]=w;return w;}
 function isCh(k){var o=BCW[k]?mkOverride(k):BCS[k];return !!o;}
-function bdraw(){if(!BCD)return;var q=document.getElementById('bq').value.trim().toLowerCase(),h='',n=0;Object.keys(BCD).forEach(function(k){var d=BCD[k];if(q&&d._s.indexOf(q)<0)return;var ch=isCh(k);if(BFIL==='ch'&&!ch)return;n++;h+='<div class="row'+(ch?' ch':'')+'" onclick="bopen(\''+k+'\')"><div class="t"><b>'+esc(LAB[k]||k)+'</b><small>'+esc(k)+' · значений: '+d.leaves+(d.pure?'':' · есть код')+(ch?' · <span class="tag">изменено</span>':'')+'</small></div><div class="price">›</div></div>';});document.getElementById('blist').innerHTML=h||'<div class="msg">Ничего не найдено</div>';draw();}
-function bopen(k){OPEN=k;JSMODE=false;document.getElementById('s_t').textContent=(LAB[k]||k)+' · '+k;document.getElementById('s_js').style.display=BCD[k].pure?'':'none';document.getElementById('scr').classList.add('on');brender();}
+function bdraw(){if(!BCD)return;var q=document.getElementById('bq').value.trim().toLowerCase(),h='',list=Object.keys(BCD);
+ list.sort(function(a,b){var ga=Object.keys(GROUPS).indexOf(grpOf(a)),gb=Object.keys(GROUPS).indexOf(grpOf(b));return ga-gb||labOf(a).localeCompare(labOf(b),'ru');});
+ list.forEach(function(k){var d=BCD[k];if(q&&d._s.indexOf(q)<0)return;var ch=isCh(k);if(BFIL==='ch'&&!ch)return;if(BFIL!=='all'&&BFIL!=='ch'&&grpOf(k)!==BFIL)return;
+  h+='<div class="row'+(ch?' ch':'')+'" onclick="bopen(\''+k+'\')"><div class="t"><b>'+esc(labOf(k))+'</b><small>'+esc(GROUPS[grpOf(k)])+' · значений: '+d.leaves+(d.pure?'':' · есть код')+(ch?' · <span class="tag">изменено</span>':'')+' · '+esc(k)+'</small></div><div class="price">›</div></div>';});
+ document.getElementById('blist').innerHTML=h||'<div class="msg">Ничего не найдено</div>';status();}
+function bopen(k){OPEN=k;JSMODE=false;document.getElementById('s_t').textContent=labOf(k);document.getElementById('s_js').style.display=BCD[k].pure?'':'none';document.getElementById('scr').classList.add('on');brender();}
 function bclose(){document.getElementById('scr').classList.remove('on');OPEN=null;bdraw();}
-function breset(){if(!confirm('Вернуть таблицу '+OPEN+' к исходным значениям из кода?'))return;delete BCS[OPEN];BCW[OPEN]=clone(BCD[OPEN].value);mark();brender();}
-function mark(){dirty=true;saved=false;draw();}
+function breset(){ask('Вернуть таблицу «'+labOf(OPEN)+'» к исходным значениям из кода?',function(){delete BCS[OPEN];BCW[OPEN]=clone(BCD[OPEN].value);mark();brender();});}
+function mark(){dirty=true;saved=false;status();}
 function bjson(){JSMODE=!JSMODE;brender();}
 function brender(){var b=document.getElementById('s_b');b.innerHTML='';var k=OPEN,w=working(k),d=BCD[k];
  if(JSMODE){var ta=el('textarea',{cls:'f js',spellcheck:'false'});ta.value=JSON.stringify(w,null,1);b.appendChild(el('div',{cls:'sub',text:'Форма таблицы должна остаться прежней (массив или объект).'}));b.appendChild(ta);b.appendChild(el('button',{cls:'btn p',style:'margin-top:8px;width:100%',text:'Применить JSON',onclick:function(){try{var v=JSON.parse(ta.value);if(!v||typeof v!=='object'||Array.isArray(v)!==Array.isArray(w))throw new Error('форма');BCW[k]=v;mark();JSMODE=false;brender();}catch(e){toast('JSON не подходит: '+e.message);}}}));return;}
- b.appendChild(el('div',{cls:'sub',text:d.pure?'Можно менять значения, добавлять, дублировать, удалять и переставлять строки.':'В таблице есть код: менять можно только значения (тексты, числа, флаги). Строки добавлять нельзя.'}));renderVal(b,w,d.value,d.pure,[]);}
+ b.appendChild(el('div',{cls:'sub',text:(d.pure?'Можно менять значения, добавлять, дублировать, удалять и переставлять строки.':'В таблице есть код: менять можно только значения (тексты, числа, флаги). Строки добавлять нельзя.')+' Код таблицы: '+k}));renderVal(b,w,d.value,d.pure,[]);}
 function label(v,i){if(Array.isArray(v)){var s=v.filter(function(x){return typeof x==='string'});return (i+1)+'. '+(s[1]||s[0]||'');}if(v&&typeof v==='object'){var ks=['n','name','title','t','id','x'],j;for(j=0;j<ks.length;j++)if(typeof v[ks[j]]==='string')return (i+1)+'. '+v[ks[j]];for(var q in v)if(typeof v[q]==='string')return (i+1)+'. '+v[q];}return (i+1)+'. '+(typeof v==='string'?v:'');}
 function renderVal(box,v,def,pure,path){if(isCode(def)){box.appendChild(el('span',{cls:'cd',text:'код: '+def.$code}));return;}
  if(Array.isArray(v))return renderArr(box,v,def,pure,path);
@@ -133,7 +184,7 @@ function renderArr(box,v,def,pure,path){var list=el('div');box.appendChild(list)
  function paint(){list.innerHTML='';v.forEach(function(it,i){var d=def&&def[i];if(isCode(d)){list.appendChild(el('span',{cls:'cd',text:'код: '+d.$code}));return;}
   var prim=it===null||typeof it!=='object';
   if(prim&&!pure){var c1=el('div');c1.appendChild(leaf(v,i,d));list.appendChild(el('div',{cls:'kv'},[el('label',{text:String(i+1)}),c1]));return;}
-  var ctl=[];if(pure)ctl=[sm('↑',function(){if(i>0){var t=v[i-1];v[i-1]=v[i];v[i]=t;mark();paint();}}),sm('↓',function(){if(i<v.length-1){var t=v[i+1];v[i+1]=v[i];v[i]=t;mark();paint();}}),sm('⎘',function(){v.splice(i+1,0,clone(it));mark();paint();}),sm('✕',function(){if(confirm('Удалить строку '+(i+1)+'?')){v.splice(i,1);mark();paint();}})];
+  var ctl=[];if(pure)ctl=[sm('↑',function(){if(i>0){var t=v[i-1];v[i-1]=v[i];v[i]=t;mark();paint();}}),sm('↓',function(){if(i<v.length-1){var t=v[i+1];v[i+1]=v[i];v[i]=t;mark();paint();}}),sm('⎘',function(){v.splice(i+1,0,clone(it));mark();paint();}),sm('✕',function(){ask('Удалить строку '+(i+1)+'?',function(){v.splice(i,1);mark();paint();});})];
   var node=el('div',{cls:'nd'});
   if(prim){var c2=el('div');c2.appendChild(leaf(v,i,d));node.appendChild(el('div',{cls:'h'},[el('div',{cls:'kv',style:'flex:1;margin:0'},[el('label',{text:String(i+1)}),c2])].concat(ctl)));list.appendChild(node);return;}
   var cc=el('div',{cls:'c',style:'display:none'}),done=false,h=el('div',{cls:'h'},[el('span',{text:label(it,i)})].concat(ctl));
@@ -141,6 +192,36 @@ function renderArr(box,v,def,pure,path){var list=el('div');box.appendChild(list)
   node.appendChild(h);node.appendChild(cc);list.appendChild(node);});
   if(pure)list.appendChild(el('button',{cls:'btn',style:'width:100%;margin-top:4px',text:'+ Добавить (копия последней)',onclick:function(){if(!v.length){toast('Список пуст: добавьте строку через JSON');return;}v.push(clone(v[v.length-1]));mark();paint();}}));}
  paint();}
+
+/* ===== Игра: что открывается у игроков ===== */
+var GM=null;
+function gmLoad(){var b=document.getElementById('p_gm');b.innerHTML='<div class="msg">Загрузка…</div>';api('variant_get').then(function(r){if(!r||!r.ok){b.innerHTML='<div class="msg">'+esc((r&&r.error)||'Ошибка')+'</div>';return;}GM=r;gmDraw();});}
+function gmDraw(){var b=document.getElementById('p_gm');b.innerHTML='';var cur=GM.mode;
+ b.appendChild(el('div',{cls:'sub',text:'Сейчас у игроков открывается: '+(cur==='all'?'bc2 (у всех)':cur==='testers'?'основная игра; bc2 только у тестеров ('+GM.testers.length+')':'основная игра')+(GM.at?' · с '+when(GM.at):'')}));
+ b.appendChild(el('div',{cls:'warn',text:'Важно: bc2 — снимок игры от 12 ноября. В нём нет скинов и люкс-предметов основной игры и нет её прогресса. Сначала включите bc2 тестерам и проверьте на своём аккаунте. Вернуть основную игру можно в любой момент одной кнопкой.'}));
+ [['main','Основная игра у всех','Как было. Все открывают основную игру.'],['testers','bc2 только у тестеров','Остальным открывается основная игра. Тестеры из списка ниже попадают в bc2 при входе. Безопасный режим для проверки.'],['all','bc2 у всех вместо основной','Все игроки открывают bc2. Основная игра останется по адресу /?main=1.']].forEach(function(m){
+  b.appendChild(el('div',{cls:'mode'+(cur===m[0]?' on':''),onclick:function(){gmSet(m[0]);}},[el('b',{text:(cur===m[0]?'✓ ':'')+m[1]}),el('span',{cls:'mut',text:m[2]})]));});
+ var card=el('div',{cls:'card'},[el('h3',{text:'Тестеры (ID через пробел)'})]),ta=el('textarea',{cls:'f',rows:'3',id:'gm_t'});ta.value=GM.testers.join(' ');card.appendChild(ta);
+ var row=el('div',{style:'display:flex;gap:8px;margin-top:8px'},[el('button',{cls:'btn',text:'Добавить меня',onclick:function(){if(!ME)return toast('Не удалось определить ваш ID');var ids=ta.value.split(/[\s,;]+/).filter(Boolean);if(ids.indexOf(String(ME))<0)ids.push(String(ME));ta.value=ids.join(' ');}}),el('button',{cls:'btn p',text:'Сохранить список',onclick:function(){gmApply(GM.mode,false);}})]);card.appendChild(row);b.appendChild(card);
+ b.appendChild(el('div',{cls:'card'},[el('h3',{text:'Проверить вручную'}),el('div',{cls:'grid'},[el('button',{cls:'btn',text:'Открыть основную',onclick:function(){location.href='/?main=1';}}),el('button',{cls:'btn',text:'Открыть bc2',onclick:function(){location.href='/?bc2=1';}})])]));}
+function gmTesters(){var t=document.getElementById('gm_t');return t?t.value.split(/[\s,;]+/).map(Number).filter(function(n){return n>0;}):GM.testers;}
+function gmApply(mode,confirmAll){var body={mode:mode,testers:gmTesters()};if(confirmAll)body.confirm='BC2';api('variant_set',body).then(function(r){if(r&&r.ok){GM=r;gmDraw();toast('Сохранено');}else toast((r&&r.error)||'Ошибка');});}
+function gmSet(mode){if(mode===GM.mode)return;
+ if(mode==='all')return ask('Включить bc2 ВМЕСТО основной игры для ВСЕХ игроков? Это увидят все сразу. Вернуть можно одной кнопкой.',function(){ask('Точно? В bc2 нет скинов и люкс-предметов основной игры. Включить для всех?',function(){gmApply('all',true);});});
+ if(mode==='testers'&&!gmTesters().length)return toast('Сначала добавьте хотя бы одного тестера (кнопка «Добавить меня») и нажмите «Сохранить список».');
+ ask(mode==='main'?'Вернуть основную игру всем?':'Включить bc2 только для тестеров?',function(){gmApply(mode,false);});}
+
+/* ===== Сохранение, публикация, история, загрузка ===== */
+function save(){api('save',{shop:SHOPKEEP,bc2:bc2Out()}).then(function(r){if(r&&r.ok){BCS=r.bc2||{};BCW={};dirty=false;saved=true;status();if(OPEN)brender();toast('Черновик сохранён');}else toast((r&&r.error)||'Ошибка');});}
+function pub(){var n=Object.keys(bc2Out()).length;ask('Опубликовать '+n+' изм.? Правки появятся в bc2 при следующем открытии.',function(){api('publish',{}).then(function(r){if(r&&r.ok){PUB={version:r.version};saved=false;status();toast('Опубликовано: версия '+r.version);}else toast((r&&r.error)||'Ошибка');});});}
+function hist(){api('history').then(function(r){if(!r||!r.ok)return toast('Ошибка');
+ var box=el('div',{},[el('b',{text:'История версий'})]);if(!r.versions.length)box.appendChild(el('div',{cls:'msg',text:'Пока пусто'}));
+ r.versions.forEach(function(v){box.appendChild(el('div',{cls:'row'},[el('div',{cls:'t'},[el('b',{text:'Версия '+v.id}),el('small',{text:when(v.at)+(v.note?' · '+v.note:'')})]),el('button',{cls:'sm',text:'Вернуть',onclick:function(){back(v.id);}})]));});sheet(box);});}
+function back(v){ask('Вернуть версию '+v+'? Она станет текущей.',function(){api('rollback',{version:v}).then(function(r){if(r&&r.ok){closeSheet();load();toast('Возвращена версия '+v);}else toast((r&&r.error)||'Ошибка');});});}
+function load(){api('load').then(function(r){if(!r||!r.ok){document.getElementById('plist').innerHTML='<div class="msg">'+esc((r&&r.error)||'Откройте редактор из бота командой /custom.')+'</div>';document.getElementById('st').textContent='';return;}
+ PUB=r.published;var src=r.draft||r.published;SHOPKEEP=clone(src.shop||{});BCS=clone(src.bc2||{});BCW={};dirty=false;saved=!!r.draft;status();if(CUR==='bc2')bdraw();});}
+if(!tg||!tg.initData){document.getElementById('plist').innerHTML='<div class="msg">Откройте редактор из бота командой /custom.</div>';}else{load();psearch();}
+
 </script>
 </body>
 </html>
