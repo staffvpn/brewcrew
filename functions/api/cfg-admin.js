@@ -1,7 +1,7 @@
 // POST /api/cfg-admin — редактор настроек (только ADMINS). Подпись Telegram проверяется при каждом запросе.
 // action: load | save | publish | rollback | history
 import { json, verifyInitData, ADMINS } from '../_lib.js';
-import { ensureCfg, readPublished, readDraft, cleanShop, cleanBc2, catalog, BC2_DEFAULTS } from '../_cfg.js';
+import { ensureCfg, readPublished, readDraft, cleanShop, cleanBc2, catalog, BC2_DEFAULTS, getVariant, setVariant, VARIANT_MODES } from '../_cfg.js';
 
 export async function onRequestPost({ request, env }) {
   if (!env.BOT_TOKEN || !env.DB) return json({ ok: false, error: 'not configured' }, 503);
@@ -17,6 +17,14 @@ export async function onRequestPost({ request, env }) {
     const pub = await readPublished(env), dr = await readDraft(env);
     return json({ ok: true, catalog: catalog(), published: { version: pub.version, at: pub.at, shop: pub.data.shop || {}, bc2: pub.data.bc2 || {} },
       draft: dr ? { at: dr.at, shop: dr.data.shop || {}, bc2: dr.data.bc2 || {} } : null });
+  }
+  if (body.action === 'variant_get') return json({ ok: true, ...(await getVariant(env)) });
+  if (body.action === 'variant_set') {
+    if (!VARIANT_MODES.includes(body.mode)) return json({ ok: false, error: 'bad mode' }, 400);
+    if (body.mode === 'all' && body.confirm !== 'BC2') return json({ ok: false, error: 'Нужно подтверждение' }, 400);
+    const testers = Array.isArray(body.testers) ? [...new Set(body.testers.map(Number).filter(n => Number.isSafeInteger(n) && n > 0))].slice(0, 200) : undefined;
+    await setVariant(env, user.id, body.mode, testers);
+    return json({ ok: true, ...(await getVariant(env)) });
   }
   if (body.action === 'bc2defaults') return json({ ok: true, tables: BC2_DEFAULTS });
   if (body.action === 'save') {
