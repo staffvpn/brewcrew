@@ -103,12 +103,85 @@ function pcardLoad(){var b=document.getElementById('ps_b');b.innerHTML='<div cla
   el('div',{cls:'li',text:'Заходов '+p.sessions+' · был(а) '+ago(p.last_seen)+' · с '+when(p.created_at)}),
   el('div',{cls:'li',text:r.pending?('В очереди невыполненных операций: '+r.pending+' (применятся, когда игрок зайдёт)'):'Очередь операций пуста'})]);b.appendChild(info);
  var g=el('div',{cls:'grid'});[['Начислить деньги','money_give'],['Списать деньги','money_take'],['Установить баланс','money_set'],['Выдать уровень','level'],['Выдать предмет','item_give'],['Забрать выданный предмет','item_take'],['Выдать значок','badge'],['Сообщение в игре','msg']].forEach(function(a){g.appendChild(el('button',{cls:'btn',text:a[0],onclick:function(){actForm(a[1],'one',[PID]);}}));});b.appendChild(g);
+ var tools=el('div',{cls:'grid'},[
+  el('button',{cls:'btn p',text:'Команда',onclick:function(){diagnosticsOpen('team',p.tg_id);}}),
+  el('button',{cls:'btn',text:'События и ошибки',onclick:function(){diagnosticsOpen('events',p.tg_id);}})
+ ]);b.appendChild(tools);
  var pur=el('div',{cls:'card'},[el('h3',{text:'Покупки и выданное ('+r.purchases.length+')'})]);if(!r.purchases.length)pur.appendChild(el('div',{cls:'li mut',text:'Пока ничего'}));
  r.purchases.forEach(function(x){pur.appendChild(el('div',{cls:'li',text:(x.refunded?'⛔ ':'')+x.title+' · '+(x.admin?'выдано админом':x.stars+' ★')+' · '+when(x.created_at)+(x.expires_at?' · до '+when(x.expires_at):'')}));});b.appendChild(pur);
  var ops=el('div',{cls:'card'},[el('h3',{text:'Последние операции'})]);if(!r.ops.length)ops.appendChild(el('div',{cls:'li mut',text:'Пока ничего'}));
  r.ops.forEach(function(o){ops.appendChild(el('div',{cls:'li',text:opName(o.op)+(o.amount!=null?' '+fmt(o.amount):'')+(o.text?' · '+String(o.text).slice(0,60):'')+' · '+when(o.created_at)+(o.applied_at?' ✓':' · ждёт входа')}));});b.appendChild(ops);
  if(r.badges.length){var bd=el('div',{cls:'card'},[el('h3',{text:'Значки bc2'})]);r.badges.forEach(function(x){bd.appendChild(el('div',{cls:'li',text:x.name+' · '+when(x.at)}));});b.appendChild(bd);}});}
-var OPN={give:'Начислено',take:'Списано',set:'Баланс',level:'Уровень',badge:'Значок',msg:'Сообщение',ent:'Покупки обновлены',staff:'Легенда в команду',cash:'Покупка денег',refgift:'Реферальный бонус',grant:'Выдано',wipe:'Удаление',rename:'Переименование',xp:'Опыт',sp:'Очки сезона',manage:'Изменение имущества'};
+var diagTitles={notice:'Заявление',departure:'Уход сотрудника',bankruptcy:'Банкротство',
+ franchise:'Продажа сети',error:'Ошибка клиента',staff_admin:'Действие с сотрудником',event:'Событие'};
+function diagnosticsOpen(mode,id){
+ var panel=el('div',null,[el('b',{text:mode==='team'?'Команда кофейни':'Хронология кофейни'})]);
+ panel.appendChild(el('div',{cls:'sub',text:'Загрузка…'}));sheet(panel);
+ papi('diagnostics',{id:id}).then(function(r){
+  if(!panel.isConnected)return;
+  panel.lastChild.remove();
+  if(!r||!r.ok){panel.appendChild(el('div',{cls:'li',text:r?.error||'Не удалось загрузить данные'}));return;}
+  if(mode==='team'){
+   var variants=el('select',{cls:'f'},['main','bc2'].map(v=>el('option',{value:v,text:v==='main'?'Основная игра':'bc2'})));
+   if(r.teams.length)variants.value=r.teams[0].variant;
+   var list=el('div');
+   function paint(){
+    var variant=variants.value,t=r.teams.find(x=>x.variant===variant);
+    list.replaceChildren(el('div',{cls:'sub',text:t?'Состав на '+when(t.at):'Состав появится после входа игрока в эту версию.'}),
+      el('button',{cls:'btn p',text:'Выдать сотрудника',onclick:()=>customStaffForm(id,variant,r.roles,null)}));
+    (t?.staff||[]).forEach(employee=>list.appendChild(el('div',{cls:'card'},[
+      el('b',{text:employee.name}),
+      el('div',{cls:'li',text:employee.role+' · '+(employee.sex==='f'?'женский':'мужской')+' · ур. '+employee.level+(employee.legendary?' · легенда':'')}),
+      el('button',{cls:'btn',text:'Изменить',onclick:()=>customStaffForm(id,variant,r.roles,employee)}),
+      el('button',{cls:'btn d',text:'Убрать',onclick:()=>ask('Убрать сотрудника «'+employee.name+'»?',()=>submitStaff({id,variant,scope:'one',kind:'staff_remove',staffId:employee.id}))})
+    ])));
+   }
+   variants.onchange=paint;panel.append(variants,list);paint();return;
+  }
+  var filter=el('select',{cls:'f'},[['game','Все игровые события'],['team','Команда'],['error','Ошибки'],['cash','Касса'],['saves','Сохранения']].map(([value,text])=>el('option',{value,text})));
+  var list=el('div');
+  function paintLog(){
+   const mode=filter.value;
+   list.replaceChildren();
+   const add=(title,detail,meta)=>list.appendChild(el('div',{cls:'card'},[el('b',{text:title}),el('div',{cls:'li',text:detail}),el('div',{cls:'sub',text:meta})]));
+   if(mode==='cash')r.cash.forEach(e=>add((e.delta>=0?'+':'')+fmt(e.delta)+' ₽',e.reason||'Операция',when(e.at)+' · день '+e.day));
+   else if(mode==='saves')r.saves.forEach(e=>add(e.slot.endsWith('_current')?'Текущая копия':'Предыдущая копия','Уровень '+e.level+' · день '+e.day+' · '+fmt(e.money)+' ₽',when(e.at)));
+   else r.events.filter(e=>mode==='game'||(mode==='team'?['notice','departure','staff_admin'].includes(e.type):e.type===mode))
+     .forEach(e=>add(diagTitles[e.type]||e.type,e.detail,when(e.at)+' · '+(e.variant==='main'?'Основная игра':'bc2')+(e.day?' · день '+e.day:'')));
+   if(!list.children.length)list.appendChild(el('div',{cls:'li',text:'В этом разделе пока нет записей.'}));
+  }
+  filter.onchange=paintLog;panel.append(filter,el('div',{cls:'sub',text:'Новые события появляются после синхронизации игры.'}),list);paintLog();
+ });
+}
+function submitStaff(body,button){
+ if(button)button.disabled=true;
+ return papi('act',body).then(r=>{
+  if(button)button.disabled=false;
+  if(!r?.ok){toast(r?.error||'Не удалось поставить действие в очередь');return;}
+  closeSheet();toast('Действие в очереди. Применится при входе в выбранную версию.');pcardLoad();
+ });
+}
+function customStaffForm(id,variant,roles,employee){
+ var box=el('div',null,[el('b',{text:employee?'Изменить сотрудника':'Выдать сотрудника'})]);
+ function field(label,input){box.append(el('label',{text:label}),input);return input;}
+ function select(label,values,selected){
+  var input=el('select',{cls:'f'},values.map(([value,text])=>el('option',{value,text})));
+  input.value=selected;return field(label,input);
+ }
+ var name=field('Имя',el('input',{cls:'f',maxlength:'28',value:employee?.name||'',placeholder:'Пустое поле оставит текущее или случайное имя'}));
+ var role=select('Должность',roles.map(x=>[x,x]),employee?.role||roles[0]);
+ var sex=select('Пол',[['m','Мужской'],['f','Женский']],employee?.sex||'m');
+ var level=field('Уровень (1–50)',el('input',{cls:'f',type:'number',min:'1',max:'50',value:employee?.level||1}));
+ var rarity=select('Редкость',[['0','Обычный'],['1','Легендарный']],employee?.legendary?'1':'0');
+ var save=el('button',{cls:'btn p',text:'Сохранить',onclick:function(){
+  const n=Number(level.value);
+  if(!Number.isInteger(n)||n<1||n>50){toast('Уровень должен быть от 1 до 50');return;}
+  submitStaff({id,variant,scope:'one',kind:employee?'staff_edit':'staff_give',staffId:employee?.id,role:role.value,sex:sex.value,
+   level:n,name:name.value,legendary:rarity.value==='1'},save);
+ }});
+ box.append(save);sheet(box);
+}
+var OPN={custom_staff:'Изменение команды',give:'Начислено',take:'Списано',set:'Баланс',level:'Уровень',badge:'Значок',msg:'Сообщение',ent:'Покупки обновлены',staff:'Легенда в команду',cash:'Покупка денег',refgift:'Реферальный бонус',grant:'Выдано',wipe:'Удаление',rename:'Переименование',xp:'Опыт',sp:'Очки сезона',manage:'Изменение имущества'};
 function opName(o){return OPN[o]||o;}
 var KT={money_give:'Начислить деньги',money_take:'Списать деньги',money_set:'Установить баланс',level:'Выдать уровень',badge:'Выдать значок',msg:'Сообщение в игре',item_give:'Выдать предмет',item_take:'Забрать выданный предмет'};
 function ensureCatalog(cb){if(CATALOG)return cb();papi('catalog').then(function(r){CATALOG=(r&&r.items)||[];cb();});}

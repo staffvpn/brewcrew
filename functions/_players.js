@@ -1,5 +1,6 @@
 // Панель игроков: поиск, карточка, выдачи, журнал и отмена. Работает через те же очереди, что и админка в боте:
 // состояние игры лежит на устройстве, поэтому деньги и уровни ставятся в admin_ops, а предметы — строкой в purchases + операция «ent».
+import { staffChange } from './_player-diagnostics.js';
 import { SHOP } from './_lib.js';
 import { cafeNameExpr, cafeNameQuery } from './_cafe-public.js';
 
@@ -11,7 +12,7 @@ const int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
 const ph = n => Array(n).fill('?').join(',');
 
 export function grantable() {
-  const out = Object.entries(SHOP).filter(([id, p]) => !p.cash && !SPECIAL[id] && id !== 'pass15').map(([id, p]) => ({ id, title: p.title || id, category: p.category || '', currency: p.currency || 'XTR', only_main: /^(skin_|lux_)/.test(id) }));
+  const out = Object.entries(SHOP).filter(([id, p]) => !p.cash && !p.archived && !p.dynamicPrice && !SPECIAL[id] && id !== 'pass15').map(([id, p]) => ({ id, title: p.title || id, category: p.category || '', currency: p.currency || 'XTR', only_main: /^(skin_|lux_)/.test(id) }));
   return [...Object.entries(SPECIAL).filter(([id]) => SHOP[id]).map(([id, s]) => ({ id, title: s.title, category: 'special', currency: 'XTR', only_main: false })), ...out];
 }
 
@@ -56,6 +57,7 @@ export async function count(env, scope, ids) {
 const KINDS = {
   money_give: { op: 'give', title: 'Начислить деньги' }, money_take: { op: 'take', title: 'Списать деньги' }, money_set: { op: 'set', title: 'Установить баланс' },
   level: { op: 'level', title: 'Выдать уровень' }, badge: { op: 'badge', title: 'Выдать значок' }, msg: { op: 'msg', title: 'Сообщение в игре' },
+  staff_give: {op:'custom_staff',title:'Выдать сотрудника'}, staff_edit: {op:'custom_staff',title:'Изменить сотрудника'}, staff_remove: {op:'custom_staff',title:'Убрать сотрудника'},
   item_give: { title: 'Выдать предмет' }, item_take: { title: 'Забрать выданный предмет' },
 };
 export const KIND_TITLES = Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [k, v.title]));
@@ -67,13 +69,18 @@ export function validate(body) {
   if (scope === 'all' && body.kind === 'item_take') return { error: 'Забирать предметы можно только у выбранных игроков' };
   if (scope === 'all' && body.confirm !== 'ВСЕМ') return { error: 'Для действия «всем» нужно подтверждение' };
   const p = {};
+  if(body.kind.startsWith('staff_')){
+    const employee=staffChange(body);
+    if(scope!=='one'||!employee)return {error:'Выберите одного игрока и верно заполните данные сотрудника.'};
+    return {scope,ids,p:{...employee,kind:body.kind},kind:body.kind};
+  }
   if (body.kind.startsWith('money_')) {
     const a = Number(body.amount); if (!int(a, body.kind === 'money_set' ? 0 : 1, 1e9)) return { error: 'Сумма: целое число от ' + (body.kind === 'money_set' ? 0 : 1) + ' до 1 000 000 000' };
     p.amount = a; p.text = String(body.text || '').trim().slice(0, 60) || null;
   } else if (body.kind === 'level') { const a = Number(body.amount); if (!int(a, 1, 60)) return { error: 'Уровень: от 1 до 60' }; p.amount = a; p.text = null; }
   else if (body.kind === 'badge') { const t = String(body.text || '').trim().slice(0, 40); if (!t) return { error: 'Нужно название значка' }; p.amount = null; p.text = t; }
   else if (body.kind === 'msg') { const t = String(body.text || '').trim().slice(0, 500); if (!t) return { error: 'Нужен текст сообщения' }; p.amount = null; p.text = t; }
-  else { const item = String(body.item || ''); if (!SHOP[item] || SHOP[item].cash || item === 'pass15') return { error: 'Такого предмета нет' }; p.item = item; }
+  else { const item = String(body.item || ''); if (!Object.hasOwn(SHOP,item) || SHOP[item].cash || SHOP[item].archived || SHOP[item].dynamicPrice || item === 'pass15') return { error: 'Такого предмета нет' }; p.item = item; }
   return { scope, ids, p, kind: body.kind };
 }
 
@@ -98,8 +105,8 @@ export async function act(env, by, v) {
     n = (r.meta && r.meta.changes) || 0;
     if (!n) { await env.DB.prepare('DELETE FROM admin_log WHERE id = ?1').bind(logId).run(); await env.DB.prepare("DELETE FROM admin_ops WHERE created_at = ?1 AND by_admin = ?2 AND op = 'ent' AND applied_at IS NULL").bind(now, by).run(); return { ok: false, error: 'У выбранных игроков нет таких предметов, выданных администрацией. Купленное за Stars забрать нельзя.' }; }
   } else {
-    const text = v.kind === 'money_give' && !v.p.text ? MONEY_LEGS[Math.floor(Math.random() * MONEY_LEGS.length)] : v.p.text;
-    const [r] = await env.DB.batch([env.DB.prepare(`INSERT INTO admin_ops (tg_id, op, amount, text, created_at, by_admin) SELECT tg_id, ?, ?, ?, ?, ? FROM players WHERE ${t.where}`).bind(KINDS[v.kind].op, v.p.amount, text, now, by, ...t.binds)]);
+    const text = v.kind === 'money_give' && !v.p.text ? MONEY_LEGS[Math.floor(Math.random() * MONEY_LEGS.length)] : v.kind.startsWith('staff_') ? JSON.stringify(v.p) : v.p.text;
+    const [r] = await env.DB.batch([env.DB.prepare(`INSERT INTO admin_ops (tg_id, op, amount, text, created_at, by_admin) SELECT tg_id, ?, ?, ?, ?, ? FROM players WHERE ${t.where}`).bind(KINDS[v.kind].op, v.p.amount??null, text, now, by, ...t.binds)]);
     n = (r.meta && r.meta.changes) || 0;
   }
   await env.DB.prepare('UPDATE admin_log SET n = ?1 WHERE id = ?2').bind(n, logId).run();
@@ -112,7 +119,7 @@ export async function journal(env, limit = 40) {
     let p = {}; try { p = JSON.parse(r.params || '{}'); } catch {}
     const ids = r.targets ? JSON.parse(r.targets) : null;
     return { id: r.id, by: r.by_id, kind: r.kind, title: KIND_TITLES[r.kind] || (r.kind === 'variant' ? 'Переключение игры' : r.kind), scope: r.scope, ids: ids && ids.slice(0, 8), idsTotal: ids ? ids.length : null,
-      item: p.item || null, amount: p.amount ?? null, text: p.text || null, mode: p.mode || null, n: r.n, at: r.at, undone: !!r.undone_at, canUndo: !r.undone_at && ['money_give', 'money_take', 'item_give', 'item_take'].includes(r.kind) };
+      item: p.item || null, amount: p.amount ?? null, text: p.text || (r.kind.startsWith('staff_')?[p.name||p.target,p.role,p.sex==='f'?'женский':'мужской',p.level?'ур. '+p.level:null,p.legendary?'легендарный':null,p.variant].filter(Boolean).join(' · '):null), mode: p.mode || null, n: r.n, at: r.at, undone: !!r.undone_at, canUndo: !r.undone_at && ['money_give', 'money_take', 'item_give', 'item_take'].includes(r.kind) };
   });
 }
 

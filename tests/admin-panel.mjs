@@ -1,5 +1,7 @@
 // Панель игроков и переключатель игры: выдачи, отмены, журнал, режимы. База — SQLite в памяти.
 import assert from 'node:assert/strict';
+import { collectDiagnostics, diagnostics } from '../functions/_player-diagnostics.js';
+import { opsFor } from '../functions/_admin.js';
 import { DatabaseSync } from 'node:sqlite';
 import { act, undo, journal, validate, search, card, count } from '../functions/_players.js';
 import { ensureCfg, getVariant, setVariant, variantFor } from '../functions/_cfg.js';
@@ -17,6 +19,8 @@ function stmt(q) { // минимальная замена D1 поверх SQLite
 const DB = { prepare: stmt, async batch(list) { const out = []; for (const s of list) out.push(await s.run()); return out; } };
 const env = { DB };
 sql.exec(`CREATE TABLE players (tg_id INTEGER PRIMARY KEY, username TEXT, first_name TEXT, created_at INTEGER NOT NULL DEFAULT 1, last_seen INTEGER NOT NULL DEFAULT 1, sessions INTEGER DEFAULT 1, cafe TEXT, city TEXT, level INTEGER DEFAULT 1, money REAL DEFAULT 0, earned REAL DEFAULT 0, rooms INTEGER DEFAULT 1, franchises INTEGER DEFAULT 0, banned INTEGER DEFAULT 0, referrer INTEGER, play_seconds INTEGER DEFAULT 0, bankrupt INTEGER DEFAULT 0);
+CREATE TABLE cache (key TEXT PRIMARY KEY, val TEXT, at INTEGER);
+CREATE TABLE cash_ledger (id INTEGER PRIMARY KEY, tg_id INTEGER, day INTEGER, delta REAL, at INTEGER, search TEXT);
 CREATE TABLE purchases (charge_id TEXT PRIMARY KEY, tg_id INTEGER NOT NULL, item TEXT NOT NULL, stars INTEGER NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER, refunded INTEGER DEFAULT 0, gift_from INTEGER);
 CREATE TABLE admin_ops (id INTEGER PRIMARY KEY AUTOINCREMENT, tg_id INTEGER NOT NULL, op TEXT NOT NULL, amount REAL, text TEXT, created_at INTEGER NOT NULL, applied_at INTEGER, by_admin INTEGER);
 CREATE TABLE bc2_badges (id INTEGER PRIMARY KEY AUTOINCREMENT, tg_id INTEGER NOT NULL, name TEXT NOT NULL, at INTEGER);
@@ -75,4 +79,24 @@ await setVariant(env, 9, 'testers', [1, 'x', -2.5, 5]); v = await getVariant(env
 assert.deepEqual(v.testers, [1, 5]); assert.equal(variantFor(v, 1), 'bc2'); assert.equal(variantFor(v, 2), 'main'); assert.equal(variantFor(v, NaN), 'main');
 await setVariant(env, 9, 'all'); v = await getVariant(env); assert.equal(variantFor(v, 2), 'bc2'); assert.deepEqual(v.testers, [1, 5], 'список тестеров сохраняется');
 await setVariant(env, 9, 'main'); assert.equal(variantFor(await getVariant(env), 1), 'main');
-console.log('admin-panel: ok');
+const command={kind:'staff_give',scope:'one',id:1,variant:'bc2',role:'Повар',sex:'f',level:27,legendary:true,name:'Ира'};
+assert.ok(validate({...command,scope:'all',confirm:'ВСЕМ'}).error);
+assert.ok(validate({...command,level:51}).error);
+assert.ok(validate({...command,role:'неизвестно'}).error);
+assert.ok(validate({...command,kind:'staff_edit'}).error);
+assert.ok(validate({...command,kind:'staff_remove',staffId:'custom-123'}).p.target);
+assert.equal((await act(env,9,validate(command))).n,1);
+assert.ok(!(await opsFor(env,1,2)).some(o=>o.op==='custom_staff'));
+assert.ok(!(await opsFor(env,1,4,'main')).some(o=>o.op==='custom_staff'));
+const op=(await opsFor(env,1,4,'bc2')).find(o=>o.op==='custom_staff');
+assert.deepEqual(JSON.parse(op.text),{variant:'bc2',target:'',role:'Повар',sex:'f',level:27,legendary:true,name:'Ира',kind:'staff_give'});
+const now=Date.now(), event={id:'a14b3262-29a4-4f4b-94ee-c044741fb340',type:'departure',day:63,at:now,detail:'Ира · Бариста · устала'};
+const stats={adminProtocol:4,variant:'main',diagnostics:[event],team:[{id:'s1',name:'Ира',role:'Бариста',sex:'f',level:8,legendary:false}]};
+assert.deepEqual(await collectDiagnostics(env,1,stats,now),[event.id]);
+await collectDiagnostics(env,1,stats,now+1);
+const result=await diagnostics(env,1);
+assert.equal(result.events.length,1);
+assert.equal(result.events[0].detail,event.detail);
+assert.equal(result.teams[0].staff[0].role,'Бариста');
+assert.equal((await diagnostics(env,2)).events.length,0);
+console.log('admin-panel: staff validation, variant-specific queue, private deduplicated diagnostics and existing admin functions passed');

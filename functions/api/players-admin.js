@@ -1,3 +1,4 @@
+import { diagnostics, staffRoles } from '../_player-diagnostics.js';
 // POST /api/players-admin — панель игроков (только ADMINS). Подпись Telegram проверяется при каждом запросе.
 // action: search | card | catalog | preview | act | journal | undo
 import { json, verifyInitData, ADMINS } from '../_lib.js';
@@ -16,6 +17,11 @@ export async function onRequestPost({ request, env }) {
     switch (body.action) {
       case 'search': return json({ ok: true, players: await search(env, body.q) });
       case 'card': { const c = await card(env, Number(body.id)); return c ? json({ ok: true, ...c }) : json({ ok: false, error: 'Игрок не найден' }, 404); }
+      case 'diagnostics': {
+        const id=Number(body.id);
+        if(!Number.isSafeInteger(id)||id<1) return json({ok:false,error:'Игрок не указан'},400);
+        return json({ok:true,roles:staffRoles,...await diagnostics(env,id)});
+      }
       case 'catalog': return json({ ok: true, items: grantable() });
       case 'preview': { const { scope, ids } = parseTargets(body); return json({ ok: true, n: await count(env, scope, ids) }); }
       case 'act': { const v = validate(body); if (v.error) return json({ ok: false, error: v.error }, 400); return json(await act(env, user.id, v)); }

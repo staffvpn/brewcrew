@@ -1,3 +1,4 @@
+import {collectDiagnostics} from '../_player-diagnostics.js';
 import {guardNewCafe} from '../_recovery.js';
 import {safeAdminSnapshot} from '../_admin-assets.js';
 import { publicCafe } from '../_cafe-public.js';
@@ -95,7 +96,9 @@ export async function onRequestPost({ request, env, waitUntil }) {
   if (waitUntil) waitUntil(promoWatch(env, user.id).catch(() => {})); else { try { await promoWatch(env, user.id); } catch {} }
   if (waitUntil) { waitUntil(dispatchReminders(env)); waitUntil(channelTick(env, origin)); waitUntil(winbackTick(env).catch(() => {})); } else await dispatchReminders(env);
   const me = await env.DB.prepare('SELECT banned FROM players WHERE tg_id = ?1').bind(user.id).first();
+  let diagnosticsAck=[];
+  try { diagnosticsAck=await collectDiagnostics(env,user.id,s,now); } catch {}
   let ops = [];
-  try { ops = await opsFor(env, user.id, Math.max(0,Number(s.adminProtocol)||0)); } catch {}
-  return json({ ok: true, banned: Boolean(me && me.banned), ops, goal, world });
+  try { ops = await opsFor(env, user.id, Math.max(0,Number(s.adminProtocol)||0),s.variant); } catch {}
+  return json({ ok: true, banned: Boolean(me && me.banned), ops, goal, world, diagnosticsAck });
 }
