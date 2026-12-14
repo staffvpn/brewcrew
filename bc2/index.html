@@ -910,6 +910,20 @@ input,textarea,select{font-size:16px!important}
 </style>
 <div id="boot"><div class="btit">Brew <span>Crew</span></div><div class="bcup"><div class="body"><div class="fill"></div></div><div class="handle"></div><div class="st st1"></div><div class="st st2"></div></div><div class="bbar"><i></i></div><div class="bline" id="bootline">Будим бариста</div></div>
 <script>(function(){var L=["Будим бариста","Ищем ключ от подсобки","Считаем недостачу","Объясняем гостю, что раф — это не фамилия","Отмываем питчеры после вчерашнего","Уговариваем мойщицу положить трубку","Прячем просрочку в дальний угол","Кассир клянётся мамой, что не брал","Греем кофемашину и нервы"];var i=0,e=document.getElementById("bootline");setInterval(function(){i=(i+1)%L.length;if(e)e.textContent=L[i];},900);})();</script>
+<style id="bc2-frame">
+/* bc2-ux: на планшете и компьютере игра стоит колонкой по центру, поля заполнены */
+@media (min-width:760px) and (min-height:620px){
+  html{height:100%;background:#17100c repeating-linear-gradient(90deg,rgba(255,255,255,.025) 0 2px,transparent 2px 64px)}
+  body{width:480px;height:100%;margin:0 auto;position:relative;overflow:hidden;transform:translateZ(0);box-shadow:0 0 0 3px #3a2a1e,0 0 90px rgba(0,0,0,.7)}
+}
+@media (min-width:1100px) and (min-height:620px){
+  html::before,html::after{position:fixed;top:0;bottom:0;width:calc((100vw - 480px)/2 - 40px);max-width:380px;box-sizing:border-box;image-rendering:pixelated;white-space:pre-line;pointer-events:none}
+  html::before{content:"Brew Crew";left:20px;padding:7vh 12px 0 16px;font:800 clamp(30px,3.4vw,52px)/1.05 "Golos Text",Arial,sans-serif;color:#e8a548;text-shadow:3px 3px 0 #c8322b;
+    background:url(img/liza_card.png) 4% 98%/auto 38vh no-repeat,url(img/masha_card.png) 52% 98%/auto 36vh no-repeat,url(img/corgi.png) 96% 99%/auto 11vh no-repeat,url(img/cat_black.png) 68% 99%/auto 10vh no-repeat}
+  html::after{content:"Кофейный симулятор в Telegram\A\A Кофейня работает круглосуточно, даже когда игра закрыта.\A\A Лужа в зале? Держи на ней палец, пока никто не упал.\A\A 18+";right:20px;padding:12vh 20px 0 20px;font:600 clamp(14px,1.3vw,19px)/1.5 "Golos Text",Arial,sans-serif;color:#efdfc0;
+    background:url(img/chef.png) 20% 99%/auto 24vh no-repeat,url(img/rabbit.png) 82% 99%/auto 10vh no-repeat}
+}
+</style>
 </head>
 <body>
 <div id="app"></div>
@@ -5376,6 +5390,25 @@ function baristaTarget(id, s, p){
 
 /* ---------- сцена целиком ---------- */
 let CUR_INT = null;
+/* ---------- bc2-ux: заполняем пустые края зала с первого дня ---------- */
+function fillShelf(x, y){ shadow(x, y, 11); RR(x-10, y-27, 20, 27, 2, '#6a4730'); RR(x-11, y-30, 22, 4, 1, '#8a5a3a'); rect(x-8, y-18, 16, 1, 'rgba(0,0,0,.35)'); rect(x-8, y-9, 16, 1, 'rgba(0,0,0,.35)');
+  const bk = ['#c8322b','#e8a548','#5e8f55','#4a6fa5','#c9a477']; for(let i=0;i<5;i++) rect(x-8+i*3.2, y-26+(i%2), 2.4, 7-(i%2), bk[i]); for(let i=0;i<4;i++) rect(x-8+i*4, y-17, 3, 7, bk[(i+2)%5]); rect(x-5, y-7, 7, 5, '#ecebe4'); EL(x+5, y-4, 3, 2, '#e8a548'); }
+function fillLamp(x, y, now){ shadow(x, y, 7); rect(x-1, y-46, 2, 46, '#2f2a26'); EL(x, y-1, 6, 2, '#2f2a26'); ctx.fillStyle = '#f2c879'; ctx.beginPath(); ctx.moveTo(x-9, y-34); ctx.lineTo(x+9, y-34); ctx.lineTo(x+6, y-48); ctx.lineTo(x-6, y-48); ctx.closePath(); ctx.fill(); glow2(x, y-40, 34, '255,214,150', 0.2 + 0.04*Math.sin(now*2)); }
+function fillCat(x, y, now){ shadow(x, y, 12); EL(x, y-3, 12, 5, '#8a5a3a'); EL(x, y-7, 11, 4, '#b4553f'); const b = Math.sin(now*1.6)*0.6;
+  EL(x-1, y-12+b, 8, 5, '#d98a3d'); EL(x+6, y-12+b, 4, 4, '#d98a3d'); rect(x+4, y-18+b, 2, 3, '#d98a3d'); rect(x+8, y-18+b, 2, 3, '#d98a3d'); rect(x-3, y-16+b, 1.5, 4, '#a5621f'); rect(x+1, y-16+b, 1.5, 4, '#a5621f'); rect(x-9, y-11+b, 4, 2, '#c9722b');
+  const z = (now*5) % 12; ctx.globalAlpha = Math.max(0, 1 - z/12); txt('z', x+12, y-20-z, '700 7px sans-serif', '#ffffff', 'left'); ctx.globalAlpha = 1; }
+function fillRack(x, y){ shadow(x, y, 6); rect(x-1, y-44, 2, 44, '#3a2a1e'); rect(x-6, y-1, 12, 2, '#3a2a1e'); [[-5,-42],[5,-42],[-4,-34],[4,-34]].forEach(d=>rect(x+d[0]-1, y+d[1], 3, 2, '#5a3c26')); RR(x+3, y-40, 7, 14, 2, '#5e8f55'); rect(x-10, y-42, 5, 10, '#c8322b'); }
+function fillMat(cx, y){ ctx.save(); RR(cx-64, y-15, 128, 30, 6, '#241911'); RR(cx-62, y-13, 124, 26, 5, '#2a1d15'); ctx.strokeStyle = '#e8a548'; ctx.lineWidth = 1.2; ctx.beginPath(); if(ctx.roundRect) ctx.roundRect(cx-60, y-11, 120, 22, 4); else ctx.rect(cx-60, y-11, 120, 22); ctx.stroke();
+  rect(cx-50, y-3, 9, 7, '#f4ead8'); rect(cx-41, y-1, 3, 4, '#f4ead8'); rect(cx-49, y-2, 7, 2, '#8a5a3a'); rect(cx-48, y-8, 1, 3, 'rgba(244,234,216,.7)'); rect(cx-45, y-9, 1, 4, 'rgba(244,234,216,.7)');
+  txt('BREW CREW', cx+8.8, y+5.4, '800 12px "Golos Text",Arial,sans-serif', '#c8322b', 'center'); txt('BREW CREW', cx+8, y+4.6, '800 12px "Golos Text",Arial,sans-serif', '#e8a548', 'center'); ctx.restore(); }
+function sceneFiller(st, id, items, now){
+  const def = roomDef(id); if(def.outdoor || !TABLES.length) return;
+  const rowsY = []; TABLES.forEach(t=>{ if(rowsY.indexOf(t.y) < 0) rowsY.push(t.y); }); const last = rowsY[rowsY.length-1], roomy = H - last >= 60;
+  if(roomy) fillMat(150, Math.min(H-24, last + 42));
+  if(wallSeats(id) === 0){ rowsY.forEach((ty, ri)=>{ const y = ty + 24; if(y > H-14) return; const k = ri % 3; items.push({y, f:()=>{ if(k===0) scenePlant(st, 17, y, 1.15); else if(k===1) fillShelf(18, y); else fillLamp(17, y, now); }}); });
+    if(roomy) items.push({y:H-22, f:()=>fillCat(24, H-22, now)}); }
+  if(DOOR[1] < H-8){ const my = DOOR[1] + 12; RR(W-40, my, 34, 14, 2, '#6e4a30'); for(let i=0;i<5;i++) rect(W-38+i*7, my+2, 4, 10, i%2 ? '#8a5a3a' : '#a8754a'); items.push({y:DOOR[1]-30, f:()=>fillRack(W-12, DOOR[1]-30)}); }
+}
 function drawRoom(id){
   const r = rt(id), rm = room(id), u = rm.upg, def = roomDef(id), now = performance.now()/1000;
   const st = sceneStyle(id);
@@ -5411,6 +5444,7 @@ function drawRoom(id){
     } else if(s[2]==='stool'){ items.push({y:s[1]+0.5, f:()=>sceneStool(st, s[0], s[1])}); } }
   drawWallBar(st, id, items); drawDirt(id, r, items, now); drawWet(id, r, items, now);
   sceneUpgradeProps(st, u, items, now, r);
+  try{ sceneFiller(st, id, items, now); }catch(e){}
   for(const c of (r.crowd||[])) items.push({y:c.y, f:()=>{ const [b] = walkPose(c); shadow(c.x, c.y, 8); drawSprite(c.spr, c.x, c.y - b, c.h, c.flip, 0, c.state==='leave'?0.85:1); if(c.wait > 50 && c.state!=='leave') rect(c.x-1, c.y-c.h-6, 3, 4, '#e0574a'); }});
   for(const m of (r.mess||[])) items.push({y:m.y, f:()=>drawMess(m, now)});
   for(const g of r.guests){
@@ -7181,8 +7215,8 @@ function showModal(){
   else if(m.kind==='adminmsg'){ box.append(el(`<div class="eyebrow">Сообщение от команды игры</div>`), el(`<p>${esc(m.text)}</p>`), btn('Понятно', closeModal)); }
   else if(m.kind==='intro'){
     box.classList.add('kraftbox');
-    box.append(el(`<div class="eyebrow">День первый</div>`), el(`<h2>Двери открыты</h2>`), el(`<p>Команды пока нет, так что ты сам стоишь на кассе и сам варишь кофе. Медленно, но бесплатно.</p>`),
-      el(`<ol class="introl"><li><b>Найми бариста и кассира.</b> Зал → Команда. Новые кандидаты каждые 5 минут.</li><li><b>Выбери позицию дня.</b> Зал → Меню. Её берут втрое чаще.</li><li><b>Тапай по гостям</b> у кассы и на выдаче, и по кофемашине, чтобы работать быстрее.</li><li><b>Три задания каждый день</b> — во вкладке «Дела». Там же события.</li></ol>`), btn('Поехали', ()=>{ closeModal(); openSheet('hall','team'); }));
+    box.append(el(`<div class="eyebrow">День первый</div>`), el(`<h2>Двери открыты</h2>`), el(`<p>Команды пока нет: ты сам на кассе и сам варишь кофе.</p>`),
+      el(`<ol class="introl"><li><b>Найми бариста и кассира.</b> Зал → Команда.</li><li><b>Тапай по гостям</b> и по кофемашине, чтобы работать быстрее.</li></ol>`), btn('Поехали', ()=>{ closeModal(); openSheet('hall','team'); }));
   }
   else if(m.kind==='streak'){ box.append(el(`<div class="eyebrow">С возвращением</div>`), el(`<h2>${m.n} ${m.n===1?'день':m.n<5?'дня':'дней'} подряд</h2>`), el(`<p>Команда рада тебя видеть. Бонус за серию: +${fmt(m.bonus)} ₽.</p>`), btn('К делу', closeModal)); }
   else if(m.kind==='note'){ box.append(el(`<div class="eyebrow">${m.text?'Новости':'Последствия'}</div>`), el(`<h2>${esc(m.title)}</h2>`)); if(m.text) box.append(el(`<p>${esc(m.text)}</p>`)); box.append(chipsEl(m.chips), btn('Понятно', closeModal)); }
@@ -12254,7 +12288,7 @@ function escalate(){
 /* ---------- проблемы прямо в зале: лужа, завис терминал, дымит кофемашина ---------- */
 const HP = { spill:null, term:null, smoke:null }; window.__bc2HP = HP;
 const SPOTS = { term:[212,172], smoke:[74,108] };
-let nextHP = Date.now() + 25000;
+let nextHP = Date.now() + 75000;
 function spawnHP(kind){
   if(S.active !== 'main' || !S.isOpen) return;
   kind = kind || pick(['spill','spill','term','smoke']);
@@ -13502,6 +13536,18 @@ let lastShown = null;
 setInterval(()=>{ try{ if(!S || !S.isOpen) return; const n = S.day - d0(); if(n < 1 || n > 3) return; S.bc2un = S.bc2un || {}; if(S.bc2un[n] || lastShown===n || !window.__bc2calm()) return; lastShown = n; S.bc2un[n] = 1;
   const [t, x] = UNLOCK[n]; const d = document.createElement('div'); d.id = 'gAct'; d.innerHTML = `<div class="in"><div class="tg">НОВОЕ</div><h3>${esc(t)}</h3><p>${esc(x)}</p><div class="op"><button>Понял</button></div></div>`; d.querySelector('button').onclick = () => d.remove(); document.body.appendChild(d);
 }catch(e){} }, 2000);
+})();
+
+/* ---------- bc2-ux: при входе только важное; остальные окна ждут спокойной минуты ---------- */
+(function(){
+  const BOOT_AT = performance.now(), SOFT = ['streak','ver','promo','tips','duelnew','duelres','gift29','giftin29','focus','lzask','lzrev','view34','rival','vip','vipres'];
+  let lastClosed = 0;
+  const allowed = m => { if(SOFT.indexOf(m.kind) < 0) return true; const t = performance.now(); return t - BOOT_AT > 20000 && !sheet && t - lastClosed > 45000; };
+  const _show = showModal;
+  showModal = function(){ try{ const root = document.getElementById('modalRoot'); if(root && !root.firstChild && modals.length){ const i = modals.findIndex(allowed); if(i < 0) return; if(i > 0) modals.unshift(modals.splice(i,1)[0]); } }catch(e){} return _show.apply(this, arguments); };
+  const _close = closeModal;
+  closeModal = function(){ lastClosed = performance.now(); return _close.apply(this, arguments); };
+  setInterval(()=>{ try{ if(S && modals.length && !document.hidden) showModal(); }catch(e){} }, 4000);
 })();
 
 /* ---------- запуск: в самом конце, когда всё объявлено ---------- */
