@@ -13396,6 +13396,78 @@ setInterval(()=>{ try{ if(!S || !S.isOpen) return; const n = S.day - d0(); if(n 
   setInterval(()=>{ try{ if(S && modals.length && !document.hidden) showModal(); }catch(e){} }, 4000);
 })();
 
+/* ---------- BC2: меньше шума, без удаления механик ---------- */
+function bc2FoldPanel(parent, nodes, title, hint){
+  if(!parent || !nodes || !nodes.length) return;
+  const first = nodes[0];
+  const details = document.createElement('details');
+  details.className = 'bc2-fold';
+  details.style.cssText = 'margin:8px 0;border:1px solid var(--line,rgba(80,60,40,.22));border-radius:10px;background:rgba(120,90,60,.045);overflow:hidden';
+  const summary = document.createElement('summary');
+  summary.style.cssText = 'cursor:pointer;list-style:none;padding:12px 14px;font-weight:700;color:var(--ink,#30251d);display:flex;align-items:center;gap:8px';
+  summary.textContent = title;
+  if(hint){
+    const small = document.createElement('span');
+    small.style.cssText = 'margin-left:auto;font-size:11px;font-weight:500;opacity:.65;text-align:right';
+    small.textContent = hint;
+    summary.appendChild(small);
+  }
+  const body = document.createElement('div');
+  body.style.cssText = 'padding:0 8px 8px';
+  details.append(summary, body);
+  first.before(details);
+  nodes.forEach(node=>body.appendChild(node));
+}
+const _bc2RenderTeamCompact = renderTeam;
+renderTeam = function(p, id){
+  _bc2RenderTeamCompact.apply(this, arguments);
+  try{
+    const kids = [...p.children];
+    const schedule = kids.filter(node=>{
+      const t = node.querySelector && node.querySelector('.t');
+      const v = t ? t.textContent.trim() : '';
+      return node.classList.contains('card') && (v==='Кто выходит на неделе' || v==='График');
+    });
+    bc2FoldPanel(p, schedule, 'График и покрытие смен', 'необязательно каждый день');
+    const fresh = [...p.children];
+    const at = fresh.findIndex(node=>node.classList.contains('h') && node.textContent.trim().startsWith('Кандидаты'));
+    if(at>=0) bc2FoldPanel(p, fresh.slice(at), 'Кандидаты на работу', S.cands.length ? S.cands.length+' кандидатов' : 'пока пусто');
+  }catch(e){ console.warn('BC2 compact team',e); }
+};
+const _bc2RenderStockCompact = renderStock;
+renderStock = function(p, id){
+  _bc2RenderStockCompact.apply(this, arguments);
+  try{
+    const kids = [...p.children];
+    const at = kids.findIndex(node=>{
+      const t = node.querySelector && node.querySelector('.t');
+      return t && t.textContent.trim()==='Службы';
+    });
+    if(at>=0){
+      const low = lowStock().length;
+      const pending = (S.orders||[]).length;
+      const hint = low ? 'заканчивается: '+low : pending ? 'в пути: '+pending : 'всё спокойно';
+      bc2FoldPanel(p, kids.slice(at), 'Подробности склада и техники', hint);
+    }
+  }catch(e){ console.warn('BC2 compact stock',e); }
+};
+const _bc2RenderTasksCompact = renderTasks;
+renderTasks = function(p){
+  _bc2RenderTasksCompact.apply(this, arguments);
+  try{
+    const kids = [...p.children];
+    const at = kids.findIndex(node=>{
+      const t = node.querySelector && node.querySelector('.t');
+      return t && t.textContent.trim().startsWith('Планёрка: фокус на день');
+    });
+    const end = kids.findIndex((node,i)=>i>at && node.classList.contains('h') && node.textContent.trim()==='События');
+    if(at>=0 && end>at){
+      const pending = (S.tasks||[]).filter(t=>!t.done&&!t.failed).length;
+      bc2FoldPanel(p, kids.slice(at,end), 'План дня и дополнительные задания', pending ? pending+' активных заданий' : 'заданий нет');
+    }
+  }catch(e){ console.warn('BC2 compact tasks',e); }
+};
+
 /* ---------- запуск: в самом конце, когда всё объявлено ---------- */
 boot(loadLocal());
 loadConfig();
