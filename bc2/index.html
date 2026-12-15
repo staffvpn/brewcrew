@@ -6647,7 +6647,7 @@ function renderCategoryHome(p, section){
       key==='season' ? seasonName() :
       key==='inv' ? ((S.inv||[]).length+' предметов') :
       key==='owner' ? ('Уровень '+S.level) :
-      key==='badges' ? ((BD||[]).filter(b=>S.ach&&S.ach[b[0]]).length+' получено') :
+      key==='badges' ? (Object.keys(S.ach||{}).filter(k=>S.ach[k]).length+' получено') :
       key==='market' ? 'Покупка и продажа персонала' :
       key==='back' ? 'Уборка и состояние подсобки' : key==='up' ? 'Залы, оборудование и интерьер' : '';
     const c = el(`<button class="card cat-card" data-cat="${key}" style="width:100%;min-width:0;text-align:left;cursor:pointer;color:var(--cream);font:inherit"><div class="row"><span class="t">${title}</span><span class="sp"></span>${count?'<i class="badge">'+count+'</i>':''}</div><div class="d">${desc}</div><div class="d" style="color:var(--caramel)">${esc(subline)}</div></button>`);
