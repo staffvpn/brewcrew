@@ -6515,7 +6515,8 @@ function renderGame(){
   app.appendChild(el(`<header class="top">
     <div class="topL"><div class="cafe" id="cafe"></div><div class="meta num" id="clk"></div></div>
     <div class="topR register"><div class="money num" id="sMoney"></div><div class="meta num" id="sInc"></div></div>
-      </header>`));
+    <div class="hud-decor" aria-hidden="true"><i class="hud-plant"></i><i class="hud-cup"></i><i class="hud-beans"></i></div>
+  </header>`));
   app.appendChild(el(`<div class="pills" id="pills"></div>`));
   const sc = el(`<div class="scene" id="scene"><div class="notifs" id="notifs"></div><div class="roomdots" id="roomdots"></div></div>`);
   sc.insertBefore(cv, sc.firstChild); app.appendChild(sc);
@@ -13299,6 +13300,208 @@ function femAuthor(a){ if(!a) return false; const w = String(a).replace(/[^А-Я
   return /[ая]$/.test(lo) && !MALE_A.has(lo) && /^[А-ЯЁ]/.test(w) && lo.length > 2 && !/(служба|санэпидстанция|звезда|команда)/.test(lo); }
 setInterval(()=>{ try{ for(const r of (S.reviews||[]).slice(0, 30)){ if(r.gx) continue; r.gx = 1; if(typeof r.text === 'string' && femAuthor(r.author)) r.text = speech(r.text, false); } }catch(e){} }, 700);
 })();
+/* ================= BC2 МЕНЮ: необрутализм, 5 разделов, одно окно за раз, по одной механике в день ================= */
+(function(){
+const K = '#2a1d15';
+/* ---------- стиль ---------- */
+const css = document.createElement('style'); css.id = 'bc2nb';
+css.textContent = `
+:root{--nbk:${K};--nbc:#F2A93B;--nbr:#D2463A;--nbg:#86C46E;--nbw:#FFF3DE;--nbl:#E9C9A0;--nbb:#6B3F24}
+body{background:#6B3F24!important}
+.top .cafe{font:900 15px 'Arial Black',Arial,sans-serif!important;color:#FFF3DE!important;text-shadow:none!important}
+.top .meta{color:#f1dcc0!important;font-weight:700}
+.top .money{background:#FFF3DE;color:${K}!important;border:3px solid ${K};border-radius:10px;box-shadow:3px 3px 0 ${K};padding:4px 10px 3px!important;font:900 18px Arial,sans-serif!important;display:inline-block}
+.top .inc{color:#d9f2c9!important}
+#app.game{padding-left:0!important;padding-right:0!important;max-width:none!important}
+#app.game>.pills{padding-left:max(12px,env(safe-area-inset-left,0px))!important}
+#app.game>.pillrow{padding-left:max(12px,env(safe-area-inset-left,0px))!important;padding-right:max(12px,env(safe-area-inset-right,0px))!important}
+#app.game>.top,#app.game>.dock{margin-left:max(12px,env(safe-area-inset-left,0px));margin-right:max(12px,env(safe-area-inset-right,0px))}
+/* BC2 HUD interior: decorative wooden wall, shelf, plant and coffee cup. Visual only. */
+.top{position:relative!important;isolation:isolate;overflow:hidden;padding:10px 12px 16px!important;min-height:96px;background:repeating-linear-gradient(0deg,transparent 0 25px,rgba(40,20,9,.16) 25px 27px),repeating-linear-gradient(90deg,#9a6337 0 34px,#ad7543 34px 68px,#87532f 68px 72px)!important;border:3px solid #2a1d15!important;box-shadow:inset 0 0 0 2px #c58a4d,3px 4px 0 #1a100b!important}
+.top::before{content:"";position:absolute;inset:4px;z-index:0;pointer-events:none;background:linear-gradient(90deg,rgba(255,221,157,.12),transparent 22% 78%,rgba(35,17,7,.16)),repeating-linear-gradient(90deg,transparent 0 66px,rgba(39,20,9,.3) 66px 69px)}
+.top::after{content:"";position:absolute;left:7px;right:7px;bottom:7px;height:7px;z-index:1;pointer-events:none;background:linear-gradient(#d4a36a 0 0) top/100% 2px no-repeat,linear-gradient(90deg,#6b3f24,#b47b43 20%,#744326 50%,#b47b43 80%,#6b3f24);box-shadow:0 3px 0 #2a1d15,0 5px 0 rgba(0,0,0,.3)}
+.topL,.topR{position:relative;z-index:2}
+.hud-decor{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden}
+.hud-plant{position:absolute;left:7px;bottom:13px;width:21px;height:22px;background:linear-gradient(90deg,transparent 0 15%,#d18b4d 15% 85%,transparent 85%),linear-gradient(#f0c27e 0 0) bottom/100% 7px no-repeat}
+.hud-plant::before{content:"";position:absolute;left:1px;top:0;width:19px;height:16px;background:radial-gradient(ellipse at 30% 65%,#8fbd62 0 28%,transparent 30%),radial-gradient(ellipse at 70% 35%,#b4d77a 0 27%,transparent 29%),radial-gradient(ellipse at 50% 10%,#668f45 0 28%,transparent 30%)}
+.hud-cup{position:absolute;right:8px;bottom:15px;width:19px;height:13px;background:linear-gradient(90deg,#f3e4c9 0 78%,transparent 78%),linear-gradient(#fff0d6 0 0) bottom/15px 3px no-repeat;box-shadow:inset 0 -3px 0 #c6a47b}
+.hud-cup::after{content:"";position:absolute;right:-6px;top:2px;width:7px;height:7px;border:2px solid #f3e4c9;border-left:0}
+.hud-beans{position:absolute;right:35px;bottom:14px;width:12px;height:8px;background:radial-gradient(ellipse at 30% 50%,#5b321e 0 35%,transparent 38%),radial-gradient(ellipse at 75% 45%,#6c3e24 0 35%,transparent 38%)}
+.scene{border:0!important;border-top:3px solid ${K}!important;border-bottom:3px solid ${K}!important;border-radius:0!important;box-shadow:none!important;overflow:hidden;background:#b9875a!important;outline:none!important}
+.scene canvas{display:block}
+.pill{background:#FFF3DE!important;color:${K}!important;border:2.5px solid ${K}!important;border-radius:20px!important;box-shadow:2px 2px 0 ${K}!important;font-weight:800!important}
+.dock{display:flex!important;gap:6px!important}
+.dockb{flex:1;background:#FFF3DE!important;color:${K}!important;border:3px solid ${K}!important;border-radius:12px!important;box-shadow:3px 3px 0 ${K}!important;font:900 10.5px Arial,sans-serif!important;min-height:58px!important;padding:3px 0!important}
+.dockb svg{width:28px!important;height:28px!important}
+.dockb.on{background:#F2A93B!important;transform:translate(2px,2px);box-shadow:1px 1px 0 ${K}!important}
+.dockb .badge{background:#D2463A!important;color:#fff!important;border:2.5px solid ${K}!important;border-radius:10px!important;top:-8px!important;right:-5px!important;min-width:18px;height:18px;font:900 10px Arial!important;display:flex;align-items:center;justify-content:center}
+.sheetbg{background:rgba(20,12,8,.18)!important}
+.sheet{background:#E9C9A0!important;background-image:none!important;border-top:3px solid ${K}!important;box-shadow:0 -3px 0 ${K}!important;border-radius:20px 20px 0 0!important;height:min(60vh,calc(100% - 120px))!important;color:${K};--cream:${K};--muted:#6d5a46;--line:#c9ab84;--panel:#FFF3DE;--panel2:#FFF3DE;--caramel:#b36a12}
+.sheet .grab i{background:${K}!important;border-radius:3px}
+.sheethead{border-bottom:none!important;padding-bottom:4px!important}
+.sheethead .sheettitle{display:none!important}
+.sheethead #hallnav{display:none!important}
+.nbtitle{font:900 26px 'Arial Black',Arial,sans-serif;letter-spacing:-.02em;color:${K};display:flex;align-items:center;gap:8px}
+.nbtitle .pl{font:900 11px Arial;background:#D2463A;color:#fff;border:2.5px solid ${K};border-radius:20px;padding:3px 8px;box-shadow:2px 2px 0 ${K};letter-spacing:0}
+.nbseg{display:flex;gap:6px}
+.nbseg button{all:unset;box-sizing:border-box;flex:1;text-align:center;padding:7px 2px;font:900 12.5px Arial,sans-serif;border:2.5px solid ${K};border-radius:10px;background:#FFF3DE;box-shadow:2px 3px 0 ${K};cursor:pointer;position:relative}
+.nbseg button.on{background:${K};color:#FFF3DE;box-shadow:none;transform:translate(2px,3px)}
+.nbseg i{position:absolute;top:-7px;right:-4px;background:#D2463A;color:#fff;border:2px solid ${K};border-radius:9px;font:900 9.5px Arial;padding:0 4px;font-style:normal}
+.sheet .h{font:900 13px 'Arial Black',Arial,sans-serif!important;text-transform:uppercase;letter-spacing:.02em;color:${K}!important;margin-top:6px!important}
+.sheet .card,.sheet .task,.sheet .receipt,.sheet .scard{background:#FFF3DE!important;color:${K}!important;border:3px solid ${K}!important;border-radius:12px!important;box-shadow:4px 4px 0 ${K}!important}
+.sheet .card .d,.sheet .card small,.sheet .muted{color:#6d5a46}
+.sheet .btn,.modal .btn,.veil .btn{background:#F2A93B!important;color:${K}!important;border:3px solid ${K}!important;border-radius:10px!important;box-shadow:3px 3px 0 ${K}!important;font:900 13px Arial,sans-serif!important;padding:7px 12px!important}
+.sheet .btn:active,.modal .btn:active{transform:translate(3px,3px);box-shadow:0 0 0 ${K}!important}
+.sheet .btn:disabled,.modal .btn:disabled{background:#d9cbb6!important;color:#6d5a46!important;opacity:1!important}
+.sheet .chipbtn{background:#FFF3DE!important;color:${K}!important;border:2.5px solid ${K}!important;border-radius:20px!important;box-shadow:2px 2px 0 ${K}!important;font-weight:800!important}
+.sheet .chipbtn[aria-pressed="true"]{background:#D2463A!important;color:#fff!important}
+.veil{background:rgba(20,12,8,.55)!important}
+.modal{background:#FFF3DE!important;border:3px solid ${K}!important;border-radius:16px!important;box-shadow:6px 6px 0 ${K}!important}
+.modal .opt{background:#fff!important;border:2.5px solid ${K}!important;border-radius:10px!important;box-shadow:3px 3px 0 ${K}!important;color:${K}!important}
+.modal .opt:active{transform:translate(3px,3px);box-shadow:none!important}
+.toast{background:#FFF3DE!important;color:${K}!important;border:3px solid ${K}!important;border-radius:10px!important;box-shadow:3px 3px 0 ${K}!important;font:800 12.5px Arial,sans-serif!important;max-width:80vw!important;padding:6px 10px!important}
+.notif{border:2.5px solid ${K}!important;border-radius:8px!important;box-shadow:2px 3px 0 ${K}!important}
+#gAct .in{border:3px solid ${K}!important;border-radius:16px!important;box-shadow:6px 6px 0 ${K}!important;background:#FFF3DE!important}
+#gAct button{background:#F2A93B!important;border:3px solid ${K}!important;border-radius:10px!important;box-shadow:3px 3px 0 ${K}!important;font:900 13px Arial,sans-serif!important}
+#gAct button:active{transform:translate(3px,3px);box-shadow:none!important}
+#gAct .tg{font:900 10px Arial!important;display:inline-block;background:#D2463A;color:#fff!important;border:2px solid ${K};border-radius:6px;padding:2px 6px}
+#gAct h3{font:900 18px 'Arial Black',Arial,sans-serif!important}
+.nbnow{border:3px solid ${K};border-radius:12px;box-shadow:4px 4px 0 ${K};background:#FFF3DE;overflow:hidden}
+.nbnow .bh{display:flex;justify-content:space-between;align-items:center;padding:6px 10px;border-bottom:3px solid ${K};background:#D2463A;color:#fff;font:900 13px 'Arial Black',Arial;text-transform:uppercase}
+.nbnow .bh small{font:800 11px Arial;text-transform:none}
+.nbnow .rw{display:flex;align-items:center;gap:8px;padding:7px 10px;border-bottom:2px dashed #c9ab84;font:700 13px Arial}
+.nbnow .rw:last-child{border:0}.nbnow .rw span{flex:1}
+.nbnow .rw button{all:unset;font:900 12px Arial;border:2.5px solid ${K};border-radius:8px;background:#F2A93B;box-shadow:2px 2px 0 ${K};padding:4px 8px;cursor:pointer}
+.nbnow .ok{padding:10px;font:700 13px Arial;color:#3c6b2c}
+.nbg2{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.nbm{display:flex;align-items:center;gap:6px;margin:4px 0;font:800 11.5px Arial}.nbm span{width:52px}.nbm i{flex:1;height:11px;border:2.5px solid ${K};border-radius:6px;background:#fff;position:relative;overflow:hidden}.nbm i b{position:absolute;left:0;top:0;bottom:0}
+.nbbig{font:900 22px 'Arial Black',Arial}
+.nbhum{font:800 12.5px Arial;color:#2f5f22;background:#e4f3d8;border:2px solid ${K};border-radius:8px;padding:4px 7px;margin-top:2px}
+.nblog{font:12px/1.35 Arial;color:#6d5a46}.nblog b{color:${K}}
+.sheet .empty,.sheet .hint,.sheet .note,.sheet .chalk,.sheet .eyebrow,.sheet .sheetbody>p,.sheet .sheetbody>div:not(.card):not(.nbnow):not(.nbg2){color:${K}!important}
+.sheet .empty{color:#6d5a46!important;font-weight:600}
+`;
+document.head.appendChild(css);
+
+/* ---------- иконки ---------- */
+const SW = `stroke="${K}" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"`;
+const IC = {
+  smena:`<svg viewBox="0 0 40 40" fill="none" ${SW}><path d="M8 10h24v24H8z" fill="#FFF3DE"/><path d="M8 10h24v7H8z" fill="#D2463A"/><path d="M14 6v7M26 6v7"/><path d="M13 24l4 4 9-9"/></svg>`,
+  team:`<svg viewBox="0 0 40 40" fill="none" ${SW}><circle cx="27" cy="12" r="6" fill="#F2A93B"/><path d="M17 34c0-8 4-13 10-13s10 5 10 13z" fill="#86C46E"/><circle cx="14" cy="14" r="6.5" fill="#fff"/><path d="M2 36c0-9 5-14 12-14s12 5 12 14z" fill="#6B3F24"/></svg>`,
+  guests:`<svg viewBox="0 0 40 40" fill="none" ${SW}><path d="M5 6h30v20H17l-8 7v-7H5z" fill="#F2A93B"/><path d="M20 10l2.2 4.5 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7z" fill="#fff"/></svg>`,
+  cafe:`<svg viewBox="0 0 40 40" fill="none" ${SW}><path d="M4 16 20 5l16 11v19H4z" fill="#FFF3DE"/><path d="M13 22h12v6a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5z" fill="#D2463A"/><path d="M25 24h2a2.5 2.5 0 0 1 0 5h-2"/></svg>`,
+  more:`<svg viewBox="0 0 40 40" fill="none" ${SW}><circle cx="9" cy="20" r="4.5" fill="#F2A93B"/><circle cx="20" cy="20" r="4.5" fill="#86C46E"/><circle cx="31" cy="20" r="4.5" fill="#D2463A"/></svg>`
+};
+
+/* ---------- разделы ---------- */
+const SEC = {
+  smena: {n:'Смена', tabs:[['tasks','Сейчас']]},
+  team:  {n:'Команда', tabs:[['team','Люди']]},
+  guests:{n:'Гости', tabs:[['guests','Гости']]},
+  cafe:  {n:'Кофейня', tabs:[['up','Ремонт'],['stock','Склад'],['back','Подсобка'],['inv','Вещи']]},
+  more:  {n:'Ещё', tabs:[['badges','Значки'],['season','Сезон'],['set','Настройки']]}
+};
+const TAB2SEC = {tasks:'smena', team:'team', guests:'guests', district:'guests', story:'guests', up:'cafe', stock:'cafe', back:'cafe', inv:'cafe', badges:'more', season:'more', set:'more', money:'smena'};
+let cur = null; const last = {};
+function curTab(){ return sheet==='up' ? 'up' : sheet==='set' ? 'set' : sheet==='hall' ? hallTab : null; }
+function openSec(k, tab){
+  const t = tab || last[k] || SEC[k].tabs[0][0]; cur = k; last[k] = t;
+  if(t==='up') openSheet('up'); else if(t==='set') openSheet('set'); else openSheet('hall', t);
+  const p = document.querySelector('#panel'); if(p) p.scrollTop = 0;
+}
+window.__bc2openSec = openSec;
+function buildDock(){
+  const nav = document.querySelector('nav.dock'); if(!nav || nav.dataset.nb) return;
+  nav.dataset.nb = 1;
+  nav.innerHTML = Object.keys(SEC).map(k=>`<button class="dockb" data-nb="${k}">${IC[k]}<span>${SEC[k].n}</span><i class="badge" data-b="${k}" hidden></i></button>`).join('') + '<i id="b_hall" hidden style="display:none!important"></i><i id="b_up" hidden style="display:none!important"></i>';
+  nav.querySelectorAll('.dockb').forEach(b=>b.onclick = () => { try{ sfx('tap'); }catch(e){} const k = b.dataset.nb; const open = sheet && TAB2SEC[curTab()]===k; if(open) openSheet(null); else openSec(k); });
+}
+const _renderGameM = renderGame;
+renderGame = function(){ const out = _renderGameM.apply(this, arguments); try{ buildDock(); }catch(e){ console.error(e); } return out; };
+try{ buildDock(); }catch(e){}
+
+/* ---------- голова шторки и наведение порядка в содержимом ---------- */
+const DEAD = ['Календарь смен','Дуэли','Миллион стаканов','Особый гость недели','Рейтинг сезона','Лига','Турнир','Трансфер','Биржа','Купить у других','Продать своего'];
+function killCards(p, names){ p.querySelectorAll('.card, .h, .task, .tour, .goalbar').forEach(c=>{ const tx = (c.querySelector('.tt, .t, b, h3') || c).textContent || ''; if(names.some(n=>tx.trim().startsWith(n))){ const nx = c.classList.contains('h') ? c.nextElementSibling : null; c.remove(); if(nx && nx.classList && nx.classList.contains('card') && !nx.querySelector('.h')) { /* оставляем: карточка может быть чужой */ } } }); }
+function attCount(){ try{ const a = attention(); const by = {}; a.forEach(([t,,u])=>{ const s = TAB2SEC[t] || 'smena'; by[s] = (by[s]||0) + 1; }); return by; }catch(e){ return {}; } }
+function head(){
+  const sh = document.querySelector('#sheetRoot .sheet'); if(!sh) return; const hd = sh.querySelector('.sheethead'); if(!hd) return;
+  const t = curTab(); const k = TAB2SEC[t] || cur || 'smena'; cur = k; last[k] = t;
+  let box = hd.querySelector('.nbhead');
+  const sig = k + ':' + t;
+  if(!box){ box = document.createElement('div'); box.className = 'nbhead'; box.style.cssText = 'display:flex;flex-direction:column;gap:8px'; hd.insertBefore(box, hd.firstChild); }
+  if(box.dataset.sig !== sig){ box.dataset.sig = sig;
+    const rush = inRush() ? '<span class="pl">ЗАПАРА</span>' : '';
+    box.innerHTML = `<div class="nbtitle">${SEC[k].n}${k==='smena'?rush:''}</div>` + (SEC[k].tabs.length > 1 ? `<div class="nbseg">${SEC[k].tabs.map(([tk, tn])=>`<button data-t="${tk}" class="${tk===t?'on':''}">${tn}</button>`).join('')}</div>` : '');
+    box.querySelectorAll('.nbseg button').forEach(b=>b.onclick = () => { try{ sfx('tap'); }catch(e){} openSec(k, b.dataset.t); }); }
+  hd.querySelectorAll('.attn').forEach(a=>a.style.display = 'none');
+}
+function dockState(){
+  const t = sheet ? curTab() : null; const k = t ? TAB2SEC[t] : null; const ac = attCount();
+  document.querySelectorAll('.dockb[data-nb]').forEach(b=>{ b.classList.toggle('on', b.dataset.nb===k); const bd = b.querySelector('[data-b]'); const n = ac[b.dataset.nb]||0; if(bd){ bd.hidden = !n; bd.textContent = n > 9 ? '9+' : n; } });
+}
+
+/* ---------- раздел «Смена»: сейчас, подсобка, касса за сегодня, журнал ---------- */
+const GO = {team:'team', stock:['cafe','stock'], guests:'guests', district:'guests', story:'guests', back:['cafe','back']};
+function smenaTop(p){
+  if(p.querySelector('.nbnow')) return;
+  const wrap = document.createElement('div'); wrap.style.cssText = 'display:flex;flex-direction:column;gap:10px';
+  let att = []; try{ att = attention().filter(a=>a[0]!=='tasks' || a[2]); }catch(e){}
+  att.sort((a,b)=>(b[2]?1:0)-(a[2]?1:0));
+  const now = document.createElement('div'); now.className = 'nbnow';
+  now.innerHTML = `<div class="bh">Сейчас <small>${att.length ? att.length+' '+plural(att.length,'дело','дела','дел') : 'тихо'}</small></div>` + (att.length ? att.slice(0, 6).map((a, i)=>`<div class="rw"><span>${a[2]?'<b style="color:#D2463A">!</b> ':''}${esc(a[1])}</span>${GO[a[0]]?`<button data-i="${i}">Открыть</button>`:''}</div>`).join('') : `<div class="ok">Всё под контролем. Пока что.</div>`);
+  now.querySelectorAll('button[data-i]').forEach(b=>b.onclick = () => { const g = GO[att[+b.dataset.i][0]]; if(Array.isArray(g)) openSec(g[0], g[1]); else openSec(g); });
+  wrap.appendChild(now);
+  const h = S.hid || {wc:0, trash:0, grease:0}; const col = v => v < 55 ? '#86C46E' : v < 80 ? '#F2A93B' : '#D2463A';
+  const ft = S.fin && S.fin.today || {}; let rev = 0; try{ rev = Object.values((ft.L && ft.L.in) || {}).reduce((a,b)=>a+(+b||0),0); }catch(e){}
+  if(S.bc2gd !== S.day){ S.bc2gd = S.day; S.bc2g0 = S.c.guests||0; S.bc2a0 = S.c.angry||0; }
+  S.c.guestsToday = (S.c.guests||0) - (S.bc2g0||0); S.c.angryToday = (S.c.angry||0) - (S.bc2a0||0);
+  const g2 = document.createElement('div'); g2.className = 'nbg2';
+  g2.innerHTML = `<div class="nbnow" style="background:#FFF3DE"><div class="bh" style="background:#FFF3DE;color:${K}">Подсобка</div><div style="padding:6px 9px">${[['Туалет','wc'],['Мусор','trash'],['Кухня','grease']].map(([n,k])=>`<div class="nbm"><span>${n}</span><i><b style="width:${Math.round(h[k])}%;background:${col(h[k])}"></b></i></div>`).join('')}</div></div>
+  <div class="nbnow"><div class="bh" style="background:#FFF3DE;color:${K}">Сегодня</div><div style="padding:6px 9px"><div class="nbbig">${fmt(Math.round(rev))} ₽</div><div class="nblog">гостей ${S.c.guestsToday!=null?S.c.guestsToday:'—'} · ушли злыми ${S.c.angryToday!=null?S.c.angryToday:'—'}</div></div></div>`;
+  g2.children[0].onclick = () => openSec('cafe', 'back');
+  wrap.appendChild(g2);
+  const L = (S.bc2log||[]).slice(0, 8);
+  if(L.length){ const lg = document.createElement('div'); lg.className = 'nbnow'; lg.innerHTML = `<div class="bh" style="background:#F2A93B;color:${K}">Что было</div><div style="padding:6px 10px">${L.map(x=>`<div class="nblog" style="padding:3px 0;border-bottom:1px dashed #c9ab84"><b>${x.t}</b> ${esc(x.m)}</div>`).join('')}</div>`; wrap.appendChild(lg); }
+  p.insertBefore(wrap, p.firstChild);
+}
+const plural = (n, a, b, c) => { const m = n % 10, mm = n % 100; return m===1 && mm!==11 ? a : m>=2 && m<=4 && (mm<10 || mm>=20) ? b : c; };
+
+/* ---------- ремонт: эффект по-человечески ---------- */
+const HUM = [
+  [/^Кофемашина/, (a,b)=>`Напитки готовятся на ${pc(a,b)}% быстрее — очередь короче`],
+  [/^Касса/, (a,b)=>`Заказы принимаются на ${pc(a,b)}% быстрее — меньше уходят из очереди`],
+  [/^Меню/, (a,b)=>`Средний чек вырастет на ${pc(a,b)}%`],
+  [/^Места/, (a,b)=>`Больше мест — реже уходят, не найдя стола`],
+  [/^Интерьер|^Вывеска/, (a,b)=>`Гостей в день станет больше на ${pc(a,b)}%`],
+  [/^Витрина/, ()=>`Десерты будут брать чаще — чек выше`],
+  [/^Уборка/, ()=>`Грязь и бардак уходят быстрее`]
+];
+const pc = (a, b) => Math.max(1, Math.round((b/a - 1) * 100));
+function humanUp(p){
+  p.querySelectorAll('.card').forEach(c=>{ if(c.querySelector('.nbhum')) return; const title = (c.querySelector('b, .tt, .t') || {}).textContent || ''; const m = c.textContent.match(/(\d[\d\s]*)\s*→\s*(\d[\d\s]*)/); const a = m ? +m[1].replace(/\s/g,'') : 0, b = m ? +m[2].replace(/\s/g,'') : 0;
+    const h = HUM.find(([re])=>re.test(title.trim())); if(!h || (m && !(b > a))) return; const d = document.createElement('div'); d.className = 'nbhum'; d.textContent = h[1](a, b);
+    const col = [...c.children].find(x=>!x.querySelector('.btn') && !x.classList.contains('btn')) || c; col.appendChild(d); });
+}
+
+const _renderSheetM = renderSheet;
+renderSheet = function(){
+  const pp = document.querySelector('#panel'); const st = pp ? pp.scrollTop : 0;
+  const out = _renderSheetM.apply(this, arguments);
+  try{ if(!sheet){ dockState(); return out; } const t = curTab(); if(t==='money' || t==='owner' || t==='market' || t==='district' || t==='story'){ openSec(TAB2SEC[t] || 'smena'); return out; }
+    head(); const p = document.querySelector('#panel');
+    if(p){ killCards(p, DEAD);
+      if(t==='tasks') smenaTop(p);
+      if(t==='inv') killCards(p, ['Значки']);
+      if(t==='up') humanUp(p);
+      p.querySelectorAll('.card').forEach(c=>{ if(/undefined/.test(c.textContent) && c.textContent.length < 200) c.innerHTML = c.innerHTML.replace(/undefined/g, '0'); });
+      p.scrollTop = st; }
+    dockState();
+  }catch(e){ console.error(e); }
+  return out;
+};
+setInterval(()=>{ try{ if(S) dockState(); }catch(e){} }, 1500);
+// трансферное окно и биржа: выключено
 try{ if(S && S.market) S.market.open = false; }catch(e){}
 const _toastMk = toast;
 
