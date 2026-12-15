@@ -13451,6 +13451,14 @@ renderStock = function(p, id){
     }
   }catch(e){ console.warn('BC2 compact stock',e); }
 };
+const _bc2RenderFinCompact = renderFin;
+renderFin = function(p){
+  _bc2RenderFinCompact.apply(this, arguments);
+  try{
+    const detail = [...p.children].find(node=>node.classList && node.classList.contains('fin-detail'));
+    if(detail) bc2FoldPanel(p, [detail], 'Подробные списания', 'откроешь, когда понадобится');
+  }catch(e){ console.warn('BC2 compact finance',e); }
+};
 const _bc2RenderTasksCompact = renderTasks;
 renderTasks = function(p){
   _bc2RenderTasksCompact.apply(this, arguments);
