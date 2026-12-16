@@ -7445,7 +7445,7 @@ function frame(t){
     maybeDistract(); bubblesTick(dt);
     if(Date.now() > (S.candsAt||0)){ refreshCands(); structDirty = true; }
     scheduleEvents(Date.now());
-    ambT += dt; if(ambT > 0.5){ ambT = 0; ambientTick(); }
+    ambT += dt; if(ambT > 0.5){ ambT = 0; ambientTick(); bc2LeraTick(); }
     if(S.closedUntil > absNow()) S.incidents.forEach(i=>{ i.at += dt*1000; }); else for(const inc of S.incidents.slice()) if(Date.now() - inc.at > 20*60000) expireIncident(inc);
     draw();
     hudT += dt; if(hudT > 2){ hudT = 0; renderHud(); refreshAfford(); onbCheck(); const cd = $('#candcd'); if(cd){ const l = Math.max(0,(S.candsAt||0)-Date.now()); cd.textContent = 'новые через '+Math.floor(l/60000)+':'+String(Math.floor(l/1000)%60).padStart(2,'0'); } if(structDirty && sheet && !sheetBusy() && (sheetT = performance.now())) renderSheet(); }
@@ -13545,6 +13545,102 @@ closeDay=function(){
 };
 const bc2EconomyOffline=simulateOffline;
 simulateOffline=function(){const quiet=HOOK.quiet;try{return bc2EconomyOffline.apply(this,arguments);}finally{HOOK.quiet=quiet;}};
+
+/* Лера из «Просвета»: сюжет основной версии в существующих модальных окнах BC2. */
+const BC2_LERA_VISITS=[
+  {hi:'Эспрессо. Двойной.', h:'Лера из «Просвета»', tag:'Особый гость · миксолог',
+   p:['Миксолог кофейни «Просвет». Пришла с фоксом, взяла двойной эспрессо и выпила в два глотка.','«Пережат. Основа решает всё. Завтра будет лучше».'],
+   tour:[['bar','Бар узкий. Работать можно.'],['win','Свет хороший. Чашки видно.']]},
+  {hi:'Сегодня тоник.', h:'Слои', tag:'Лера · визит 2 из 5',
+   p:['Лера ставит на бар бутылку томатного тоника и стакан со льдом.','«Тоник, лёд, сверху эспрессо по ложке. Медленно. Слои не встречаются».'],
+   tour:[['bar','Ложку держи ниже. Вот так.'],['tab','Медленно. Слои не встречаются.']]},
+  {hi:'Лёд принесла.', h:'Лёд и пена', tag:'Лера · визит 3 из 5',
+   p:['Томатно-огуречный лёд и земляничная пена с болгарским перцем. Фокс следит за пеной.','«Сегодня 30 кофейных. Проверю».'],
+   tour:[['bar','Пена держит форму. Перец слышно.'],['floor','Темп поднимаем.']]},
+  {hi:'Мне нужен твой бариста.', h:'Стажировка в «Просвете»', tag:'Лера · визит 4 из 5', tour:[['bar','Посмотрю, как работает.'],['win','Договорились.']]},
+  {hi:'Сегодня собираю сама.', h:'Яблоко дьявола', tag:'Лера · визит 5 из 5', tour:[['bar','Тоник. Соус. Лёд. Эспрессо. Пена. Бекон.'],['tab','Это теперь твоё.']]}
+];
+const BC2_LERA_LAYERS=['Томатный тоник','Земляничный соус','Томатно-огуречный лёд','Эспрессо','Земляничная пена с болгарским перцем','Чипс из бекона'];
+
+if(!MENU.some(x=>x.id==='devil_apple')) MENU.push({id:'devil_apple',n:'Яблоко дьявола',price:690,w:0.6,need:{beans:18,cups:1},coffee:1,unlock:{t:'Рецепт Леры',f:S=>!!(S.lera&&S.lera.drink)}});
+function bc2LeraState(){
+  if(!S.lera) S.lera={n:0,next:Date.now()+RI(3,8)*60000,nextDay:0,drink:false,task:null,intern:null};
+  return S.lera;
+}
+function bc2LeraStaff(){
+  const w=S.staff.filter(s=>!s.isYou&&!s.trainNext&&s.today!=='training');
+  const baristas=w.filter(s=>s.role==='Бариста');
+  return (baristas.length?baristas:w).sort((a,b)=>(b.lvl||0)-(a.lvl||0))[0]||null;
+}
+function bc2LeraTaskCheck(){
+  const v=S.lera, t=v&&v.task;
+  if(!t) return;
+  if(t.done>=t.need){v.task=null;S.rep=Math.min(5,(S.rep||3)+0.1);HOOK.toast('Лера: «'+t.need+'. Принято». Рейтинг +0,1');save();}
+  else if(S.day>t.day){v.task=null;HOOK.toast('Лера: «Не дотянули. В следующий раз»');save();}
+}
+function bc2LeraDone(index){
+  const v=bc2LeraState();
+  if(v.n!==index) return false;
+  v.n=index+1;v.met=true;v.next=Date.now()+30*60000;v.nextDay=S.day+RI(2,3);
+  structDirty=true;save();return true;
+}
+function bc2LeraTick(){
+  if(!S||HOOK.quiet) return;
+  const v=bc2LeraState();bc2LeraTaskCheck();
+  if(v.n>=5||Date.now()<v.next||S.day<v.nextDay||VIPRUN||LZRUN||S.active!=='main'||sheet||modals.length||!isWorking()||document.hidden) return;
+  // Закрытое без выбора окно можно получить снова; не показываем его каждые полсекунды.
+  v.next=Date.now()+3*60000;save();
+  queueModal({kind:'bc2_lera',v:v.n});
+}
+function bc2LeraOpenChannel(){try{if(tg&&tg.openTelegramLink)tg.openTelegramLink('https://t.me/spartgallery');else window.open('https://t.me/spartgallery','_blank');}catch(e){}}
+function bc2LeraHead(tag,title,paragraphs){
+  const node=el('<div></div>');
+  node.append(el('<div class="eyebrow">'+esc(tag)+'</div>'),el('<h2>'+esc(title)+'</h2>'));
+  for(const p of paragraphs) node.appendChild(el('<p>'+esc(p)+'</p>'));
+  return node;
+}
+function bc2LeraRecipe(){return el('<div class="card"><div class="t">Яблоко дьявола · 690 ₽</div><div class="d">Слои сверху вниз, без алкоголя:</div><ol>'+BC2_LERA_LAYERS.slice().reverse().map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol></div>');}
+MODAL15.bc2_lera=function(box,m,btn){
+  const k=m.v,V=BC2_LERA_VISITS[k],v=bc2LeraState();
+  if(!V||v.n!==k){box.append(btn('Закрыть',closeModal));return;}
+  const finish=action=>()=>{if(v.n!==k)return;if(action)action();bc2LeraDone(k);closeModal();};
+  const tour=V.tour.map(t=>'«'+t[1]+'»');
+  if(k===3){
+    const worker=bc2LeraStaff();
+    if(!worker){box.append(bc2LeraHead(V.tag,V.h,['Лера смотрит на пустой бар.','«Команды нет. Начни с команды. Зайду позже».',...tour]),btn('Принято',finish()));return;}
+    box.append(bc2LeraHead(V.tag,V.h,['«'+worker.name+' на день со мной в «Просвет». Вернётся другим человеком».','Завтра '+worker.name+' пропустит смену и вернётся на уровень выше.',...tour]),
+      btn('Пусть едет',finish(()=>{worker.trainNext=true;v.intern=worker.id;HOOK.toast(worker.name+' завтра на стажировке у Леры');})),
+      btn('Не сегодня',finish(),'ghost'));return;
+  }
+  if(k===4){
+    box.append(bc2LeraHead(V.tag,V.h,['Лера собирает свой фирменный напиток слой за слоем и ставит его перед тобой.','«Рецепт оставляю. Теперь он в твоём меню: 690 ₽».',...tour]),bc2LeraRecipe(),
+      btn('Добавить в меню',finish(()=>{v.drink=true;isUnlocked('devil_apple');HOOK.toast('В меню: Яблоко дьявола, 690 ₽');})));
+    return;
+  }
+  box.append(bc2LeraHead(V.tag,V.h,[V.hi,...V.p,...tour]));
+  if(k===0)box.append(btn('Канал Леры',bc2LeraOpenChannel,'ghost'),btn('Принято',finish()));
+  if(k===1){const worker=bc2LeraStaff();box.append(btn(worker?'Повторить за Лерой':'Запомнить',finish(()=>{if(worker)worker.mood=clamp((worker.mood||50)+15,0,100);addMod('traffic',1.05,24,'Слои от Леры');HOOK.toast('Гостей +5% на сутки'+(worker?', '+worker.name+' в настроении':''));})),btn('Не сейчас',finish(),'ghost'));}
+  if(k===2)box.append(btn('Принято',finish(()=>{v.task={day:S.day,need:30,done:0};HOOK.toast('Задание Леры: 30 кофейных сегодня');})));
+};
+MODAL15.bc2_lera_card=function(box,m,btn){
+  const v=bc2LeraState();
+  box.append(bc2LeraHead('Особый гость · миксолог','Лера',['Миксолог кофейни «Просвет». Ходит с фоксом, пьёт эспрессо в два глотка, говорит коротко.',v.met?'Визитов: '+v.n+' из 5'+(v.task?' · задание: '+v.task.done+' из '+v.task.need+' кофейных':''):'Ещё не заходила. Зайдёт сама.']));
+  if(v.drink)box.append(bc2LeraRecipe());
+  box.append(btn('Канал Леры',bc2LeraOpenChannel,'ghost'),btn('Закрыть',closeModal,'ghost'));
+};
+const bc2LeraSell=sellOne;
+sellOne=function(){
+  const r=bc2LeraSell.apply(this,arguments),t=S.lera&&S.lera.task;
+  if(t&&r&&!r.fail&&r.item&&r.item.coffee&&S.day===t.day){t.done++;bc2LeraTaskCheck();}
+  return r;
+};
+const bc2LeraRenderGuests=renderGuests;
+renderGuests=function(p){
+  bc2LeraRenderGuests.apply(this,arguments);
+  const v=bc2LeraState();
+  const c=el('<div class="card"><div class="t">Лера из «Просвета»</div><div class="d">'+(v.met?'Визиты: '+v.n+' / 5':'Особый гость · ещё не заходила')+(v.task?' · кофейных: '+v.task.done+'/'+v.task.need:'')+'</div><button class="btn ghost">История гостя</button></div>');
+  c.querySelector('button').onclick=()=>queueModal({kind:'bc2_lera_card'});p.appendChild(c);
+};
 
 /* ---------- запуск: в самом конце, когда всё объявлено ---------- */
 boot(loadLocal());
