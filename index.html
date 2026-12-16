@@ -906,6 +906,7 @@ input,textarea,select{font-size:16px!important}
 </style>
 <div id="boot"><div class="btit">Brew <span>Crew</span></div><div class="bcup"><div class="body"><div class="fill"></div></div><div class="handle"></div><div class="st st1"></div><div class="st st2"></div></div><div class="bbar"><i></i></div><div class="bline" id="bootline">Будим бариста</div></div>
 <script>(function(){var L=["Будим бариста","Ищем ключ от подсобки","Считаем недостачу","Объясняем гостю, что раф — это не фамилия","Отмываем питчеры после вчерашнего","Уговариваем мойщицу положить трубку","Прячем просрочку в дальний угол","Кассир клянётся мамой, что не брал","Греем кофемашину и нервы"];var i=0,e=document.getElementById("bootline");setInterval(function(){i=(i+1)%L.length;if(e)e.textContent=L[i];},900);})();</script>
+<script src="/player-diagnostics.js?v=1"></script>
 </head>
 <body>
 <div id="app"></div>
@@ -1652,7 +1653,7 @@ function closeDay(){
   // увольнения по желанию
   for(const s of S.staff){
     if(s.isYou) continue;
-    if(s.notice && s.notice <= S.day){ removeStaff(s.id); S.c.quits++; HOOK.toast(s.name+' '+he(s,'отработал и ушёл','отработала и ушла')); continue; }
+    if(s.notice && s.notice <= S.day){ removeStaff(s.id,s.noticeReason||'Ушёл после отработки'); S.c.quits++; HOOK.toast(s.name+' '+he(s,'отработал и ушёл','отработала и ушла')); continue; }
     if(s.promise && s.promise < S.day && s.rank < s.promiseRank){ HOOK.event('promise_broken', {sid:s.id}); s.promise = 0; continue; }
     const p = staffQuitRisk(s,unpaid);
     if(!s.notice && !staffHasDecision(s) && chance(p)){
@@ -1678,7 +1679,10 @@ function closeDay(){
   HOOK.struct();
 }
 function pickTwo(a){ const x = pick(a); const y = pick(a.filter(z=>z!==x)); return [x,y]; }
-function removeStaff(id){ S.staff = S.staff.filter(s=>s.id!==id); S.incidents = S.incidents.filter(i=>i.sid!==id && i.sid2!==id); HOOK.struct(); }
+function removeStaff(id,reason){
+ const departing=S.staff.find(s=>s.id===id);
+ if(departing&&!departing.isYou)BrewCrewDiagnostics.record('departure',
+   departing.name+' · '+departing.role+' · '+(reason||departing.noticeReason||'Причина не зафиксирована')); S.staff = S.staff.filter(s=>s.id!==id); S.incidents = S.incidents.filter(i=>i.sid!==id && i.sid2!==id); HOOK.struct(); }
 // налог ступенями: 5% до 1 млн, 6,5% до 3 млн, 7,5% сверху; не больше 6,75% от всей выручки (максимум +35% к старому)
 function taxCalc(rev){ const t = Math.min(rev,1e6)*0.05 + Math.max(0,Math.min(rev,3e6)-1e6)*0.065 + Math.max(0,rev-3e6)*0.075; return Math.min(t, rev*0.0675); }
 const TURNOVER_TAX_REASON = 'Налог: повышенная ставка с большого оборота';
@@ -1757,7 +1761,7 @@ function bankruptStep(){
   if(S.money < 0){ d.daysNeg++; } else { d.daysNeg = 0; if(d.stage>0){ d.stage = 0; HOOK.toast('Касса снова в плюсе. Поставщики снова возят'); } return; }
   if(d.daysNeg >= 2 && d.stage < 1){ d.stage = 1; HOOK.event('debt1', {}); }
   else if(d.daysNeg >= 5 && d.stage < 2){ d.stage = 2; HOOK.event('debt2', {}); }
-  else if(d.daysNeg >= 9 && d.stage < 3){ d.stage = 3; if(S.rooms.length>1){ const lost = S.rooms[S.rooms.length-1]; S.rooms = S.rooms.filter(r=>r!==lost); S.staff.filter(s=>s.room===lost.id).forEach(s=>removeStaff(s.id)); if(S.active===lost.id) S.active = 'main'; HOOK.event('debt3', {room:roomDef(lost.id).n}); } else d.daysNeg++; }
+  else if(d.daysNeg >= 9 && d.stage < 3){ d.stage = 3; if(S.rooms.length>1){ const lost = S.rooms[S.rooms.length-1]; S.rooms = S.rooms.filter(r=>r!==lost); S.staff.filter(s=>s.room===lost.id).forEach(s=>removeStaff(s.id,'Закрытие зала за долги')); if(S.active===lost.id) S.active = 'main'; HOOK.event('debt3', {room:roomDef(lost.id).n}); } else d.daysNeg++; }
   else if(d.daysNeg >= 14){ HOOK.modal({kind:'bankrupt'}); }
 }
 
@@ -2094,6 +2098,8 @@ function pushIncident(id, data){
   if(d && d.auto){ applyFx(d.auto, inc); HOOK.modal({kind:'result', inc}); return; }
   if(S.incidents.length >= 6) expireIncident(S.incidents.find(i=>EV[i.id] && EV[i.id].cat!=='inspect' && EV[i.id].cat!=='story') || S.incidents[0]);
   S.incidents.push(inc);
+  BrewCrewDiagnostics.record(id==='quit'?'notice':'event',
+    [d?.t||id,inc.sname,typeof inc.reason==='string'?inc.reason:''].filter(Boolean).join(' · '));
   HOOK.sfx('alert'); HOOK.struct();
   const urgent = d && (d.cat==='inspect' || d.cat==='staff' || d.cat==='break' || d.cat==='money' || d.cat==='story' || d.cat==='bf34' || d.cat==='nb34');
   if(urgent) HOOK.modal({kind:'inc', uid:inc.uid, auto:true});
@@ -2149,15 +2155,15 @@ function applyFx(fx, inc){
     if(fx.raise){ st.rateMul = (st.rateMul||1)*fx.raise; chips.push([st.name+': ставка ×'+fx.raise.toFixed(1).replace('.',','), false]); }
     if(fx.vacation){ st.vacation = S.day + fx.vacation; st.today = 'off'; }
     if(fx.promise){ st.promise = S.day + 10; st.promiseRank = Math.min(3, st.rank+1); }
-    if(fx.notice){ st.notice = S.day + fx.notice; st.mood = clamp(st.mood-30,0,100); }
+    if(fx.notice){ st.noticeReason=inc?.reason||EV[inc?.id]?.t||'Подано заявление'; st.notice = S.day + fx.notice; st.mood = clamp(st.mood-30,0,100); }
     if(fx.dayoff){ st.today = 'off'; }
     if(fx.sub){ const sub = makeStaff(st.role, {quirk:'none'}); sub.name = 'Подмена '+sub.name; sub.today = 'sub'; sub.room = st.room; sub.lvl = Math.max(1, st.lvl-2); sub.subPay = shiftPay(st)*2; S.staff.push(sub); S.c.subs++; chips.push(['Подмена за '+fmtR(sub.subPay), false]); }
     if(fx.selfwork){ const sub = makeStaff(st.role, {quirk:'none'}); sub.name = 'Ты'; sub.today = 'sub'; sub.room = st.room; sub.lvl = 2; sub.subPay = 0; sub.isYou = true; S.staff.push(sub); }
     if(fx.split){ if(st2){ st.mood=clamp(st.mood+10,0,100);st2.mood=clamp(st2.mood+10,0,100);st.lastConflict=S.day;st2.lastConflict=S.day; } }
     if(fx.complainGrey && st.contract==='grey' && chance(0.6)){ S.flags.complaint = 1; chips.push([st.name+' пообещал'+he(st,'','а')+' нажаловаться в трудовую', false]); }
-    if(fx.fire){ if(fx.quit) S.c.quits++; else S.c.fired++; if(st.contract==='grey' && !fx.quit && chance(0.4)) S.flags.complaint = 1; removeStaff(st.id); chips.push([st.name+' больше не работает', false]); }
+    if(fx.fire){ if(fx.quit) S.c.quits++; else S.c.fired++; if(st.contract==='grey' && !fx.quit && chance(0.4)) S.flags.complaint = 1; removeStaff(st.id,inc?.reason||EV[inc?.id]?.t||(fx.quit?'Уход по собственному желанию':'Уволен владельцем')); chips.push([st.name+' больше не работает', false]); }
   }
-  if(st2 && fx.fire2){ removeStaff(st2.id); S.c.fired++; }
+  if(st2 && fx.fire2){ removeStaff(st2.id,inc?.reason||EV[inc?.id]?.t||'Уволен владельцем'); S.c.fired++; }
   if(fx.complain){ S.flags.complaint = 1; }
   if(fx.openRival && inc && inc.rid){ chips.push(['Переговоры открыты', true]); }
   if(inc && (inc.id==='conflict')){ if(st) st.lastConflict = S.day; if(st2) st2.lastConflict = S.day; S.c.conflicts++; }
@@ -2222,12 +2228,14 @@ const PERKS = [
   {id:'autoorder', n:'Оптовый дозаказ', d:'Автоматические закупки дешевле на 5%. Ручные покупки — по обычной цене.', cost:()=>6, max:1}
 ];
 function sellFranchise(cityId){
+  BrewCrewDiagnostics.record('franchise','До перезапуска: уровень '+S.level+' · касса '+Math.round(S.money)+' ₽ · сотрудников '+S.staff.filter(s=>!s.isYou).length);
   const sh = franchiseShares(); if(!sh) return false;
   const carry = {ach:S.ach, seen:S.seen, shares:S.shares+sh, perks:S.perks, franchises:S.franchises+1, bankrupts:S.bankrupts, cityLog:S.cityLog, sound:S.sound};
   const name = S.name;
   S = newState(name, cityId, carry); initState(); return sh;
 }
 function goBankrupt(){
+  BrewCrewDiagnostics.record('bankruptcy','До перезапуска: уровень '+S.level+' · касса '+Math.round(S.money)+' ₽ · сотрудников '+S.staff.filter(s=>!s.isYou).length);
   const carry = {ach:S.ach, seen:S.seen, shares:S.shares, perks:S.perks, franchises:S.franchises, bankrupts:S.bankrupts+1, cityLog:S.cityLog, sound:S.sound};
   const name = S.name, cityId = S.city;
   S = newState(name, cityId, carry); initState();
@@ -3499,7 +3507,7 @@ function promoRevoke(code){
   const p = (S.promos||{})[code]; if(!p || p.revoked) return null; p.revoked = Date.now();
   let msg = 'Промокод «'+code+'» отозван: ты отписался от канала';
   if(p.kind==='money' || p.kind==='days'){ const v = Math.min(Math.max(0, S.money), p.amount||0); if(v > 0){ MONEY_CTX = {out:'promoback', why:'Инвестор отозвал вложения: отписка от канала'}; S.money -= v; MONEY_CTX = null; } msg += '. Инвестор забрал '+fmtR(v); }
-  if(p.kind==='legend'){ const st = S.staff.find(s=>s.promo===code); if(st){ removeStaff(st.id); msg += '. '+st.name+' '+he(st,'ушёл','ушла')+' вместе с инвестором'; } }
+  if(p.kind==='legend'){ const st = S.staff.find(s=>s.promo===code); if(st){ removeStaff(st.id,'Отозвана награда инвестора'); msg += '. '+st.name+' '+he(st,'ушёл','ушла')+' вместе с инвестором'; } }
   if(p.kind==='boost' && S.promoBoost && S.promoBoost.code===code) S.promoBoost = null;
   if(p.kind==='style' && S.promoStyles) for(const k in S.promoStyles) S.promoStyles[k] = 0;
   HOOK.struct(); return msg;
@@ -6520,6 +6528,7 @@ function onTrack(r){
   if(r?.recoveryRequired&&window.BrewCrewSaves?.active){BrewCrewSaves.requireRecovery(r);return;}
   if(r && r.ok && S && S.flags && S.flags.starPost) S.flags.starPost = false;
   if(!r || !r.ok || !S) return;
+  BrewCrewDiagnostics.ack(r.diagnosticsAck);
   showBanned(!!r.banned);
   const ops = Array.isArray(r.ops) ? r.ops : []; if(!ops.length) return;
   let wipe = false;
@@ -6531,6 +6540,7 @@ function onTrack(r){
     else if(o.op==='set'){ S.money = a; toast('Администрация установила баланс '+fmt(a)+' ₽'); }
     else if(o.op==='ent'){ refreshEntitlements(); toast('Покупки обновлены'); }
     else if(o.op==='msg'){ queueModal({kind:'adminmsg', text:String(o.text||'')}); }
+    else if(o.op==='custom_staff'){ BrewCrewDiagnostics.change(o); }
     else if(o.op==='staff'){ const st = makePrizeStaff(Math.max(5, Math.min(50, a||20))); toast('В команду '+he(st,'пришёл','пришла')+' '+st.name+', уровень '+st.lvl+'. '+(o.text||'')); sfx('level'); syncScene('main'); }
     else if(o.op==='rename'){ S.name = String(o.text||S.name).slice(0,28); toast('Название кофейни изменено: «'+S.name+'»'); setTimeout(renderGame, 50); }
     else if(o.op==='fpraise'){ S.reviews = S.reviews||[]; S.reviews.unshift({id:S.uid++, day:S.day, stars:5, author:String(o.text||'Друг'), text:'Зашёл к другу. Кофе отличный, бариста живой, кот наглый. Пять звёзд.', reply:null}); repAdd(0.05); toast(String(o.text||'Друг')+' заходил и поставил 5 звёзд'); }
@@ -7399,7 +7409,7 @@ function staffModal(box, m, btn){
   const now = Date.now(); const [cls, txt] = staffStatus(s);
   const pi = promoInfo(s), ti = trainInfo(s);
   box.append(el(`<div class="row"><div class="spr" style="${sprStyle(staffSpr(s),64)}"></div><div style="display:flex;flex-direction:column;gap:4px;min-width:0;flex:1">
-    <h2>${esc(s.name)}</h2><div class="row wrap"><span class="tag">${roleN(s)}</span><span class="tag">${RANKS[s.rank]}</span><span class="tag num">ур. ${s.lvl} из ${RANK_CAP[s.rank]}</span>${s.legendId?'<span class="tag gold">Легенда</span>':''}${s.quirk!=='none'?`<span class="tag">${qN(s)}</span>`:''}<span class="tag ${cls}">${txt}</span></div>
+    <h2>${esc(s.name)}</h2><div class="row wrap"><span class="tag">${roleN(s)}</span><span class="tag">${RANKS[s.rank]}</span><span class="tag num">ур. ${s.lvl} из ${RANK_CAP[s.rank]}</span>${(s.legendId||s.customLegend)?'<span class="tag gold">Легенда</span>':''}${s.quirk!=='none'?`<span class="tag">${qN(s)}</span>`:''}<span class="tag ${cls}">${txt}</span></div>
     <div class="d">Скорость ×${staffSpeed(s).toFixed(2).replace('.',',')} · смен ${s.shifts} · прогулов ${s.absences} · ${s.contract==='grey'?'в серую':he(s,'оформлен','оформлена')} · ${fmt(staffShiftEstimate(s))} ₽ за смену</div></div></div>`));
   {
     const v=staffState(s);
@@ -8659,7 +8669,7 @@ function track(force){
   if(window.BrewCrewSaves?.active&&!BrewCrewSaves.canWrite())return;
   if(!S || !tg || !tg.initData) return;
   const z = szState();
-  const body = JSON.stringify({initData: tg.initData, stats:{resetConfirmed:window.BrewCrewSaves?.authorizedReset()===true,view:(typeof viewSnap34==='function' ? viewSnap34(force) : undefined), cafe:S.name, city:S.city, level:S.level, money:Math.max(0,S.money), earned:S.c.earnedRun||0, rooms:S.rooms.length, franchises:S.franchises, bankrupt:S.bankrupts, dt: force?0:120, start:trackStart, ref:S.ref||startParam()||undefined, tw:tourWeek(), star:(S.flags && S.flags.starPost) || undefined, trophy:(S.flags && S.flags.trophy) || undefined, tp:Math.round(((S.tour&&S.tour.week===tourWeek())?S.tour.profit:0) + opProfit(S.fin.today)), best:Math.round(S.c.maxDayRev||0), sz:z.id, sp:Math.round(Math.max(0, z.sp - (z.rbase||0))), bd:(S.szBadge===z.id && passOwned()) ? 1 : 0, bdn:(typeof badgeCur==='function' && badgeCur()) ? badgeCur().n.slice(0,40) : undefined, gc:Math.round(S.goalCups||0), rude:(S.rudeQ&&S.rudeQ.length)?(S.rudeSent=S.rudeQ.length,S.rudeQ.slice(0,3)):undefined, bs:(S.boss && S.boss.done) ? {w:S.boss.w, id:S.boss.id, pass:S.boss.pass, res:S.boss.res} : undefined, sold:(S.c.soldAt && Date.now()-S.c.soldAt < 86400000 ? S.c.soldAt : 0), snap:{fr:frameOwnedId(), mi:(S.mich34||{}).stars || 0, rep:+S.rep.toFixed(2), staff:S.staff.filter(x=>!x.isYou).length, kitchen:(S.kitchen||{}).tier||0, machine:room('main').upg.machine, decor:room('main').upg.decor, delivery:!!(S.delivery&&S.delivery.on)}}});
+  const body = JSON.stringify({initData: tg.initData, stats:{...BrewCrewDiagnostics.snapshot(),resetConfirmed:window.BrewCrewSaves?.authorizedReset()===true,view:(typeof viewSnap34==='function' ? viewSnap34(force) : undefined), cafe:S.name, city:S.city, level:S.level, money:Math.max(0,S.money), earned:S.c.earnedRun||0, rooms:S.rooms.length, franchises:S.franchises, bankrupt:S.bankrupts, dt: force?0:120, start:trackStart, ref:S.ref||startParam()||undefined, tw:tourWeek(), star:(S.flags && S.flags.starPost) || undefined, trophy:(S.flags && S.flags.trophy) || undefined, tp:Math.round(((S.tour&&S.tour.week===tourWeek())?S.tour.profit:0) + opProfit(S.fin.today)), best:Math.round(S.c.maxDayRev||0), sz:z.id, sp:Math.round(Math.max(0, z.sp - (z.rbase||0))), bd:(S.szBadge===z.id && passOwned()) ? 1 : 0, bdn:(typeof badgeCur==='function' && badgeCur()) ? badgeCur().n.slice(0,40) : undefined, gc:Math.round(S.goalCups||0), rude:(S.rudeQ&&S.rudeQ.length)?(S.rudeSent=S.rudeQ.length,S.rudeQ.slice(0,3)):undefined, bs:(S.boss && S.boss.done) ? {w:S.boss.w, id:S.boss.id, pass:S.boss.pass, res:S.boss.res} : undefined, sold:(S.c.soldAt && Date.now()-S.c.soldAt < 86400000 ? S.c.soldAt : 0), snap:{fr:frameOwnedId(), mi:(S.mich34||{}).stars || 0, rep:+S.rep.toFixed(2), staff:S.staff.filter(x=>!x.isYou).length, kitchen:(S.kitchen||{}).tier||0, machine:room('main').upg.machine, decor:room('main').upg.decor, delivery:!!(S.delivery&&S.delivery.on)}}});
   trackStart = false;
   try{ if(force && navigator.sendBeacon) navigator.sendBeacon('/api/track', new Blob([body], {type:'application/json'})); else fetch('/api/track', {method:'POST', headers:{'content-type':'application/json'}, body, keepalive:true}).then(r=>r.json()).then(onTrack).catch(()=>{}); }catch(e){}
 }
@@ -8669,6 +8679,7 @@ function onTrack(r){
   if(r && r.ok && S && S.flags && S.flags.starPost) S.flags.starPost = false;
   if(r && r.ok && S && S.flags && S.flags.trophy) S.flags.trophy = false;
   if(!r || !r.ok || !S) return;
+  BrewCrewDiagnostics.ack(r.diagnosticsAck);
   showBanned(!!r.banned);
   const ops = Array.isArray(r.ops) ? r.ops : []; if(!ops.length) return;
   let wipe = false;
@@ -8680,6 +8691,7 @@ function onTrack(r){
     else if(o.op==='set'){ MONEY_CTX = {cat:'admin', out:'other', why:'Баланс выставлен администрацией'}; S.money = a; MONEY_CTX = null; toast('Администрация установила баланс '+fmt(a)+' ₽'); }
     else if(o.op==='ent'){ refreshEntitlements(); toast('Покупки обновлены'); }
     else if(o.op==='msg'){ queueModal({kind:'adminmsg', text:tx}); }
+    else if(o.op==='custom_staff'){ BrewCrewDiagnostics.change(o); }
     else if(o.op==='staff'){ const st = makePrizeStaff(Math.max(5, Math.min(50, a||20))); toast('В команду '+he(st,'пришёл','пришла')+' '+st.name+', уровень '+st.lvl+'. '+tx); sfx('level'); syncScene('main'); }
     else if(o.op==='rename'){ S.name = String(tx||S.name).slice(0,28); toast('Название кофейни изменено: «'+S.name+'»'); setTimeout(renderGame, 50); }
     else if(o.op==='fpraise'){ S.reviews = S.reviews||[]; S.reviews.unshift({id:S.uid++, day:S.day, stars:5, author:tx||'Друг', text:'Зашёл к другу. Кофе отличный, бариста живой, кот наглый. Пять звёзд.', reply:null}); repAdd(0.05); toast((tx||'Друг')+' оставил отзыв на пять звёзд'); }
@@ -10031,7 +10043,7 @@ removeStaff = function(id){
       if(r.t==='love'){ o.mood = clamp(o.mood - 35, 0, 100); gossip(o.name+' ходит потерянн'+he(o,'ый','ая')+': '+gone.name+' больше здесь не работает.'); if(chance(0.4) && !o.notice){ o.notice = S.day + 7; HOOK.toast(o.name+' уходит следом. Говорит, без '+he(gone,'него','неё')+' тут не то. Отработает неделю'); } }
       else if(r.t==='friends'){ o.mood = clamp(o.mood - 18, 0, 100); gossip(o.name+' скучает: '+gone.name+' больше здесь не работает. Перерывы теперь грустные.'); }
       else if(r.t==='feud'){ o.mood = clamp(o.mood + 12, 0, 100); gossip(o.name+' пришёл'+he(o,'','а')+' на смену в отличном настроении. Совпадение?'); } } }
-  return _removeStaff25(id);
+  return _removeStaff25.apply(this,arguments);
 };
 const REL_N = {friends:'дружат', love:'роман', feud:'в ссоре'};
 function gossipCard(id){
@@ -15293,7 +15305,7 @@ function bcManagedApply(o){
  }
  else if(d.kind==='stock'&&STOCK[d.id]){var amount=calc(stockQty(d.id),0,100000),st=STOCK[d.id];S.stock[d.id]=st.perish?(amount?[{q:amount,exp:S.day+st.perish}]:[]):amount;}
  else if(d.kind==='upgrade'&&room('main').upg[d.id]!=null){room('main').upg[d.id]=calc(room('main').upg[d.id],0,d.id==='tables'?28:20);}
- else if(d.kind==='staff'){S.staff=S.staff.filter(function(s){return s.isYou||String(s.id)!==String(d.id);});syncScene('main');}
+ else if(d.kind==='staff'){const employee=S.staff.find(s=>!s.isYou&&String(s.id)===String(d.id));if(employee){removeStaff(employee.id,'Убран администратором');syncScene(employee.room||'main');}}
  else if(d.kind==='inventory'){const it=(S.inv||[]).find(it=>String(it.uid)===String(d.id));if(it?.k==='supplier'&&S.supplierDrops){delete S.supplierDrops.owned[it.item];for(const k of Object.keys(S.supplierDrops.equipped||{}))if(S.supplierDrops.equipped[k]===it.item)S.supplierDrops.equipped[k]=null;}S.inv=(S.inv||[]).filter(it=>String(it.uid)!==String(d.id));}
  else if(d.kind==='badge'){S.badges=(S.badges||[]).filter(function(b){return b!==d.title;});S.badgeList=(S.badgeList||[]).filter(function(b){return b.id!==d.id;});if(S.badgeOn===d.id)S.badgeOn=null;}
  else if(d.kind==='feature'){
@@ -15314,7 +15326,7 @@ function bcPrivateAdminInventory(){
 }
 // Publish private admin inventory alongside the existing signed heartbeat, never in public visits.
 var bcAdminFetch=window.fetch;
-window.fetch=function(input,options){if(input==='/api/track'&&options&&typeof options.body==='string'&&S){try{var body=JSON.parse(options.body);body.stats.adminProtocol=2;body.stats.adminInventory=bcPrivateAdminInventory();options=Object.assign({},options,{body:JSON.stringify(body)});}catch(e){console.error(e);}}return bcAdminFetch.apply(this,[input,options]);};
+window.fetch=function(input,options){if(input==='/api/track'&&options&&typeof options.body==='string'&&S){try{var body=JSON.parse(options.body);body.stats.adminProtocol=body.stats.adminProtocol||2;body.stats.adminInventory=bcPrivateAdminInventory();options=Object.assign({},options,{body:JSON.stringify(body)});}catch(e){console.error(e);}}return bcAdminFetch.apply(this,[input,options]);};
 
 /* Mixed shop: earned cafe cash buys the core catalogue; Stars buy optional rarities. */
 var BC_GAME_PREVIEW=null,BC_GAME_RESTORED_STATE=null,BC_GAME_OWNED_REF=null;window.bcStoreCurrency=function(sku){return BC_STORE[sku]&&BC_STORE[sku].currency;};
@@ -18418,8 +18430,8 @@ MODAL15.poach=function(box,m,btn){ var s=S.staff.find(function(x){ return x.id==
   box.append(el('<div class="eyebrow">Кадры</div>')); box.append(el('<h2>'+esc(s.name)+': зовут к конкуренту</h2>'));
   box.append(el('<p>'+esc(m.rival)+' предлагает '+(she?'ей':'ему')+' на 20% больше. '+esc(s.name)+(she?' честно пришла':' честно пришёл')+' сказать об этом, а не просто '+(she?'исчезла':'исчез')+' после смены. Уже приятно.</p>'));
   box.append(btn('Поднять зарплату на 20% (+'+fmt(add)+' ₽ за смену)',function(){ s.rateMul=(s.rateMul||1)*1.2; s.mood=Math.min(100,(s.mood||60)+12); closeModal(); toast(s.name+' остаётся. Конкурент в ярости'); save(); }));
-  box.append(btn('Премия сейчас: '+fmt(add*8)+' ₽',function(){ if(!canSpend(add*8)){ toast('Не хватает денег'); return; } spend(add*8,'wages','Премия, чтобы не ушёл к конкуренту'); if(chance(0.7)){ s.mood=Math.min(100,(s.mood||60)+8); closeModal(); toast(s.name+' берёт премию и остаётся. Пока что'); } else { closeModal(); removeStaff(s.id); toast(s.name+(she?' взяла премию и всё равно ушла':' взял премию и всё равно ушёл')+'. Бывает'); } save(); },'ghost'));
-  box.append(btn('Отказать',function(){ closeModal(); if(chance(0.45)){ removeStaff(s.id); toast(s.name+' уходит в «'+m.rival+'». На прощание забирает любимую кружку'); } else { s.mood=Math.max(0,(s.mood||60)-18); toast(s.name+(she?' остаётся, но обиделась':' остаётся, но обиделся')); } save(); },'ghost')); };
+  box.append(btn('Премия сейчас: '+fmt(add*8)+' ₽',function(){ if(!canSpend(add*8)){ toast('Не хватает денег'); return; } spend(add*8,'wages','Премия, чтобы не ушёл к конкуренту'); if(chance(0.7)){ s.mood=Math.min(100,(s.mood||60)+8); closeModal(); toast(s.name+' берёт премию и остаётся. Пока что'); } else { closeModal(); removeStaff(s.id,'Перешёл к конкуренту, несмотря на премию: '+m.rival); toast(s.name+(she?' взяла премию и всё равно ушла':' взял премию и всё равно ушёл')+'. Бывает'); } save(); },'ghost'));
+  box.append(btn('Отказать',function(){ closeModal(); if(chance(0.45)){ removeStaff(s.id,'Перешёл к конкуренту: '+m.rival); toast(s.name+' уходит в «'+m.rival+'». На прощание забирает любимую кружку'); } else { s.mood=Math.max(0,(s.mood||60)-18); toast(s.name+(she?' остаётся, но обиделась':' остаётся, но обиделся')); } save(); },'ghost')); };
 var RIV=['Кофе Хаус Премиум','«Зерно и Пар»','Сетевая «Кофемания у метро»','«Бариста Бро»','Кофейня из соседнего ЖК','«Капучинная №1»'];
 function poachTick(){ try{ if(!on()||!S||HOOK.quiet) return; if(S.level<6) return; if(S.day-(S.e3poach||-99)<10) return; if(!chance(0.08)) return;
   var c=S.staff.filter(function(s){ return !s.isYou&&!s.legendId&&!s.notice&&(s.rank>=1||s.lvl>=12)&&!(s.promise>S.day); }); if(!c.length) return;

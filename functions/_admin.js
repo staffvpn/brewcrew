@@ -601,8 +601,8 @@ export async function adminCallback(env, cq) {
 }
 
 // Игра забирает команды при отметке онлайн.
-export async function opsFor(env, id, supportsManaged = false) {
-  return (await env.DB.prepare("SELECT id,op,amount,text FROM admin_ops WHERE tg_id=?1 AND applied_at IS NULL AND (op!='manage' OR ?2=1) AND (op!='manage' OR ?3>=2 OR COALESCE(json_extract(CASE WHEN json_valid(text) THEN text ELSE '{}' END,'$.kind'),'')!='supplier') ORDER BY id LIMIT 20").bind(id,supportsManaged?1:0,Number(supportsManaged)||0).all()).results||[];
+export async function opsFor(env, id, supportsManaged = false, variant = null) {
+  return (await env.DB.prepare("SELECT id,op,amount,text FROM admin_ops WHERE tg_id=?1 AND applied_at IS NULL AND (op!='manage' OR ?2=1) AND (op!='manage' OR ?3>=2 OR COALESCE(json_extract(CASE WHEN json_valid(text) THEN text ELSE '{}' END,'$.kind'),'')!='supplier') AND (op!='custom_staff' OR (?3>=4 AND json_extract(CASE WHEN json_valid(text) THEN text ELSE '{}' END,'$.variant')=?4)) ORDER BY id LIMIT 20").bind(id,supportsManaged&&variant!=='bc2'?1:0,Number(supportsManaged)||0,variant).all()).results||[];
 }
 export async function ackOps(env, id, ids) {
   ids = (Array.isArray(ids) ? ids : []).map(Number).filter(Number.isFinite).slice(0, 20);
