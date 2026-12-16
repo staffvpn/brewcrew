@@ -1140,7 +1140,7 @@ const RIVALS = [
 /* ================= состояние ================= */
 let S = null;
 function newState(name, city, carry){
-  const s = {v:3, name, city, money:START_CAPITAL + (carry&&carry.perks? (carry.perks.capital||0)*250000 : 0), xp:0, level:1, rep:3.0,
+  const s = {v:3, name, city, money:START_CAPITAL, xp:0, level:1, rep:3.0,
     meters:{soul:10, pathos:10, chaos:5}, path:null,
     day:1, gm:9*60, hours:{open:0, close:24}, isOpen:false,
     rooms:[newRoom('main')], active:'main', staff:[], cands:[],
@@ -1154,8 +1154,8 @@ function newState(name, city, carry){
     c:{earnedRun:0, sold:0, byItem:{}, guests:0, angry:0, fights:0, fines:0, finesSum:0, inspections:0, passed:0, fired:0, quits:0, absences:0, absurd:0, geese:0, daysNoFine:0, praised:0, scolded:0, bought:0, maxDayRev:0, subs:0, conflicts:0, breakdowns:0, regularsMax:0, promoted:0},
     seen:{g:[], p:[]}, ach:{}, shares:0, perks:{}, franchises:0, bankrupts:0, cityLog:[city],
     weather:'cloud', task:null, kitchen:{tier:0, build:null}, reviews:[], delivery:null, loyalty:null, tour:null, evLast:{}, restock:true, restockAt:0.35, rush:null, supplier:'normal', tips:{jar:0, since:1}, shrink:{}, shrinkLog:[], invDay:1, focus:null, corp:null, adsCd:{}, sound:true, savedAt:Date.now(), created:Date.now(), noInspectUntil:0, flags:{}};
-  if(carry){ Object.assign(s, {ach:carry.ach, seen:carry.seen, shares:carry.shares, perks:carry.perks, franchises:carry.franchises, bankrupts:carry.bankrupts, cityLog:carry.cityLog.concat(city), sound:carry.sound});
-    if(carry.perks.autoorder) s.autoOrder = true; }
+  if(carry){ Object.assign(s, {ach:carry.ach, seen:carry.seen, shares:carry.shares, perks:{}, franchises:carry.franchises, bankrupts:carry.bankrupts, cityLog:carry.cityLog.concat(city), sound:carry.sound});
+    }
   s.c.payroll={day:s.day,staff:{},legacyMinutes:0};
   return s;
 }
@@ -1178,7 +1178,7 @@ function holiday(){ const d = new Date(); const m = d.getMonth()+1, day = d.getD
 function holidayEvents(){ const h = holiday(); return h && EV['h_'+h.id] ? ['h_'+h.id] : []; }
 function isHalloween(){ const d = new Date(); const m = d.getMonth(), day = d.getDate(); return (m===9 && day>=24) || (m===10 && day<=2); }
 function city(){ return CITIES[S.city] || CITIES.msk; }
-function perk(k){ return S.perks[k]||0; }
+function perk(k){const pk=PERKS.find(p=>p.id===k);return pk?Math.max(0,Math.min(pk.max,Math.floor(Number(S?.perks?.[k])||0))):0;}
 function shareMult(){ return 1 + 0.03*S.shares; }
 
 /* ---------- модификаторы (временные эффекты событий) ---------- */
@@ -1225,7 +1225,7 @@ function orderStock(k, packs, mode){
   packs = Math.min(packs, Math.floor(free / st.pack));
   if(packs < 1) return mode==='shop' ? 'В руках столько не унести или на складе нет места' : 'На складе нет места: всё, что влезет, уже едет';
   const mul = mode==='shop' ? 2 : mode==='express' ? 1.35 : (packs>=5 ? 0.92 : 1);
-  const price = Math.round(st.price * packs * supplyMul() * mul);
+  const price = Math.round(st.price * packs * supplyMul() * mul * (bc2AutoOrdering&&perk('autoorder')?0.95:1));
   const limit = S.debt.stage>=1 || mode==='shop' ? 0 : 50000;
   if(S.money - price < -limit) return S.debt.stage>=1 ? 'Поставщики работают только по предоплате, а денег не хватает' : 'Не хватает денег';
   spend(price, 'supply');
@@ -2200,12 +2200,11 @@ function doService(r){ const c = serviceCost(r); if(!canSpend(c)) return false; 
 function franchiseNeed(){ return 30000000 * Math.pow(3, S.franchises); }
 function franchiseShares(){ const e = S.c.earnedRun || 0; return e < franchiseNeed() ? 0 : Math.floor(10 * Math.sqrt(e / franchiseNeed())); }
 const PERKS = [
-  {id:'capital', n:'Стартовый капитал', d:'+250 000 ₽ на старте за уровень', cost:L=>2+L*2, max:10},
   {id:'supplier', n:'Свой поставщик', d:'Закупки −3% за уровень', cost:L=>3+L*2, max:10},
   {id:'word', n:'Сарафанное радио', d:'Гостей +3% за уровень', cost:L=>3+L*3, max:15},
   {id:'agency', n:'Кадровое агентство', d:'Чаще приходят легендарные кандидаты', cost:L=>4+L*3, max:8},
   {id:'lawyer', n:'Свой юрист', d:'Штрафы −10% за уровень', cost:L=>3+L*2, max:6},
-  {id:'autoorder', n:'Автозаказ с первого дня', d:'Договор с поставщиком сразу', cost:()=>6, max:1}
+  {id:'autoorder', n:'Оптовый дозаказ', d:'Автоматические закупки дешевле на 5%. Ручные покупки — по обычной цене.', cost:()=>6, max:1}
 ];;
 /*bc2cfg*/BC2_CFG("PERKS",PERKS);
 function sellFranchise(cityId){
@@ -7239,17 +7238,18 @@ function renderMore(p){
   }
   else if(sub==='fr'){
     const need = franchiseNeed(), e = S.c.earnedRun||0, sh = franchiseShares();
-    p.appendChild(el(`<div class="card"><div class="t">Опыт владельца: ${S.shares}</div><div class="d">Это твой опыт как хозяина. Каждое очко навсегда даёт +3% к доходу во всех будущих кофейнях. Сейчас доход ×${shareMult().toFixed(2).replace('.',',')}. Опыт дают достижения и продажа сети. Его можно потратить на вечные бонусы ниже.</div></div>`));
+    p.appendChild(el(`<div class="card"><div class="t">Опыт владельца: ${S.shares}</div><div class="d">Очки дают достижения, главы и продажа кофейни. Это отдельная валюта для бонусов ниже: опыт игрового уровня не расходуется. Непотраченные очки остаются при продаже.</div></div>`));
     const fr = el(`<div class="card"><div class="t">Продать сеть и начать заново</div><div class="d">Когда сеть заработает ${fmt(need)} ₽, её можно продать. Залы, команда и деньги уйдут покупателю, а ты получишь опыт и начнёшь заново в новом помещении с новым сюжетом.</div>
       <div class="mood">Заработано ${bar(e/need*100,'var(--caramel)')}<span class="num">${fmt(e)}</span></div>
-      <div class="d">За продажу сейчас: <b>${sh}</b> опыта. Продано сетей: ${S.franchises}.</div><div class="d">Новая точка открывается с нуля: команда, улучшения, договоры и деньги обнуляются. С тобой остаются значки, вечные бонусы и вещи с пропуска. Плюс 600 000 ₽ на открытие и +3% гостей навсегда за каждую проданную сеть (до +15%).</div>
+      <div class="d">За продажу сейчас: <b>${sh}</b> опыта. Продано сетей: ${S.franchises}.</div><div class="d">Новая точка открывается с нуля: команда, улучшения, договоры и деньги обнуляются. С тобой остаются значки, непотраченный опыт и вещи с пропуска. Плюс 600 000 ₽ на открытие и +3% гостей навсегда за каждую проданную сеть (до +15%).</div>
       <div class="row">${btnHtml('Продать сеть', 0, sh<=0)}</div></div>`);
     fr.querySelector('button').onclick = () => { if(sh>0) queueModal({kind:'franchise'}, true); };
     p.appendChild(fr);
-    p.appendChild(el(`<div class="h">Вечные бонусы</div>`));
+    p.appendChild(el(`<div class="h">Бонусы этой кофейни</div><div class="d">Действуют до продажи или банкротства. Непотраченный опыт сохраняется.</div>`));
+    if(S.c.capitalPerkRefund?.points)p.appendChild(el('<div class="card"><div class="t">Возврат опыта: '+S.c.capitalPerkRefund.points+'</div><div class="d">Стартовый капитал больше не является бонусом. Потраченные очки возвращены.</div></div>'));
     PERKS.forEach(pk=>{ const L = perk(pk.id), c = pk.cost(L), max = L>=pk.max;
       const card = el(`<div class="card up"><div><div class="t">${pk.n} <span class="tag num">${L}/${pk.max}</span></div><div class="eff">${pk.d}</div></div>${max?'<span class="tag">Максимум</span>':`<button class="btn" ${S.shares<c?'disabled':''}>${c} опыта</button>`}</div>`);
-      const b = card.querySelector('button'); if(b) b.onclick = () => { if(S.shares < c) return; S.shares -= c; S.perks[pk.id] = L+1; if(pk.id==='autoorder') S.autoOrder = true; sfx('buy'); save(); renderSheet(); };
+      const b = card.querySelector('button'); if(b) b.onclick = () => { if(!bc2BuyCafePerk(pk.id)) return; sfx('buy'); save(); renderSheet(); };
       p.appendChild(card); });
   }
 }
@@ -7450,7 +7450,7 @@ function showModal(){
   }
   else if(m.kind==='franchise'){
     const sh = franchiseShares();
-    box.append(el(`<div class="eyebrow">Франшиза</div>`), el(`<h2>Продать сеть за ${sh} опыта?</h2>`), el(`<p>Залы, команда, деньги и улучшения уйдут новому владельцу. Останутся опыт владельца, вечные бонусы, достижения и гостевая книга. Новое помещение будет ждать сразу после продажи.</p>`));
+    box.append(el(`<div class="eyebrow">Франшиза</div>`), el(`<h2>Продать сеть за ${sh+Math.floor(S.level/10)} опыта?</h2>`), el(`<p>Залы, команда, деньги и улучшения уйдут новому владельцу. Останутся непотраченный опыт владельца, достижения и гостевая книга. Купленные за опыт бонусы сбросятся. Новое помещение будет ждать сразу после продажи.</p>`));
     const opts = el(`<div class="opts"></div>`);
     const nm = el(`<div class="d" style="margin:6px 0 4px">Новая кофейня — новое название. Старая уйдёт из рейтинга сезона.</div>`);
     const inp = el(`<input class="field" maxlength="28" placeholder="Название новой кофейни" value="${esc(randomName())}" style="width:100%;margin-bottom:8px">`);
@@ -11813,15 +11813,14 @@ const _renderUpgrades931 = renderUpgrades;
 renderUpgrades = function(p, id){ _renderUpgrades931.apply(this, arguments); try{ const rid = id || S.active || 'main'; p.appendChild(wearCard931(rid)); if(rid === 'main'){ p.appendChild(michCard931()); p.appendChild(premCard931()); } }catch(e){ console.error(e); } };
 
 /* ---------- новый виток: звёзды владельца при продаже сети ---------- */
-PERKS.push({id:'loyal34', n:'Верные гости', d:'Рейтинг новой кофейни +0,1 на старте за уровень', cost:L=>3+L*2, max:5},
+PERKS.push({id:'loyal34', n:'Верные гости', d:'Терпение новых гостей +5% за уровень', cost:L=>3+L*2, max:5},
   {id:'train34', n:'Наставник', d:'Сотрудники работают быстрее на 2% за уровень', cost:L=>3+L*2, max:10});
 const _sellFr931 = sellFranchise;
 sellFranchise = function(cityId){ const lvl = S.level, mich = S.mich34, prem = S.prem34, badges = S.badgeList, bon = Math.floor(lvl / 10), stars = (S.ownerStars34 || 0);
   const r = _sellFr931.apply(this, arguments); if(!r) return r;
   try{ S.shares += bon; S.ownerStars34 = stars + bon; if(badges) S.badgeList = badges; delete S.prem34; delete S.mich34;
     S.money += 600000; S.fin.today.why = S.fin.today.why || {};
-    const L = perk('loyal34'); if(L) S.rep = Math.min(5, S.rep + 0.1*L);
-    setTimeout(() => { try{ queueModal({kind:'note', title:'Новый виток', text:'Новая точка с нуля: команда, улучшения, договоры и деньги прошлой кофейни остались в прошлом. Ты получил +600 000 ₽ на открытие, гостей +'+Math.min(15, 3*(S.franchises||0))+'% навсегда за проданные сети и +'+bon+' звёзд владельца за '+lvl+' уровень (их тратят в Опыте). С тобой остались значки, вечные бонусы и вещи с пропуска.'}); }catch(e){} }, 800); }catch(e){ console.error(e); }
+    setTimeout(() => { try{ queueModal({kind:'note', title:'Новый виток', text:'Новая точка с нуля: команда, улучшения, договоры и деньги прошлой кофейни остались в прошлом. Ты получил +600 000 ₽ на открытие, гостей +'+Math.min(15, 3*(S.franchises||0))+'% навсегда за проданные сети и +'+bon+' звёзд владельца за '+lvl+' уровень (их тратят в Опыте). С тобой остались значки, непотраченный опыт и вещи с пропуска.'}); }catch(e){} }, 800); }catch(e){ console.error(e); }
   return r; };
 const _staffSpeed931 = staffSpeed;
 staffSpeed = function(s){ let v = _staffSpeed931.apply(this, arguments); try{ const L = perk('train34'); if(L) v *= 1 + 0.02*L; if(s && !s.isYou && s.mood >= 85 && (s.fatigue || 0) < 30) v *= 1.08; }catch(e){} return v; };
@@ -13726,6 +13725,28 @@ renderGuests=function(p){
   const c=el('<div class="card"><div class="t">Лера из «Просвета»</div><div class="d">'+(v.met?'Визиты: '+v.n+' / 5':'Особый гость · ещё не заходила')+(v.task?' · кофейных: '+v.task.done+'/'+v.task.need:'')+'</div><button class="btn ghost">История гостя</button></div>');
   c.querySelector('button').onclick=()=>queueModal({kind:'bc2_lera_card'});p.appendChild(c);
 };
+
+/* Прогрессия владельца: очки сохраняются, бонусы относятся к текущей кофейне. */
+let bc2AutoOrdering=false;
+const bc2AutoOrder=autoOrder;
+autoOrder=function(){const was=bc2AutoOrdering;bc2AutoOrdering=true;try{return bc2AutoOrder.apply(this,arguments);}finally{bc2AutoOrdering=was;}};
+const bc2PerkFocus=focusMul;
+focusMul=function(k){const v=bc2PerkFocus.apply(this,arguments);return k==='patience'?v*(1+0.05*perk('loyal34')):v;};
+function bc2PerksMigrate(){
+  S.perks=S.perks||{};S.c=S.c||{};
+  const capital=Math.max(0,Math.min(10,Math.floor(Number(S.perks.capital)||0)));
+  if(capital){let refund=0;for(let i=0;i<capital;i++)refund+=2+i*2;S.shares=(Number(S.shares)||0)+refund;S.c.capitalPerkRefund={levels:capital,points:refund,at:Date.now()};}
+  delete S.perks.capital;
+  S.autoOrder=false;
+}
+const bc2PerkMigrate=migrate;
+migrate=function(){const restock=S.restock;const r=bc2PerkMigrate.apply(this,arguments);if(restock===false)S.restock=false;bc2PerksMigrate();return r;};
+function bc2BuyCafePerk(id){
+  const pk=PERKS.find(p=>p.id===id);if(!pk)return false;
+  const level=perk(id),cost=pk.cost(level);
+  if(level>=pk.max||!Number.isFinite(cost)||S.shares<cost)return false;
+  S.perks=S.perks||{};S.shares-=cost;S.perks[id]=level+1;structDirty=true;return true;
+}
 
 /* ---------- запуск: в самом конце, когда всё объявлено ---------- */
 boot(loadLocal());
