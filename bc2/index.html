@@ -1352,8 +1352,77 @@ function sellOne(roomId, opt){
 
 /* ---------- поток гостей и пропускная способность ---------- */
 function hourCurve(h){ if(h<6) return 0.12; if(h<7) return 0.5; if(h<8) return 1.6; if(h<10) return 2.6; if(h<12) return 1.1; if(h<13) return 1.6; if(h<14) return 2.2; if(h<17) return 0.9; if(h<18) return 1.4; if(h<19) return 2.0; if(h<21) return 0.9; return 0.4; }
-function youNeeded(roomId){ if(roomId!=='main') return false; const now = Date.now(), a = absNow(); const w = S.staff.filter(s=>!s.isYou && s.room===roomId && (s.today==='work'||s.today==='sub') && !s.away && !(s.breakUntil && s.breakUntil > now) && !(s.lateUntil && s.lateUntil > a) && !(s.distract && s.distract.kind==='smoke')); return !w.some(s=>s.role==='Бариста') || !w.some(s=>s.role==='Кассир'); }
-function workingStaff(roomId){ return S.staff.filter(s=>s.room===roomId && (s.isYou ? youNeeded(roomId) && !(S.youAwayUntil > Date.now()) : true) && (s.today==='work' || s.today==='sub') && !s.away && !(s.lateUntil && s.lateUntil > absNow()) && !(s.breakUntil && s.breakUntil > Date.now())); }
+function staffPresent(s,roomId,now,a){
+ if(s.room!==roomId||!staffOnDuty(s))return false;
+ if(s.lateUntil>a||s.breakUntil>now)return false;
+ if(s.away&&!(s.awayUntil&&s.awayUntil<=a)&&!(s.breakUntil&&s.breakUntil<=now&&!s.awayUntil))return false;
+ if(s.distract&&s.distract.kind==='smoke'&&!(Number.isFinite(s.distract.until)&&s.distract.until<=now))return false;
+ return true;
+}
+const STAFF_SHIFTS = {
+  full:{label:'Полная смена', ranges:[[0,1440]]},
+  day:{label:'Дневная · 08:00–20:00', ranges:[[480,1200]]},
+  night:{label:'Ночная · 20:00–08:00', ranges:[[0,480],[1200,1440]]}
+};
+function staffShiftKey(s){ return s.shiftWindow==='day'||s.shiftWindow==='night' ? s.shiftWindow : 'full'; }
+function staffShiftAt(s, minute=S.gm){
+  const shift = staffShiftKey(s);
+  return s.isYou || s.today==='sub' || shift==='full' || STAFF_SHIFTS[shift].ranges.some(([from,to])=>minute>=from&&minute<to);
+}
+function staffOnDuty(s){ return s.today==='sub'||(s.today==='work'&&staffShiftAt(s)); }
+function staffShiftMinutes(shift,from=S.hours.open*60,to=S.hours.close*60){
+  return STAFF_SHIFTS[shift].ranges.reduce((minutes,[start,end])=>minutes+Math.max(0,Math.min(end,to)-Math.max(start,from)),0);
+}
+function staffShiftEstimate(s,shift=staffShiftKey(s)){
+  return Math.round(shiftPay(s)*staffShiftMinutes(shift)/Math.max(1,hoursOpen()*60));
+}
+function carryStaffShift(s){
+  if(!s.nextShiftWindow || s.nextShiftWindow.day>S.day) return;
+  s.shiftWindow = s.nextShiftWindow.kind;
+  delete s.nextShiftWindow;
+}
+function staffWorkingHour(){
+  if(S.closedUntil>absNow()) return;
+  const now = Date.now(), at = absNow(), loads = new Map();
+  for(const s of S.staff){
+    if(s.isYou || !room(s.room) || !staffPresent(s,s.room,now,at)) continue;
+    if(!loads.has(s.room)) loads.set(s.room,stats(s.room).load);
+    const load = loads.get(s.room);
+    if(load<0.45){
+      s.fatigue = Math.max(0,s.fatigue-3);
+      if(s.mood<75) s.mood = Math.min(75,s.mood+1.5);
+    }else{
+      const busy = load>0.9;
+      s.mood = clamp(s.mood-(busy?1.2:0.4),0,100);
+      if(busy){ s.pat = clamp((s.pat??100)-1,0,100); continue; }
+    }
+    s.pat = clamp((s.pat??100)+2,0,100);
+  }
+}
+const STAFF_BREAK_LENGTH = 45000, STAFF_BREAK_COOLDOWN = 4*60000;
+function staffBreakStatus(s,now=Date.now()){
+  const recent = s.staffBreak?.day===S.day ? s.staffBreak : null;
+  const count = recent?.count??(s.brk10===S.day?1:0);
+  const limit = staffShiftKey(s)==='full'?3:2;
+  if(s.breakUntil>now) return {count,disabled:true,hint:'На перерыве, осталось '+Math.ceil((s.breakUntil-now)/1000)+' сек.'};
+  if(!isWorking()||!staffOnDuty(s)||s.away||s.lateUntil>absNow()) return {count,disabled:true,hint:'Доступно во время смены'};
+  if(count>=limit) return {count,disabled:true,hint:'Перерывы на сегодня использованы'};
+  if(s.staffBreak?.nextAt>now) return {count,disabled:true,hint:'Следующий через '+Math.ceil((s.staffBreak.nextAt-now)/1000)+' сек.'};
+  return {count,disabled:false,hint:'45 секунд · усталость −20 · настроение +15 · осталось '+(limit-count)};
+}
+function staffTakeBreak(s,now=Date.now()){
+  const status = staffBreakStatus(s,now);
+  if(status.disabled) return false;
+  s.distract = null;
+  s.breakUntil = now+STAFF_BREAK_LENGTH;
+  s.staffBreak = {day:S.day,count:status.count+1,nextAt:now+STAFF_BREAK_COOLDOWN};
+  s.mood = clamp(s.mood+15,0,100);
+  s.pat = clamp((s.pat??100)+15,0,100);
+  s.fatigue = clamp(s.fatigue-20,0,100);
+  return true;
+}
+function youNeeded(roomId){if(roomId!=='main')return false;const now=Date.now(),a=absNow(),w=S.staff.filter(s=>!s.isYou&&staffPresent(s,roomId,now,a));return !w.some(s=>s.role==='Бариста')||!w.some(s=>s.role==='Кассир');}
+function workingStaff(roomId){const now=Date.now(),a=absNow(),ownerNeeded=youNeeded(roomId);return S.staff.filter(s=>staffPresent(s,roomId,now,a)&&(!s.isYou||(ownerNeeded&&!(S.youAwayUntil>now))));}
 function staffSpeed(s){
   let f = (1 + 0.06*(s.lvl-1)) * (0.6 + s.mood*0.005) * (1 + 0.1*s.rank) * (1 - Math.max(0, s.fatigue-50)*0.006);
   if(s.isYou) f *= 0.55;
@@ -1502,7 +1571,7 @@ function bc2PayrollEnsure(){
     if(!bc2PayrollEligible(s)||p.staff[s.id]) continue;
     const open=S.hours.open*60, elapsed=p.legacyMinutes||0;
     const from=s.lateUntil?Math.max(open,s.lateUntil-S.day*DAY_MIN):open;
-    const minutes=Math.max(0,open+elapsed-from);
+    const minutes=staffShiftMinutes(s.today==='work'?staffShiftKey(s):'full',from,open+elapsed);
     p.staff[s.id]={minutes,accrued:minutes*bc2PayrollRate(s),paid:0,name:s.name};
   }
   p.legacyMinutes=0;
@@ -1512,7 +1581,7 @@ function bc2PayrollMinute(){
   if(!S.isOpen) return;
   const p=bc2PayrollEnsure();
   for(const s of S.staff){
-    if(!bc2PayrollEligible(s)||s.lateUntil>absNow()) continue;
+    if(!bc2PayrollEligible(s)||s.lateUntil>absNow()||(s.today==='work'&&!staffShiftAt(s))) continue;
     const r=p.staff[s.id]; r.minutes++; r.accrued+=bc2PayrollRate(s);
   }
 }
@@ -1556,8 +1625,9 @@ function openDay(){
   deliver();
   const wd = weekday();
   for(const s of S.staff){
-    s.away = false; s.distract = null;
+    s.away = false; s.distract = null; s.lateUntil=0;
     if(s.isYou){ s.today = 'work'; continue; }
+    carryStaffShift(s);
     if(s.today==='training'){ s.today = 'off'; }
     if(s.trainNext){ s.today = 'training'; s.trainNext = false; s.lvl = Math.min(RANK_CAP[s.rank], s.lvl+1); HOOK.toast(s.name+' на обучении, уровень '+s.lvl); continue; }
     if(s.vacation && s.vacation >= S.day){ s.today = 'off'; continue; }
@@ -1570,7 +1640,7 @@ function openDay(){
     if(s.legendId) p *= 0.3;
     if(S.money<0) p += 0.05;
     if(chance(p)){ s.today = 'absent'; s.absences++; s.recentAbs++; S.c.absences++; const r = pick(ABSENCE_REASONS); HOOK.event('absent', {sid:s.id, reason:r[0], kind:r[1]}); addFault(s, 'absent'); }
-    else if(s.quirk==='late') { s.lateUntil = absNow() + 90; addFault(s, 'late'); }
+    else if(s.quirk==='late') { const start=STAFF_SHIFTS[staffShiftKey(s)].ranges.find(([from,to])=>to>S.gm&&from<S.hours.close*60)?.[0]??S.gm; s.lateUntil=absNow()+Math.max(0,start-S.gm)+90; addFault(s,'late'); }
   }
   if(chance(0.25)) S.staff.filter(s=>s.today==='work' && s.quirk==='genius' && chance(0.4)).forEach(s=>{ s.away = true; s.awayUntil = absNow()+RI(60,150); HOOK.toast(s.name+' '+he(s,'обиделся и ушёл','обиделась и ушла')+' в подсобку'); });
   if(S.day > 3 && chance(0.12)) S.pending.push({at:absNow()+RI(5,40), ev:'handover'});
@@ -1591,7 +1661,8 @@ function closeDay(){
     if(pay) spend(pay,'wages','Смена: '+s.name+' · '+s.role+' · '+minutes+' мин.');
     if(minutes>0 && ['work','sub','training'].includes(s.today)){
       if(s.today!=='sub'){ s.shifts++; s.consec++; if(s.recentAbs>0 && s.shifts%5===0) s.recentAbs = 0; }
-      s.fatigue = clamp(s.fatigue + (s.consec>5 ? 16 : 8) * (hoursOpen()>14 ? 1.4 : 1) * (s.quirk==='workaholic'?2:1) * focusMul('fatigue'), 0, 100);
+      const worked=staffShiftKey(s)==='full'||s.today!=='work'?1:Math.min(1,minutes/(hoursOpen()*60));
+      s.fatigue=clamp(s.fatigue+8*worked*(hoursOpen()>14?1.4:1)*(s.quirk==='workaholic'?2:1)*focusMul('fatigue'),0,100);
       if(unpaid){ s.mood = clamp(s.mood-15,0,100); }
     } else if(s.today==='off' || s.today==='absent'){ s.consec = 0; s.fatigue = 0; s.mood = 100; s.pat = 100; s.restDay = S.day + 1; }
     if(s.fatigue > 70) s.mood = clamp(s.mood-5,0,100);
@@ -2275,8 +2346,8 @@ function hourly(){
   if(S.isOpen && dirtLevel('main') > 0.55 && chance(0.04*dirtLevel('main'))) S.pending.push({at:absNow()+RI(10,60), ev:'inspect_san'});
   if(S.delivery && S.delivery.on) deliveryRate((4.6 - S.delivery.rating)*0.02);
   if(S.isOpen){
-    const busy = S.rush || (stats('main').load > 0.9); for(const s of S.staff){ if(s.today==='work' && !s.isYou){ s.mood = clamp(s.mood - (busy ? 1.6 : 0.7), 0, 100); s.pat = clamp(s.pat + (busy ? -1 : 2), 0, 100); } }
-    const cleaners = S.staff.filter(s=>s.role==='Мойщица' && s.today==='work').reduce((a,s)=>a+(s.legendId===1?3:1),0);
+    staffWorkingHour();
+    const cleaners = S.staff.filter(s=>s.role==='Мойщица' && staffOnDuty(s)).reduce((a,s)=>a+(s.legendId===1?3:1),0);
     const cl = S.rooms.reduce((a,r)=>a+r.upg.clean,0)/S.rooms.length;
     meter('chaos', -(0.8 + 0.15*cl + 1.2*cleaners) + 0.05*S.rooms.length);
     const target = clamp(3.0 - (typeof dirtLevel==='function' ? dirtLevel('main')*0.9 : 0) + supplier().rep + 0.3*focusMul('rep') + avgUpg('decor')*0.05 + avgUpg('menu')*0.03 + (S.path==='soul'?0.3:0) - S.meters.chaos*0.01 + (S.staff.some(s=>s.quirk==='bore')?0.1:0), 1, 5);
@@ -2477,7 +2548,7 @@ function staffWishKind(s){const choices=['raise','training','bonus','dayoff'];if
 function staffRequestsTick(){
  if(!S.isOpen||S.day<3)return;const hour=Math.floor(absNow()/60);S.c=S.c||{};if(S.c.staffRequestHour===hour||S.c.staffRequestDay===S.day)return;S.c.staffRequestHour=hour;
  if(S.incidents.length>=4)return;
- for(const s of S.staff){if(s.isYou||s.today!=='work'||s.notice||s.wish||staffHasDecision(s))continue;
+ for(const s of S.staff){if(s.isYou||!staffOnDuty(s)||s.notice||s.wish||staffHasDecision(s))continue;
   const tired=clamp((60-staffState(s))/60,0,1),restRisk=.002+.02*tired;
   if(chance(restRisk)){s.wish={k:'dayoff',by:S.day+3};S.c.staffRequestDay=S.day;HOOK.toast(s.name+' просит выходной. Открой карточку сотрудника.');HOOK.struct();return;}
   const rivals=S.rivals.filter(r=>r.status==='open');if((s.shifts||0)>=3&&rivals.length&&chance(.0015*(s.legendId ? .4 : 1))){S.c.staffRequestDay=S.day;HOOK.event('poach',{sid:s.id,rid:pick(rivals).id});return;}
@@ -6923,6 +6994,7 @@ function staffStatus(s){
   if(s.away) return ['warn','Обиделся'];
   if(s.lateUntil && s.lateUntil>absNow()) return ['warn','Опаздывает'];
   if(s.notice) return ['warn','Отрабатывает'];
+  if(s.today==='work'&&!staffOnDuty(s))return ['', 'Вне смены'];
   if(s.today==='work' || s.today==='sub') return ['g', S.isOpen ? 'На смене' : 'Смена'];
   return ['', 'Выходной'];
 }
@@ -6943,7 +7015,7 @@ function renderTeam(p, id){
     const card = el(`<button class="card staff badge-card${(s.legendId || s.prize) ? ' legend' : ''}"><div class="lanyard"></div>${stamp}<div class="spr" style="${sprStyle(staffSpr(s),52)};justify-self:center"></div><div style="display:flex;flex-direction:column;gap:4px;min-width:0">
       <div class="row wrap"><span class="t">${esc(s.name)}</span><span class="tag">${roleN(s)}</span><span class="tag">${RANKS[s.rank]}</span><span class="tag num">ур. ${s.lvl}</span>${(s.legendId || s.prize)?'<span class="tag gold">Легенда</span>':''}${s.role==='Бариста'?(s.prio==='help'?'<span class="tag">На подхвате</span>':'<span class="tag g">Основной</span>'):''}${freshFault(s)?'<span class="tag warn">Косяк</span>':''}${s.quirk!=='none'?`<span class="tag">${qN(s)}</span>`:''}${s.contract==='grey'?'<span class="tag warn">В серую</span>':''}<span class="tag ${cls}">${txt}</span></div>
       <div class="mood">Состояние ${bar(staffState(s), moodCol(staffState(s)))}<span class="st ${staffState(s)<45?'bad':''}">${stateLabel(staffState(s))}</span></div>${s.wish?`<div class="wishline">${esc(WISHES[s.wish.k].t)} · ${Math.max(0,s.wish.by-S.day)} дн.</div>`:''}
-      <div class="d">${s.today==='sub'?'Подмена на сегодня':s.sched==='every'?'Без выходных':s.sched==='2/2'?'2 через 2':'5/2, выходные: '+s.off.map(d=>WEEKDAYS[d]).join(', ')} · ${fmt(s.today==='sub'?s.subPay:shiftPay(s))} ₽ за смену · смен ${s.shifts}</div></div></button>`);
+      <div class="d">${s.today==='sub'?'Подмена на сегодня':s.sched==='every'?'Без выходных':s.sched==='2/2'?'2 через 2':'5/2, выходные: '+s.off.map(d=>WEEKDAYS[d]).join(', ')} · ${fmt(s.today==='sub'?s.subPay:staffShiftEstimate(s))} ₽ за смену · смен ${s.shifts}</div></div></button>`);
     card.onclick = () => { if(s.today!=='sub') queueModal({kind:'staff', sid:s.id}, true); };
     p.appendChild(card);
   });
@@ -7328,6 +7400,14 @@ function showModal(){
       days.querySelectorAll('button').forEach(b=>b.onclick=()=>{ const d = +b.dataset.d; if(s.off.includes(d)) s.off = s.off.filter(x=>x!==d); else { s.off.push(d); if(s.off.length>2) s.off.shift(); } save(); $('#modalRoot').innerHTML=''; showModal(); });
       box.append(el(`<div class="d">Выходные (два дня):</div>`), days); }
     if(s.sched==='2/2'){ const b = btn('Сдвинуть цикл на день', ()=>{ s.phase = (s.phase+1)%4; save(); $('#modalRoot').innerHTML=''; showModal(); }, 'ghost'); box.appendChild(b); box.appendChild(el(`<div class="d">Работает: ${[0,1,2,3,4,5,6].filter(k=>scheduledToday(s, S.day+k)).map(k=>WEEKDAYS[weekday(S.day+k)]).join(', ')}</div>`)); }
+    const windows=el('<div class="opts"></div>');
+    box.appendChild(el('<div class="h">Часы работы</div>'));
+    box.appendChild(el('<div class="d">Новый режим действует со следующего игрового дня. Текущий: '+esc(STAFF_SHIFTS[staffShiftKey(s)].label)+'</div>'));
+    for(const k of Object.keys(STAFF_SHIFTS)){
+      const opt=el('<button class="opt" aria-pressed="'+((s.nextShiftWindow?.kind||staffShiftKey(s))===k)+'">'+esc(STAFF_SHIFTS[k].label)+' · '+fmt(staffShiftEstimate(s,k))+' ₽</button>');
+      opt.onclick=()=>{s.nextShiftWindow={kind:k,day:S.day+1};save();$('#modalRoot').innerHTML='';showModal();};windows.appendChild(opt);
+    }
+    box.appendChild(windows);
     box.appendChild(btn('Готово', ()=>{ closeModal(); }));
   }
   else if(m.kind==='rival'){
@@ -7393,7 +7473,7 @@ function staffModal(box, m, btn){
   const pi = promoInfo(s), ti = trainInfo(s);
   box.append(el(`<div class="row"><div class="spr" style="${sprStyle(staffSpr(s),64)}"></div><div style="display:flex;flex-direction:column;gap:4px;min-width:0;flex:1">
     <h2>${esc(s.name)}</h2><div class="row wrap"><span class="tag">${roleN(s)}</span><span class="tag">${RANKS[s.rank]}</span><span class="tag num">ур. ${s.lvl} из ${RANK_CAP[s.rank]}</span>${s.legendId?'<span class="tag gold">Легенда</span>':''}${s.quirk!=='none'?`<span class="tag">${qN(s)}</span>`:''}<span class="tag ${cls}">${txt}</span></div>
-    <div class="d">Скорость ×${staffSpeed(s).toFixed(2).replace('.',',')} · смен ${s.shifts} · прогулов ${s.absences} · ${s.contract==='grey'?'в серую':he(s,'оформлен','оформлена')} · ${fmt(shiftPay(s))} ₽ за смену</div></div></div>`));
+    <div class="d">Скорость ×${staffSpeed(s).toFixed(2).replace('.',',')} · смен ${s.shifts} · прогулов ${s.absences} · ${s.contract==='grey'?'в серую':he(s,'оформлен','оформлена')} · ${fmt(staffShiftEstimate(s))} ₽ за смену</div></div></div>`));
   { const v = staffState(s); box.append(el(`<div class="mood">Состояние ${bar(v, moodCol(v))}<span class="st ${v<45?'bad':''}">${stateLabel(v)}</span></div>`), el(`<div class="d">${s.fatigue>70?'Сильно '+he(s,'устал','устала')+'. ':''}${s.mood<40?'Настроение плохое. ':''}${(s.pat||100)<40?'Терпение на исходе. ':''}${v<32?'Если так пойдёт дальше — напишет заявление.':v>=80?'Работает с удовольствием, быстрее обычного.':''}</div>`)); }
   if(s.wish){ const w = wishOf(s), c = wishCost(s); const wb = el(`<div class="wish"><b>${esc(w.t)}</b><span>${esc(w.d)} Осталось ${Math.max(0, s.wish.by - S.day)} дн.</span><button class="btn">${s.wish.k==='raise'?'Поднять ставку на 10%':s.wish.k==='dayoff'?'Дать выходной завтра':s.wish.k==='training'?'Записать на курсы: '+fmt(c)+' ₽':s.wish.k==='bonus'?'Выдать премию: '+fmt(c)+' ₽':'Поговорить пять минут'}</button></div>`); wb.querySelector('button').onclick = () => { const r = fulfillWish(s); if(r) toast(r); sfx('buy'); save(); $('#modalRoot').innerHTML=''; showModal(); }; box.appendChild(wb); }
   if(s.legendId) box.appendChild(el(`<div class="d" style="color:#e9c46a">${esc(LEGENDS[s.legendId-1].legend)}</div>`));
@@ -7402,7 +7482,7 @@ function staffModal(box, m, btn){
   const acts = el(`<div class="acts"></div>`);
   const redraw = () => { save(); structDirty = true; renderHud(); $('#modalRoot').innerHTML=''; showModal(); };
   const act = (label, subtxt, fn, cls, dis) => { const b = el(`<button class="btn ${cls||''}" ${dis?'disabled':''}>${esc(label)}<small>${esc(subtxt)}</small></button>`); b.onclick = () => { fn(); sfx('tap'); redraw(); }; acts.appendChild(b); };
-  const onShift = (s.today==='work') && S.isOpen;
+  const onShift = staffOnDuty(s) && S.isOpen;
   { const ff0 = freshFault(s); if(ff0) box.appendChild(el(`<div class="fault"><b>Косяк:</b> ${esc(FAULTS[ff0.k].t)}</div>`)); }
   if(s.role==='Бариста') act(s.prio==='help' ? 'Сделать основным' : 'Поставить на подхват', s.prio==='help' ? 'Будет брать заказы первым' : 'Берёт заказы, только когда основные заняты', ()=>{ s.prio = s.prio==='help' ? 'main' : 'help'; }, 'ghost');
   if(s.distract) act('Вернуть к работе','Сразу за стойку', ()=>{ s.distract = null; s.pat = clamp(s.pat-5,0,100); });
@@ -7413,7 +7493,7 @@ function staffModal(box, m, btn){
       act('Поговорить', 'Мягко. Поможет на день', ()=>{ toast(punish(s,'talk')); s.distract = null; }, 'ghost');
       act('Штраф '+fmt(Math.round(shiftPay(s)*0.3/10)*10)+' ₽', 'Из зарплаты. Часто — жди трудовую', ()=>{ toast(punish(s,'fine')); s.distract = null; }, 'ghost'); }
     else act('Дать пиздюлей просто так', 'Без повода: обидится вся смена', ()=>{ toast(punish(s,'hit')); s.distract = null; checkPatience(s); }, 'red ghost');
-    act('На перерыв','30 секунд отдыха, настроение +25', ()=>{ s.distract = null; s.breakUntil = now+30000; s.mood = clamp(s.mood+25,0,100); s.pat = clamp(s.pat+25,0,100); s.fatigue = clamp(s.fatigue-8,0,100); }, 'ghost', s.breakUntil>now);
+    const rest=staffBreakStatus(s,now);act('На перерыв',rest.hint,()=>staffTakeBreak(s), 'ghost',rest.disabled);
   }
   const cd = (s.praiseAt||0) + 90000 > now;
   const pg = s.praiseDay===S.day ? ([12,6,3][s.praiseN]||0) : 12;
@@ -7423,7 +7503,7 @@ function staffModal(box, m, btn){
   if(ti.can){ const b = el(`<button class="btn num" data-cost="${ti.cost}">Обучить: ${fmt(ti.cost)} ₽<small>Следующую смену на курсах, уровень +1</small></button>`); b.onclick = () => { if(S.money<ti.cost) return; spend(ti.cost,'other','Обучение: '+s.name); s.trainNext = true; toast(s.name+' пойдёт на курсы в следующую смену'); sfx('buy'); redraw(); }; acts.appendChild(b); }
   else acts.appendChild(el(`<button class="btn ghost" disabled>Обучение<small>${esc(ti.t)}</small></button>`));
   if(s.rank<3){ const b = el(`<button class="btn ${pi.can?'':'ghost'}" ${pi.can?'':'disabled'}>Повысить до «${RANKS[s.rank+1]}»<small>${esc(pi.cool?'Пересдача позже':pi.t)}</small></button>`); b.onclick = () => { const r = tryPromote(s); toast(r.t); sfx(r.ok?'level':'bad'); achCheck(); redraw(); }; acts.appendChild(b); }
-  act('График', s.sched==='every'?'Без выходных':s.sched==='2/2'?'2 через 2':'5/2: '+s.off.map(d=>WEEKDAYS[d]).join(', '), ()=>{ modals.splice(0,1,{kind:'sched', sid:s.id}); }, 'ghost');
+  act('График', STAFF_SHIFTS[staffShiftKey(s)].label+' · '+(s.sched==='every'?'Без выходных':s.sched==='2/2'?'2 через 2':'5/2: '+s.off.map(d=>WEEKDAYS[d]).join(', ')), ()=>{ modals.splice(0,1,{kind:'sched', sid:s.id}); }, 'ghost');
   if(s.contract==='grey'){ const oc = shiftPay(s)*2; act('Оформить официально', fmt(oc)+' ₽, ставка +30%', ()=>{ if(S.money<oc) return; spend(oc,'other','Оформление: '+s.name); s.contract='white'; s.mood = clamp(s.mood+10,0,100); }, 'ghost', S.money<oc); }
   if(S.rooms.length>1){ act('Перевести в другой зал', 'В следующий по списку', ()=>{ const ids = S.rooms.map(r=>r.id); s.room = ids[(ids.indexOf(s.room)+1)%ids.length]; s.off = pickOffDays(s.role, s.room); syncScene(S.active); toast(s.name+' теперь в зале «'+roomDef(s.room).n+'»'); }, 'ghost'); }
   const fire = el(`<button class="btn ghost">Уволить<small>${s.contract==='grey'?'Может нажаловаться в трудовую':'По соглашению сторон'}</small></button>`);
