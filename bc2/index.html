@@ -951,7 +951,7 @@ const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
 const chance = p => Math.random() < p;
 const HOOK = {toast(){}, sfx(){}, modal(){}, struct(){}, event(){}};
 
-const REAL_PER_GMIN = 6000;          // игровая минута = 14 реальных секунд → игровой месяц ≈ реальная неделя
+const REAL_PER_GMIN = 14000;         // темп основной игры: 14 реальных секунд за игровую минуту
 const DAY_MIN = 1440;
 const MONTH_DAYS = 30;
 const WEEKDAYS = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];;
@@ -2288,14 +2288,18 @@ function avgUpg(k){ return S.rooms.reduce((a,r)=>a+r.upg[k],0)/S.rooms.length; }
 
 /* Офлайн: прогон экономики по агрегированным шагам */
 function ownerSub(){ return S.ent && S.ent.sub && S.ent.sub > Date.now(); }
+function bc2OffNightAt(ms){const h=new Date(ms+3*3600000).getUTCHours();return h>=23||h<8;}
+function bc2OffCapH(realMs){if(ownerSub())return 24;const start=Date.now()-realMs;for(let m=0;m<Math.min(9*60,realMs/60000);m+=30){if(bc2OffNightAt(start+m*60000))return 9;}return 6;}
+function bc2OffEfficiency(sub,minute,start){if(sub)return 0.8;return 0.6*(minute<120?1:(bc2OffNightAt(start+minute*60000)?0.5:0.25));}
 function simulateOffline(realMs){
   const sub = ownerSub();
-  const capped = Math.min(realMs, (sub?24:12)*3600*1000);
+  const t0=Date.now()-realMs;
+  const capped=Math.min(realMs,bc2OffCapH(realMs)*3600000);
   const steps = Math.floor(capped / 60000);
-  const eff = sub ? 0.8 : 0.6;
   const before = S.money, guests0 = S.c.guests; let expired = 0;
   HOOK.quiet = true;
   for(let i=0;i<steps;i++){
+    const eff=bc2OffEfficiency(sub,i,t0);
     const gmins = 60000 / REAL_PER_GMIN;
     gAcc += gmins; const whole = Math.floor(gAcc); gAcc -= whole; advanceGameMinutes(whole);
     if(S.isOpen && S.closedUntil <= absNow()){
@@ -6496,8 +6500,8 @@ function catchUp(){
   const before = {money:S.money, day:S.day, staff:S.staff.length, angry:S.c.angry, reviews:(S.reviews||[]).length, inc:S.c.absurd + Object.keys(S.evLast||{}).length};
   const r = simulateOffline(gap);
   for(const id in RT){ RT[id].guests = []; RT[id].queue = []; RT[id].pickup = []; RT[id].jobs = []; RT[id].seats = RT[id].seats.map(()=>null); }
-  const subHint = ownerSub() ? 0 : Math.max(0, Math.round(r.money>0 ? r.money*(0.8/0.6-1) + (gap>12*3600000 ? r.money*0.5 : 0) : 0));
-  queueModal({kind:'away', mins:r.mins, money:r.money, guests:r.guests, days:S.day-before.day, gone:before.staff - S.staff.length, angry:S.c.angry-before.angry, reviews:Math.max(0,(S.reviews||[]).length-before.reviews), events:r.expired||0, capped: gap > (ownerSub()?24:12)*3600*1000, subHint: subHint > 5000 ? subHint : 0});
+  const subHint = ownerSub() ? 0 : Math.max(0, Math.round(r.money>0 ? r.money*(0.8/0.6-1) + (gap>bc2OffCapH(gap)*3600000 ? r.money*0.5 : 0) : 0));
+  queueModal({kind:'away', mins:r.mins, money:r.money, guests:r.guests, days:S.day-before.day, gone:before.staff - S.staff.length, angry:S.c.angry-before.angry, reviews:Math.max(0,(S.reviews||[]).length-before.reviews), events:r.expired||0, capped: gap > bc2OffCapH(gap)*3600000, capH:bc2OffCapH(gap), subHint: subHint > 5000 ? subHint : 0});
   quietModals.splice(0).forEach(m=>queueModal(m));
 }
 
@@ -6783,7 +6787,7 @@ function renderSettings(p){
   const can = !!(tg && tg.initData && tg.openInvoice);
   const sub = ownerSub();
   const items = [
-    ['sub_owner','Подписка «Владелец»', sub ? 'Активна до '+new Date(S.ent.sub).toLocaleDateString('ru-RU') : 'Кофейня без тебя работает до 24 часов вместо 12, офлайн-доход 80% вместо 60%. На 30 дней.', 150, sub],
+    ['sub_owner','Подписка «Владелец»', sub ? 'Активна до '+new Date(S.ent.sub).toLocaleDateString('ru-RU') : 'Кофейня без тебя работает до 24 часов вместо 6–9, офлайн-доход 80% без снижения. На 30 дней.', 150, sub],
     ['int_soviet','Интерьер «Столовая №1»','Пастельный кафель, клетчатый пол, плакат «Пей кофе» и меню в копейках. '+INTERIOR_FX.int_soviet.d+'.', 50, hasInterior('int_soviet')],
     ['int_loft','Интерьер «Заводской лофт»','Мягкий кирпич, бетонный пол, чёрный металл и лампы Эдисона. '+INTERIOR_FX.int_loft.d+'.', 75, hasInterior('int_loft')],
     ['int_scandi','Интерьер «Фика»','Белые стены, светлый дуб, шалфейные кресла и керамика на полке. '+INTERIOR_FX.int_scandi.d+'.', 100, hasInterior('int_scandi')],
@@ -7347,7 +7351,8 @@ function showModal(){
     if(m.events) heads.push(['Происшествия', `Без тебя решились сами ${m.events} событий. Как именно — лучше не спрашивать.`]);
     if(m.reviews) heads.push(['Отзывы', `Гости оставили ${m.reviews} новых отзывов. Ответить можно во вкладке «Гости».`]);
     if(m.angry) heads.push(['Очередь', `Не дождались и ушли злыми: ${m.angry} гостей.`]);
-    if(m.capped) heads.push(['Сводка', `Кофейня работала без тебя только первые ${ownerSub()?24:12} часов, потом встала.`]);
+    if(!ownerSub()&&m.mins>120) heads.push(['Смена','Спустя два часа без хозяина команда замедляется: ночью вдвое, днём вчетверо.']);
+    if(m.capped) heads.push(['Сводка', `Кофейня работала без тебя только первые ${m.capH||(ownerSub()?24:6)} часов, потом встала.`]);
     box.append(el(`<div class="eyebrow">Районные вести · пока тебя не было</div>`), el(`<h2>${m.money>=0?'+':'−'}${fmt(Math.abs(m.money))} ₽</h2>`));
     heads.forEach(([a,b])=>box.appendChild(el(`<div class="newsitem"><b>${esc(a)}</b><p>${esc(b)}</p></div>`)));
     if(m.subHint) box.appendChild(el(`<div class="d" style="font-size:12px;color:#6a5a48">С подпиской «Владелец» кофейня заработала бы ещё около ${fmt(m.subHint)} ₽.</div>`));
