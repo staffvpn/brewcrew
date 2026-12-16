@@ -7486,7 +7486,7 @@ function staffModal(box, m, btn){
   const pg = s.praiseDay===S.day ? ([12,6,3][s.praiseN]||0) : 12;
   act('Похвалить', cd?'Недавно уже хвалил':pg?'Настроение +'+pg:'Сегодня уже не действует', ()=>{ const g = praiseGain(s); s.mood = clamp(s.mood+g,0,100); s.pat = clamp(s.pat+g*0.6,0,100); s.praiseAt = Date.now(); if(g) meter('soul',0.3); S.c.praised++; }, 'ghost', cd || !pg);
   const bonus = Math.round(shiftPay(s)/100)*100;
-  act('Премия '+fmt(bonus)+' ₽', bonusHint(s), ()=>{ if(S.money<bonus) return; spend(bonus,'wages','Премия: '+s.name); toast(giveBonus(s)); }, 'ghost', S.money<bonus);
+  if(window.BF&&window.__econ2) window.BF.acts(s,act,bonus); else act('Премия '+fmt(bonus)+' ₽', bonusHint(s), ()=>{ if(S.money<bonus) return; spend(bonus,'wages','Премия: '+s.name); toast(giveBonus(s)); }, 'ghost', S.money<bonus);
   if(ti.can){ const b = el(`<button class="btn num" data-cost="${ti.cost}">Обучить: ${fmt(ti.cost)} ₽<small>Следующую смену на курсах, уровень +1</small></button>`); b.onclick = () => { if(S.money<ti.cost) return; spend(ti.cost,'other','Обучение: '+s.name); s.trainNext = true; toast(s.name+' пойдёт на курсы в следующую смену'); sfx('buy'); redraw(); }; acts.appendChild(b); }
   else acts.appendChild(el(`<button class="btn ghost" disabled>Обучение<small>${esc(ti.t)}</small></button>`));
   if(s.rank<3){ const b = el(`<button class="btn ${pi.can?'':'ghost'}" ${pi.can?'':'disabled'}>Повысить до «${RANKS[s.rank+1]}»<small>${esc(pi.cool?'Пересдача позже':pi.t)}</small></button>`); b.onclick = () => { const r = tryPromote(s); toast(r.t); sfx(r.ok?'level':'bad'); achCheck(); redraw(); }; acts.appendChild(b); }
@@ -14453,6 +14453,334 @@ const row=el('<div class="row"><span class="d">'+esc(name)+'</span><span class="
 if(current||ready){const button=el('<button class="btn ghost" style="padding:5px 9px;margin:3px 0">Открыть</button>');button.onclick=()=>{if(current){queueModal({kind:'inc',uid:current.uid},true);return;} if(started()||S.incidents.some(i=>EV[i.id]&&EV[i.id].cat==='story'))return;start();pushIncident(id);const inc=S.incidents.find(i=>i.id===id);if(id==='bw_kitten'&&inc)queueModal({kind:'inc',uid:inc.uid},true);save();};row.appendChild(button);}card.appendChild(row);});
 const btn=el('<button class="btn ghost" style="margin-top:8px">Книга жалоб и стена памяти</button>');btn.onclick=()=>queueModal({kind:'hbook',tab:'book'},true);card.appendChild(btn);p.insertBefore(card,p.firstChild);
 };
+})();
+
+
+window.__econ2=true;
+(function(){
+function on(){ return !!window.__econ2; }
+function msk(){ return new Date(Date.now()+3*3600000); }
+function hsh(str){ var h=2166136261; for(var i=0;i<str.length;i++){ h^=str.charCodeAt(i); h=Math.imul(h,16777619); } return (h>>>0)/4294967296; }
+function weekKey(){ var d=msk(); var day=(d.getUTCDay()+6)%7; d.setUTCDate(d.getUTCDate()-day); return d.toISOString().slice(0,10); }
+
+/* ---------- 1. ожидания гостей растут с уровнем ---------- */
+var _sg=spawnGuest; spawnGuest=function(id,reg){ var r=_sg.apply(this,arguments); try{ if(on()){ var gs=rt(id).guests, g=gs[gs.length-1]; if(g&&!g._e3&&g.patience<900){ g._e3=1; g.patience*=Math.max(0.78,1-0.012*((S.level||1)-1)); } } }catch(e){} return r; };
+
+/* ---------- 2. отзывы от конкретных гостей ---------- */
+var RT_={
+ wait:['Стоял в очереди так долго, что успел передумать, захотеть снова и опоздать на работу.','Очередь двигалась медленнее, чем мой карьерный рост. Ушёл.','Ушёл, не дождавшись. Бариста выглядел так, будто тоже хотел уйти.','Пока ждал капучино, сосед по очереди рассказал мне всю свою жизнь. Кофе я так и не попробовал.','Двадцать минут смотрел, как люди передо мной выбирают сироп. Больше не приду. Ну, может, в пятницу.','Очередь как в девяностых за колбасой. Колбасы, кстати, тоже не было.'],
+ empty:['Хотел латте. Сказали, молоко кончилось. Кофейня без молока — это просто комната с кофемашиной.','Половина меню «закончилась», вторая половина «скоро будет».','Пришёл за кофе, ушёл с опытом. Опыт так себе.','Нет того, что я хотел. Того, что я не хотел, тоже нет.'],
+ dirty:['Столы липкие. Я теперь часть интерьера.','На полу лужа. Я не знаю, что это было, и не хочу знать.','Санитарка из поликлиники, где я лечусь, расплакалась бы от гордости за свою чистоту по сравнению с этим залом.'],
+ other:['Ушёл ни с чем. Зато проветрился.','Не обслужили. Видимо, у них сегодня день тишины.']};
+var RT_LONG=['Кофе хороший. Ждал как в поликлинике.','Вкусно, но я успел состариться.','Капучино отличный, а очередь — как на приём к хирургу. Три звезды.','Дождался. Горжусь собой больше, чем кофе.'];
+var RT_TIRED=['Заказал раф, получил американо и взгляд, полный боли.','Бариста перепутал мой заказ и извинился так устало, что я сам ему чаевые оставил. Но две звезды.','Мне налили молоко без кофе. Бариста сказал «смена длинная». Понимаю, но нет.'];
+var RT_FAST=['Отдали за минуту. Подозрительно хорошо.','Бариста улыбнулся. Я до сих пор думаю, что это значит.','Быстро, вкусно, без драмы. Даже не о чем написать. Пять.','Пришёл злой, ушёл добрый. Что вы туда кладёте?'];
+function addRev(g,stars,txt,cause){ try{ S.reviews=S.reviews||[]; S.reviews.unshift({id:S.uid++, day:S.day, stars:stars, author:(g&&g.name)||pick(REV_AUTH), text:txt, reply:null, cause:cause||null});
+  S.reviews=S.reviews.slice(0,25); REP_CAUSE='reviews'; repAdd((stars-3)*0.025); REP_CAUSE=null;
+  S.c.revG=S.c.revG||{}; S.c.revG[cause||'x']=(S.c.revG[cause||'x']||0)+1;
+  if(stars<=2&&!HOOK.quiet) HOOK.toast('Гость оставил отзыв: '+stars+' из 5'); HOOK.struct(); }catch(e){} }
+var _gl=guestLeaves; guestLeaves=function(id,g,why){ var r=_gl.apply(this,arguments); try{ if(on()&&g&&why&&!g._rv&&chance(0.4)){ g._rv=1; var k=why==='wait'?'wait':why==='empty'?'empty':(why==='dirty'||why==='mess')?'dirty':(RT_[why]?why:'other'); addRev(g, chance(0.6)?1:2, pick(RT_[k]||RT_.other), k); } }catch(e){} return r; };
+var _co=completeOrder; completeOrder=function(id,g,tapped){ var w=g?(g.waitMax||g.wait||0):0, pt=g?g.patience||60:60; var r=_co.apply(this,arguments); try{ if(on()&&g&&!g._rv&&g.state!=='leave'){
+  var tired=workingStaff(id).filter(function(s){ return s.role==='Бариста'&&!s.isYou; }).some(function(s){ return (s.fatigue||0)>80; });
+  if(tired&&chance(0.05)){ g._rv=1; addRev(g,2,pick(RT_TIRED),'tired'); }
+  else if(w>pt*0.7&&chance(0.12)){ g._rv=1; addRev(g,3,pick(RT_LONG),'long'); }
+  else if(w<pt*0.2&&chance(0.015)){ g._rv=1; addRev(g,5,pick(RT_FAST),'fast'); } } }catch(e){} return r; };
+/* случайных отзывов вдвое меньше: теперь их пишут реальные гости */
+var _rv=reviewTick; reviewTick=function(){ if(on()&&chance(0.5)) return; return _rv.apply(this,arguments); };
+
+/* ---------- 3. рынок поставщиков: цены скачут по неделям ---------- */
+var WHY_UP={beans:'засуха в Бразилии',milk:'коровы ушли в декрет всем стадом',cups:'завод стаканов закрыли на проверку',syrup:'на сахар ввели пошлину',tea:'в Китае сезон дождей',matcha:'японцы распробовали матчу сами',hoz:'химия подорожала вместе со всем',desserts:'кондитер уволился и забрал рецепты',food:'овощебаза сгорела, говорят, сама',sandwiches:'хлебозавод бастует',pastry:'масло подорожало на треть'};
+var WHY_DN={beans:'у обжарщика перепроизводство',milk:'молочный завод распродаёт излишки',cups:'склад стаканов затопило, но стаканы целы',syrup:'сироп «как у всех» со скидкой',tea:'чай с прошлого года, но нормальный',matcha:'матча вышла из моды',hoz:'акция «три по цене двух»',desserts:'кондитер влюбился и печёт с запасом',food:'урожай в этом году огромный',sandwiches:'хлебозавод запустил вторую линию',pastry:'масло нашлось на складе'};
+function market(){ var wk=weekKey(); if(market.wk===wk) return market.m; var m={}; Object.keys(STOCK).forEach(function(k){ m[k]=0.92+0.22*hsh(wk+k); });
+  var keys=['beans','milk','cups','syrup','tea','desserts','pastry'].filter(function(k){ return STOCK[k]; });
+  var up=keys[Math.floor(hsh(wk+'up')*keys.length)], dn=keys[Math.floor(hsh(wk+'dn')*keys.length)]; if(dn===up) dn=keys[(keys.indexOf(up)+3)%keys.length];
+  m[up]=1.45+0.15*hsh(wk+'u2'); m[dn]=0.75; market.wk=wk; market.m=m; market.up=up; market.dn=dn; return m; }
+window.econ3Market=function(){ var m=market(); return {m:m, up:market.up, dn:market.dn}; };
+var PK=null;
+var _sm=supplyMul; supplyMul=function(){ var v=_sm.apply(this,arguments); try{ if(on()&&PK&&STOCK[PK]) v*=market()[PK]; }catch(e){} return v; };
+var _uc=unitCost; unitCost=function(k){ var p=PK; PK=k; try{ return _uc.apply(this,arguments); } finally{ PK=p; } };
+var _os=orderStock; orderStock=function(k){ var p=PK; PK=k; try{ return _os.apply(this,arguments); } finally{ PK=p; } };
+function marketNote(){ try{ if(!on()||!S||HOOK.quiet) return; var wk=weekKey(); if(S.e3wk===wk) return; if(S.level<3) { S.e3wk=wk; return; } if(modals&&modals.length) return; S.e3wk=wk; market();
+  var u=STOCK[market.up], d=STOCK[market.dn], pu=Math.round((market.m[market.up]-1)*100), pd=Math.round((1-market.m[market.dn])*100);
+  queueModal({kind:'note', title:'Цены поставщиков на неделю', text:u.n+' дороже на '+pu+'%: '+WHY_UP[market.up]+'. '+d.n+' дешевле на '+pd+'%: '+WHY_DN[market.dn]+'. Остальное плюс-минус как обычно. Закупайся с умом: склад не резиновый, а молоко скисает.'}); }catch(e){} }
+
+/* ---------- 4. сезоны спроса ---------- */
+function season(){ var d=msk(), mo=d.getUTCMonth(), dd=d.getUTCDate();
+  if(mo===11&&dd>=21) return {id:'ny', m:1.2, t:'Предновогодняя запара', d:'До 31 декабря гостей на 20% больше: все ищут, где погреться между магазинами. Но запомни: после праздников город уедет и отоспится. Отложи денег на январь.'};
+  if(mo===11) return {id:'dec', m:1.1, t:'Декабрь', d:'Гостей на 10% больше: холодно, темно и хочется горячего. Ближе к Новому году будет ещё больше.'};
+  if(mo===0&&dd<=8) return {id:'hol', m:0.72, t:'Новогодние каникулы', d:'Город спит, доедает салаты и смотрит «Иронию судьбы». Гостей почти на треть меньше до 8 января. Аренда и зарплаты — как обычно.'};
+  if(mo===0) return {id:'jan', m:0.85, t:'Январь', d:'Деньги у всех кончились в праздники. Гостей на 15% меньше до конца месяца.'};
+  if(mo===1) return {id:'feb', m:0.93, t:'Февраль', d:'Зима тянется, гостей немного меньше обычного.'};
+  if(mo===8) return {id:'sep', m:1.08, t:'Сентябрь', d:'Все вернулись из отпусков и снова пьют кофе по дороге на работу. Гостей на 8% больше.'};
+  if(mo===4) return {id:'may', m:1.05, t:'Май', d:'Тепло, гуляют, заходят. Гостей на 5% больше.'};
+  return {id:'norm', m:1, t:'', d:''}; }
+window.econ3Season=season;
+var _mm=modMul; modMul=function(k){ var v=_mm.apply(this,arguments); try{ if(on()&&k==='traffic') v*=season().m; }catch(e){} return v; };
+function seasonNote(){ try{ if(!on()||!S||HOOK.quiet) return; var s=season(); if(S.e3sz===s.id) return; if(modals&&modals.length) return; S.e3sz=s.id; if(!s.t) return; queueModal({kind:'note', title:s.t, text:s.d}); }catch(e){} }
+
+/* ---------- 5. содержание улучшений ---------- */
+function upkeepOf(u,L){ if(!(L>0)) return 0; return Math.round(upCost(u,L-1,'main')*0.0004/100)*100; }
+function upkeepDay(){ var t=0; try{ (S.rooms||[]).forEach(function(rm){ UPG.forEach(function(u){ var L=(rm.upg||{})[u.id]||0; if(L>0) t+=Math.round(upCost(u,L-1,rm.id)*0.0004/100)*100; }); }); }catch(e){} return t; }
+window.econ3Upkeep=upkeepDay;
+try{ UPG.forEach(function(u){ var e0=u.eff; u.eff=function(L){ var s=e0.apply(this,arguments); if(on()&&u.id==='machine') s='Напитки быстрее ×'+f2(1+0.06*L)+', износ ниже'; if(on()&&u.id==='register') s=s.replace(/×\d+,\d+/,'×'+f2(1+0.06*L)); try{ if(on()&&L>0){ var c=upkeepOf(u,L); if(c>=100) s+=' · содержание '+fmt(c)+' ₽/день'; } }catch(e){} return s; }; }); }catch(e){}
+
+/* ---------- 6. опытных переманивают (редко) ---------- */
+MODAL15.poach=function(box,m,btn){ var s=S.staff.find(function(x){ return x.id===m.sid; }); if(!s){ box.append(btn('Закрыть',closeModal)); return; }
+  var she=s.sex==='f', add=Math.round(shiftPay(s)*0.2/10)*10;
+  box.append(el('<div class="eyebrow">Кадры</div>')); box.append(el('<h2>'+esc(s.name)+': зовут к конкуренту</h2>'));
+  box.append(el('<p>'+esc(m.rival)+' предлагает '+(she?'ей':'ему')+' на 20% больше. '+esc(s.name)+(she?' честно пришла':' честно пришёл')+' сказать об этом, а не просто '+(she?'исчезла':'исчез')+' после смены. Уже приятно.</p>'));
+  box.append(btn('Поднять зарплату на 20% (+'+fmt(add)+' ₽ за смену)',function(){ s.rateMul=(s.rateMul||1)*1.2; s.mood=Math.min(100,(s.mood||60)+12); closeModal(); toast(s.name+' остаётся. Конкурент в ярости'); save(); }));
+  box.append(btn('Премия сейчас: '+fmt(add*8)+' ₽',function(){ if(!canSpend(add*8)){ toast('Не хватает денег'); return; } spend(add*8,'wages','Премия, чтобы не ушёл к конкуренту'); if(chance(0.7)){ s.mood=Math.min(100,(s.mood||60)+8); closeModal(); toast(s.name+' берёт премию и остаётся. Пока что'); } else { closeModal(); removeStaff(s.id); toast(s.name+(she?' взяла премию и всё равно ушла':' взял премию и всё равно ушёл')+'. Бывает'); } save(); },'ghost'));
+  box.append(btn('Отказать',function(){ closeModal(); if(chance(0.45)){ removeStaff(s.id); toast(s.name+' уходит в «'+m.rival+'». На прощание забирает любимую кружку'); } else { s.mood=Math.max(0,(s.mood||60)-18); toast(s.name+(she?' остаётся, но обиделась':' остаётся, но обиделся')); } save(); },'ghost')); };
+var RIV=['Кофе Хаус Премиум','«Зерно и Пар»','Сетевая «Кофемания у метро»','«Бариста Бро»','Кофейня из соседнего ЖК','«Капучинная №1»'];
+function poachTick(){ try{ if(!on()||!S||HOOK.quiet) return; if(S.level<6) return; if(S.day-(S.e3poach||-99)<10) return; if(!chance(0.08)) return;
+  var c=S.staff.filter(function(s){ return !s.isYou&&!s.legendId&&!s.notice&&(s.rank>=1||s.lvl>=12)&&!(s.promise>S.day); }); if(!c.length) return;
+  var s=pick(c); S.e3poach=S.day; queueModal({kind:'poach', sid:s.id, rival:pick(RIV)}); }catch(e){} }
+
+/* ---------- вечер: содержание, переманивание; заметки при входе ---------- */
+var _cd=closeDay; closeDay=function(){ try{ if(on()&&S&&S.isOpen!==undefined){ var up=upkeepDay(); if(up>0) spend(up,'repairs','Содержание улучшений'); } }catch(e){} var r=_cd.apply(this,arguments); poachTick(); return r; };
+setInterval(function(){ if(typeof S==='undefined'||!S) return; seasonNote(); marketNote(); },7000);
+})();
+(function(){
+function on(){ return !!window.__econ2; }
+var SP={}, RS={};
+function sp(id){ return SP[id]||(SP[id]={}); }
+function rs(room){ return RS[room]||(RS[room]={flow:0, idle:0, rushT:0, said:0, mode:''}); }
+function qLen(room){ try{ return rt(room).queue.filter(function(g){ return g.state!=='leave'; }).length; }catch(e){ return 0; } }
+function bar(room){ try{ return workingStaff(room).filter(function(x){ return x.role==='Бариста'||x.isYou; }).length; }catch(e){ return 1; } }
+var LC={}, inL=false; function loadOf(room){ var c=LC[room], now=Date.now(); if(c&&now-c.t<3000) return c.v; if(inL) return c?c.v:0.5; inL=true; var v=0.5; try{ v=stats(room).load||0; }catch(e){} inL=false; LC[room]={v:v,t:now}; return v; }
+function nominal(s){ return (1+0.06*((s.lvl||1)-1))*(1+0.1*(s.rank||0))*(s.isYou?0.55:1)*0.9; }
+function front(s){ return s.role==='Бариста'||s.role==='Кассир'||s.isYou; }
+/* множители ситуации; parts — для карточки */
+function situ(s,parts){ var m=1, room=s.room||'main', q=qLen(room), b=bar(room), r=rs(room), p=sp(s.id), now=Date.now();
+  function add(v,l){ m*=v; if(parts) parts.push([l,v]); }
+  if(p.stun>now) add(0.25,'переделывает заказ');
+  if(!front(s)) return m;
+  if(q>=5) add(1.15,'Запара');
+  else if(q===0&&loadOf(room)<0.35) add(0.85,'Мало гостей');
+  if(s.role!=='Кассир'){ if(b===1&&q>4) add(0.9,'Один на баре'); else if(b>=2) add(1+0.05*Math.min(2,b-1),'Команда'); }
+  if(r.flow>=10&&s.role!=='Кассир') add(1.1,'в потоке');
+  return m; }
+var _ss=staffSpeed; staffSpeed=function(s){ var v=_ss.apply(this,arguments); if(!on()||!s||inL) return v; try{ v*=situ(s); var fl=nominal(s)*0.5; if(v<fl&&!(sp(s.id).stun>Date.now())) v=fl; }catch(e){} return v; };
+/* скрытый потолок «обслужил много за час» убираем: вместо него видимые причины */
+try{ var _sv=served937; served937=function(room){ return on()?0:_sv.apply(this,arguments); }; }catch(e){}
+
+/* поток и ошибки от усталости */
+var _co=completeOrder; completeOrder=function(id,g){ var r=_co.apply(this,arguments); try{ if(on()){ var R=rs(id); R.flow++; R.idle=0;
+  if(R.flow===10) say(id,['Я в потоке, не трогайте','Пошло-поехало','Руки сами делают'],null);
+  var tired=workingStaff(id).filter(function(x){ return x.role==='Бариста'&&!x.isYou&&(x.fatigue||0)>80; });
+  if(tired.length&&chance(0.08)){ var t=pick(tired); sp(t.id).stun=Date.now()+4000; R.flow=0; say(id,['Перепутал заказ, переделываю','Ой. Это был не раф','Так, ещё раз, медленно'],t); } } }catch(e){} return r; };
+var _gl=guestLeaves; guestLeaves=function(id,g,why){ var r=_gl.apply(this,arguments); try{ if(on()&&why) rs(id).flow=0; }catch(e){} return r; };
+
+/* реплики над головой */
+function say(room,lines,s){ try{ var R=RT[room]; if(!R) return; if(room!==S.active) return; if(!s){ var ws=workingStaff(room).filter(function(x){ return !x.isYou&&front(x); }); s=pick(ws); } if(!s||!R.staff[s.id]) return;
+  var t=pick(lines); if(s.sex==='f') t=t.replace('Перепутал','Перепутала').replace('один','одна').replace('выжат','выжата'); bubble2(0,0,t,2800,R.staff[s.id]); }catch(e){} }
+
+/* такт: запара утомляет, после неё — отходняк; скука; поток сбрасывается простоем */
+setInterval(function(){ try{ if(!on()||!S||!isWorking()||document.hidden||window.BrewCrewFreeze?.blocked()) return; (S.rooms||[]).forEach(function(rm){ var id=rm.id, q=qLen(id), R=rs(id), b=bar(id), now=Date.now();
+  var ws=workingStaff(id).filter(function(x){ return !x.isYou&&front(x); });
+  if(q===0){ R.idle++; if(R.idle>20) R.flow=0; }
+  if(q>=5){ R.rushT++; var per=(b===1?0.022:0.012); ws.forEach(function(x){ x.fatigue=Math.min(100,(x.fatigue||0)+per); });
+    if(R.mode!=='rush'&&now-R.said>25000){ R.mode='rush'; R.said=now; say(id,b===1?['Я тут один вообще-то','Кто-нибудь, помогите!','Мне нужно ещё две руки']:['Погнали!','Запара, народ, собрались','Работаем, работаем']); } }
+  else if(q<2){ if(R.rushT>=40){ var tired=ws.find(function(x){return x.fatigue>=60;}); if(tired){ R.mode='crash'; R.said=now; say(id,['Всё, я выжат','Можно я тут полежу?','Это что сейчас было?'],tired); } }
+    R.rushT=0;
+    if(q===0&&loadOf(id)<0.35&&R.mode!=='bored'&&now-R.said>60000&&chance(0.3)){ R.mode='bored'; R.said=now; say(id,['Скорей бы кто-нибудь пришёл','Протру стойку в пятый раз','Может, я домой?']); } }
+  }); }catch(e){} },1000);
+
+/* карточка: разбор скорости и перерыв */
+function parts(s){ var P=[], f=s.fatigue||0;
+  if(f>50){ var vf=(1-(f-50)*0.006)*(1-0.2*Math.min(1,(f-50)/50)); P.push(['усталость',vf]); }
+  var vm=(0.6+(s.mood||0)*0.005); if(Math.abs(vm-1)>=0.03) P.push(['настроение',vm]);
+  try{ if(inFight(s.id)) P.push(['ссорится',0.85]); }catch(e){}
+  try{ if(s.role==='Бариста'){ var d=dishSlow(s.room||'main'); if(d<1) P.push(['нет чистой посуды',d]); } }catch(e){}
+  situ(s,P); return P; }
+function pct(v){ var n=Math.round((v-1)*100); return (n>0?'+':'−')+Math.abs(n)+'%'; }
+var _sm=staffModal; staffModal=function(box,m,btn){ _sm.apply(this,arguments); try{ if(!on()) return; var s=S.staff.find(function(x){ return x.id===m.sid; }); if(!s) return;
+  const factors=parts(s), total=Math.round(factors.reduce((value,[,multiplier])=>value*multiplier,1)*100);
+  const visible=factors.filter(([,multiplier])=>Math.abs(multiplier-1)>=0.03);
+  const row=el(`<div class="staff-setting staff-pace"><div class="staff-setting-main"><span>Темп</span><b>${total}%</b></div></div>`);
+  if(visible.length){
+    const tags=el('<div class="staff-pace-tags"></div>');
+    for(const [label,multiplier] of visible) tags.append(el(`<span class="${multiplier<1?'down':'up'}">${esc(label)} ${pct(multiplier)}</span>`));
+    row.append(tags);
+  }
+  (box.querySelector('.staff-settings')||box.querySelector('.acts'))?.before(row);
+}catch(e){ console.error(e); } };
+})();
+(function(){
+function on(){ return !!window.__econ2; }
+function B(){ if(!S.bf){ var st=0; try{ S.staff.forEach(function(x){ if(!x.isYou) st+=Math.round(shiftPay(x)/100)*100; }); }catch(e){} S.bf={fund:st, pct:5, debt:0}; } return S.bf; }
+try{ CARRY_KEYS.push('bf'); }catch(e){}
+function he2(s,m,f){ return s.sex==='f'?f:m; }
+function crewOn(room){ const now=Date.now(),a=absNow(); return S.staff.filter(x=>!x.isYou&&(!room||x.room===room)&&staffPresent(x,x.room,now,a)); }
+function crewAll(){ return S.staff.filter(function(x){ return !x.isYou; }); }
+
+/* ---------- заслуги: запара, поток, хороший отзыв ---------- */
+function merit(s,why){ s.merit={until:absNow()+180, why:why}; }
+function hasMerit(s){ return s.merit&&s.merit.until>absNow(); }
+var FL={}, RU={}, lastRev=null;
+var _co=completeOrder; completeOrder=function(id){ var r=_co.apply(this,arguments); try{ if(on()){ FL[id]=(FL[id]||0)+1; if(FL[id]===10) crewOn(id).forEach(function(x){ if(x.role==='Бариста'||x.role==='Кассир') merit(x,'держал'+(x.sex==='f'?'а':'')+' поток'); }); } }catch(e){} return r; };
+var _gl=guestLeaves; guestLeaves=function(id,g,why){ var r=_gl.apply(this,arguments); try{ if(why) FL[id]=0; }catch(e){} return r; };
+setInterval(function(){ try{ if(!on()||!S||!S.isOpen) return; (S.rooms||[]).forEach(function(rm){ var q=rt(rm.id).queue.length; if(q>=5) RU[rm.id]=(RU[rm.id]||0)+2; else { if((RU[rm.id]||0)>=40) crewOn(rm.id).forEach(function(x){ merit(x,'вытащил'+(x.sex==='f'?'а':'')+' запару'); }); RU[rm.id]=0; } });
+  var top=(S.reviews||[])[0]; if(top&&top!==lastRev){ if(lastRev&&top.stars===5&&top.day===S.day){ var c=crewOn('main').filter(function(x){ return x.role==='Бариста'; }); if(c.length) merit(pick(c),'похвалили в отзыве'); } lastRev=top; } }catch(e){} },2000);
+
+/* ---------- премия ---------- */
+function weekCount(s){ s.bfLog=(s.bfLog||[]).filter(function(d){ return S.day-d<7; }); return s.bfLog.length; }
+function bonusK(s){ var n=weekCount(s), k=[1,0.62,0.3][Math.min(2,n)]||0.3; if(!n&&s.bfLast!=null&&S.day-s.bfLast>=10) k=1.25; if(hasMerit(s)) k*=1.3; return k; }
+function bonusHintN(s){ var n=weekCount(s), m=hasMerit(s), k=bonusK(s), v=Math.round(40*k);
+  var t=(m?'За дело: '+s.merit.why+'. ':'Просто так: остальные на смене обидятся. ')+'Настроение +'+v; if(n===1) t+=' (вторая за неделю — слабее)'; if(n>=2) t+=' (уже привык'+(s.sex==='f'?'ла':'')+')'; if(!n&&s.bfLast!=null&&S.day-s.bfLast>=10) t+=' (неожиданно — сильнее)'; return t; }
+function applyBonus(s){ var k=bonusK(s), m=hasMerit(s);
+  s.mood=clamp(s.mood+40*k,0,100); s.pat=clamp((s.pat==null?100:s.pat)+30*k,0,100); s.fatigue=clamp(s.fatigue-20*Math.min(1,k),0,100);
+  if(k>=0.6){ s.boostUntil=Date.now()+8*60000*Math.min(1,k); s.boostMul=1.2; }
+  s.bfLog=(s.bfLog||[]); s.bfLog.push(S.day); s.bfLast=S.day; S.c.lastBonusDay=S.day; try{ meter('soul',0.5*k); }catch(e){}
+  if(s.promise&&s.promiseKind==='raise'){ s.promise=0; s.promiseKind=null; }
+  var out=s.name+(s.sex==='f'?' довольна':' доволен');
+  if(!m){ var peers=crewOn(s.room).filter(function(x){ return x!==s; }); peers.forEach(function(p){ p.mood=clamp(p.mood-3,0,100); }); if(peers.length) out+='. '+pick(peers).name+': «А мне почему нет?»'; }
+  else { s.merit=null; out+='. Все понимают, за что'; }
+  return out; }
+function fromFund(s,v){ var b=B(); if(b.fund<v||S.money<v) return; b.fund-=v; spend(v,'wages','Премия из фонда: '+s.name); toast(applyBonus(s)); save(); }
+function fromPocket(s,v){ var b=B(); b.debt+=Math.round(v*1.1/100)*100; toast(applyBonus(s)+'. Из своих: долг хозяину '+fmt(b.debt)+' ₽'); save(); }
+
+/* ---------- мотивация без денег ---------- */
+function lunchStock(){ return ['food','desserts'].find(k=>stockQty(k)>=1); }
+function lunch(s){
+  if(s.lunchDay===S.day||!isWorking()||!staffOnDuty(s)) return;
+  const meal = lunchStock();
+  if(meal) takeStock({[meal]:1});
+  else if(S.money>=600) spend(600,'other','Обед сотруднику: '+s.name);
+  else return;
+  s.lunchDay=S.day; s.mood=clamp(s.mood+12,0,100); s.fatigue=clamp(s.fatigue-12,0,100); toast(s.name+' пообедал'+(s.sex==='f'?'а':'')+' за счёт заведения'); save();
+}
+function dayOff(s){ s.tmrOff=S.day+1; toast(s.name+' завтра отдыхает. '+(s.sex==='f'?'Обрадовалась':'Обрадовался')); s.mood=clamp(s.mood+5,0,100); save(); }
+function star(s){ B().starDay=S.day; B().star=s.id; s.mood=clamp(s.mood+20,0,100); s.starN=(s.starN||0)+1; crewAll().forEach(function(x){ if(x!==s) x.mood=clamp(x.mood+2,0,100); }); toast(s.name+' — сотрудник недели. Фото на стене, остальные хотят следующую'); save(); }
+
+window.BF={acts:function(s,act,bonus){ var b=B();
+  if(b.fund>=bonus) act('Премия '+fmt(bonus)+' ₽ из фонда', bonusHintN(s), function(){ fromFund(s,bonus); }, 'ghost', S.money<bonus);
+  else act('Премия: касса не позволяет', 'В фонде '+fmt(b.fund)+' ₽ из '+fmt(bonus)+'. Можно из своих — в долг под 10%', function(){ fromPocket(s,bonus); }, 'ghost', b.debt>=bonus*3);
+  const fed = s.lunchDay===S.day, onShift = isWorking()&&staffOnDuty(s), hasMeal = !!lunchStock();
+  const mealInfo = fed?'Сегодня уже обедал'+(s.sex==='f'?'а':''):!onShift?'Доступно во время смены':
+    (hasMeal?'Со склада':'600 ₽ из кассы')+' · усталость −12 · настроение +12';
+  act('Обед за счёт заведения',mealInfo,()=>lunch(s),'ghost',fed||!onShift||(!hasMeal&&S.money<600));
+  var same=crewAll().filter(function(x){ return x.role===s.role; }).length;
+  act('Отгул завтра', s.tmrOff===S.day+1?'Уже отпущен'+(s.sex==='f'?'а':''):(same<2?'Некому подменить':'Завтра без смены: усталость −40, настроение +15'), function(){ dayOff(s); }, 'ghost', s.tmrOff===S.day+1||same<2);
+  var sd=b.starDay!=null&&S.day-b.starDay<7;
+  act('Сотрудник недели', sd?'Через '+(7-(S.day-b.starDay))+' дн.':'Бесплатно: настроение +20, остальные стараются', function(){ star(s); }, 'ghost', sd); }};
+
+/* Фонд в панели настроек сотрудника. */
+var _sm=staffModal; staffModal=function(box,m,btn){
+  _sm.apply(this,arguments);
+  const s=S.staff.find(x=>x.id===m.sid), settings=box.querySelector('.staff-settings')||box.querySelector('.acts');
+  if(!on()||!s||s.isYou||!settings) return;
+  const b=B(), rates=[0,5,10,15];
+  const row=el(`<div class="staff-setting"><div class="staff-setting-main"><span>Фонд премий <b>${fmt(b.fund)} ₽</b></span></div></div>`);
+  const rate=btn(b.pct+'%',()=>{
+    b.pct=rates[(rates.indexOf(b.pct)+1)%rates.length];
+    updateRate();
+    save();
+  },'ghost staff-rate');
+  const updateRate=()=>{
+    rate.textContent=b.pct+'%';
+    rate.setAttribute('aria-label','Отчисления в фонд '+b.pct+'%. Нажми, чтобы изменить');
+  };
+  updateRate();
+  row.firstElementChild.append(rate);
+  if(b.debt) row.append(el(`<div class="staff-setting-note">Долг ${fmt(b.debt)} ₽</div>`));
+  if(b.plan) row.append(el(`<div class="staff-setting-note">План ${fmt(b.plan.rev)} / ${fmt(b.plan.target)} ₽${b.plan.promised?' · премия обещана':''}</div>`));
+  if(s.id===b.star&&b.starDay!=null&&S.day-b.starDay<7) row.append(el('<div class="staff-setting-note">Сотрудник недели</div>'));
+  const shift=settings.querySelector('select')?.closest('.staff-setting');
+  settings.before(row);
+};
+
+/* ---------- план недели ---------- */
+MODAL15.bfplan=function(box,m,btn){ var p=B().plan; box.append(el('<div class="eyebrow">План на неделю</div>')); box.append(el('<h2>Цель: '+fmt(p.target)+' ₽ выручки</h2>'));
+  box.append(el('<p>Это на 10% больше, чем на прошлой неделе. Выполните — команда получит премию из фонда. Можно пообещать заранее: так все стараются сильнее, но если не выйдет, обида тоже сильнее.</p>'));
+  box.append(btn('Пообещать премию за план',function(){ p.promised=true; crewAll().forEach(function(x){ x.mood=clamp(x.mood+5,0,100); }); closeModal(); toast('Команда загорелась. Теперь не подведи'); save(); }));
+  box.append(btn('Без обещаний',function(){ closeModal(); },'ghost')); };
+function weekStart(){ var b=B(), wk=Math.floor(S.day/7); if(b.plan&&b.plan.wk===wk) return; if(S.level<4||crewAll().length<2){ b.plan=null; return; }
+  var h=(S.fin.hist||[]).slice(0,7), rev=h.reduce(function(a,f){ return a+(f.rev||0); },0); if(h.length<5||rev<=0){ b.plan=null; return; }
+  b.plan={wk:wk, target:Math.round(rev*1.1/1000)*1000, rev:0, promised:false}; if(!HOOK.quiet) queueModal({kind:'bfplan'}); }
+function weekEnd(){ var b=B(), p=b.plan; if(!p) return; var cs=crewAll();
+  if(p.rev>=p.target){ var cost=cs.reduce(function(a,x){ return a+Math.round(shiftPay(x)/100)*100; },0), paid=b.fund>=cost&&S.money>=cost;
+    if(paid){ b.fund-=cost; spend(cost,'wages','Премия команде за план недели'); cs.forEach(function(x){ x.mood=clamp(x.mood+(p.promised?35:25),0,100); x.bfLog=(x.bfLog||[]); x.bfLog.push(S.day); x.bfLast=S.day; }); if(!HOOK.quiet) queueModal({kind:'note', title:'План недели выполнен', text:'Выручка '+fmt(p.rev)+' ₽ при плане '+fmt(p.target)+'. Из фонда выдано '+fmt(cost)+' ₽ премий всей команде. Все довольны'+(p.promised?', а обещание выполнено — вдвойне.':'.')}); }
+    else { cs.forEach(function(x){ x.mood=clamp(x.mood+(p.promised?-12:5),0,100); }); if(!HOOK.quiet) queueModal({kind:'note', title:'План выполнен, а денег нет', text:'Выручка '+fmt(p.rev)+' ₽ при плане '+fmt(p.target)+'. Но в фонде всего '+fmt(b.fund)+' ₽, на премии всем нужно '+fmt(cost)+'. '+(p.promised?'Обещал — не дал. Команда запомнит.':'Команда довольна планом, но ждала большего.')}); } }
+  else { cs.forEach(function(x){ x.mood=clamp(x.mood-(p.promised?15:3),0,100); }); if(!HOOK.quiet&&p.promised) queueModal({kind:'note', title:'План недели не выполнен', text:'Выручка '+fmt(p.rev)+' ₽ при плане '+fmt(p.target)+'. Обещанной премии не будет, и все расстроились сильнее, чем если бы ничего не обещал.'}); }
+  b.plan=null; }
+
+/* ---------- вечер: фонд, долг, отгулы, план ---------- */
+var _cd=closeDay; closeDay=function(){ var wk0=Math.floor(S.day/7); var r=_cd.apply(this,arguments); try{ if(!on()) return r; var b=B(), f=(S.fin.hist||[])[0];
+  if(f){ var p=opProfit(f); if(p>0&&b.pct>0){ var add=Math.round(p*b.pct/100/100)*100; if(b.debt>0){ var rep=Math.min(b.debt,add); b.debt-=rep; add-=rep; } b.fund+=add; }
+    if(b.plan) b.plan.rev+=(f.rev||0); }
+  S.staff.forEach(function(x){ if(x.tmrOff===S.day){ x.today='off'; x.fatigue=clamp(x.fatigue-40,0,100); x.mood=clamp(x.mood+15,0,100); } });
+  if(Math.floor(S.day/7)!==wk0){ weekEnd(); weekStart(); } else if(!b.plan) weekStart(); }catch(e){} return r; };
+})();
+/* ================= 27.11: собеседование 2.0 — сам выбираешь вопросы, тестовое задание, неожиданности по ходу ================= */
+(function(){
+/* вопрос: n — обычные ответы, остальное — ответы, которые выдают странность */
+var IQ=[
+ {q:'Почему ушёл с прошлой работы?', n:['Закрылась кофейня. Хорошая была','Переехал. Ездить было по два часа','Хотелось расти, а там некуда'], late:'Там слишком рано открывались. В восемь, представляете?', drinker:'По понедельникам у меня... сложно', lover:'Сложно работать, когда расстаёшься с администратором', blogger:'Меня уволили за видео про начальника. Оно набрало 400 тысяч', thief:'Там странно считали десерты. Всегда не сходилось'},
+ {q:'Во сколько тебе удобно приходить?', n:['Как скажете. Могу к открытию','К восьми нормально, я жаворонок','Мне без разницы, главное график заранее'], late:'К открытию. Плюс-минус полтора часа', sleepy:'А можно к обеду? Утром я не человек', workaholic:'Я могу вообще не уходить. У меня раскладушка в машине'},
+ {q:'Как отдыхаешь после смены?', n:['Сплю. Иногда кино','Гуляю с собакой','Хожу в зал, чтобы спина не болела'], drinker:'С ребятами. В баре. Каждый день, но культурно', workaholic:'Отдыхаю? Это когда моешь питчеры дома?', blogger:'Монтирую. У меня по три ролика в день', smoker:'Выхожу покурить. Потом ещё раз'},
+ {q:'Гость говорит, что латте горький. Что сделаешь?', n:['Извинюсь и переделаю','Уточню, что не так, и предложу другой','Переделаю мягче и угощу печеньем'], bore:'Объясню ему про экстракцию. С графиками', talker:'Сяду рядом, поговорим. Может, у него день горький, а не латте', philo:'Скажу, что вся жизнь немного горчит', genius:'Скажу, что он не готов к этому латте. Пока'},
+ {q:'Сколько перерывов тебе нужно за смену?', n:['Один на обед, и хватит','Как положено по закону','Если запары нет, то один-два'], smoker:'Каждые сорок минут. Но по пять минут! Почти', sleepy:'Один. Часа на два. Можно лёжа?', workaholic:'Перерыв это для слабых'},
+ {q:'Чем займёшься, когда в зале пусто?', n:['Протру всё, проверю склад','Подготовлю заготовки','Почищу машину, она это любит'], blogger:'Сниму эстетичный ролик. Пустой зал сейчас в тренде', talker:'Пойду на улицу, позову людей. Поболтаю', thief:'Проверю витрину с десертами. Очень внимательно', sleepy:'Закрою глаза на минутку. Чисто моргнуть'},
+ {q:'Как относишься к служебным романам?', n:['Работа отдельно, личное отдельно','Не моё, я тут кофе варить','Если не мешает работе, то всё равно'], lover:'Положительно. Кстати, кто у вас на кассе работает?', philo:'Любовь, как и кофе, лучше в моменте'},
+ {q:'Какой твой любимый десерт на витрине?', n:['Я не по сладкому','Чизкейк, но я не ем на работе','Не знаю, ещё не пробовал'], thief:'Все. Я их знаю наизусть. По весу'},
+ {q:'Опиши себя одним словом', n:['Надёжный','Спокойный','Быстрый'], philo:'Одним словом нельзя описать то, что ещё не закончилось', genius:'Гений. Это не хвастовство, а диагноз', bore:'Пунктуальный. И точный. И правильный. Это три слова, извините', workaholic:'Работа'},
+ {q:'Что у тебя сейчас открыто в телефоне?', n:['Карты, как к вам доехать','Чат с мамой','Ничего, он сел'], blogger:'Прямой эфир. Скажите «привет» подписчикам', lover:'Сайт знакомств. Но это для друга'},
+ {q:'Какой у тебя идеальный понедельник?', n:['Обычный рабочий','Без запары с утра','С хорошими гостями'], drinker:'Когда я на нём не работаю', sleepy:'Это тот, который я проспал', late:'Тот, что начинается в одиннадцать'},
+ {q:'Расскажи о самом сложном госте', n:['Мужчина, который хотел капучино без пенки и с пенкой. Справились','Девушка, которая плакала над раф. Мы поговорили','Ребёнок, который заказал эспрессо. Мама разрешила'], talker:'О, сейчас! Это займёт минут сорок, вы не спешите?', genius:'Сложных гостей нет. Есть непонятые мной гости. Ой, наоборот', bore:'Гость, который не знал, что такое степень обжарки. Я его научил. Он плакал'}
+];
+var TEST={
+ 'Бариста':['Сварить эспрессо при тебе',['Шот вытек за четыре секунды. Это чай','Нормальный эспрессо. Можно пить','Ровный шот, плотная крема. Знает, что делает','Сделал так, что ты захотел остаться на смену сам','Ты не знал, что эспрессо может так пахнуть']],
+ 'Кассир':['Посчитать сдачу с пяти тысяч за 3 270',['Дал сдачу 2 830. Потом 1 730. Потом заплакал','Посчитал, но медленно и на калькуляторе','Посчитал в уме за секунду','Посчитал и параллельно продал тебе десерт','Посчитал, продал десерт и оформил карту лояльности']],
+ 'Официант':['Пронести поднос с шестью стаканами через зал',['Не донёс до первого стола','Донёс четыре из шести','Донёс все, не пролил','Донёс все и улыбался','Донёс, развернулся и рассказал про блюдо дня']],
+ 'Повар':['Приготовить сырники',['Сырники стали одним большим сырником','Съедобно. Чуть подгорели','Ровные, румяные, как у бабушки','Ровные, румяные, и с соусом, которого нет в меню','Ты съел четыре и попросил рецепт']],
+ 'Мойщица':['Отмыть питчер после рафа',['Помыл. Теперь он пахнет рафом сильнее','Отмыл, но долго','Отмыл быстро и чисто','Отмыл питчер и заодно раковину','Отмыла так, что в питчере видно будущее']]
+};
+var EV=[
+ {t:'Звонит мама кандидата. Он берёт трубку: «Да, мам. Нет, мам. Я на собеседовании. Да, поел».', o:null},
+ {t:'В дверь заглядывает мама кандидата: «Он у меня очень хороший!» И уходит.', o:null},
+ {t:'Кандидат кладёт на стол коробку конфет «просто так».', o:[['Взять конфеты','Взяли. Конфеты вкусные. Кандидат доволен',function(c){ c.ivMood=1; }],['Вернуть','Вернули. Кандидат смутился, но зауважал',function(c){}]]},
+ {t:'«А у вас кофе для сотрудников бесплатный?»', o:[['Да, конечно','Кандидат заметно оживился',function(c){ c.ivMood=1; }],['Нет','«Понятно». Кандидат посмотрел на дверь',function(c){ if(chance(0.3)) c.ivLeft='Кандидат вспомнил, что у него утюг. Ушёл'; }]]},
+ {t:'«Я хочу на двадцать процентов больше, чем в объявлении».', o:[['Пообещать премию при найме, 5 000 ₽','Договорились. Кандидат готов выкладываться',function(c){ c.ivBonus=5000; }],['Отказать','Кандидат вздохнул',function(c){ if(chance(0.35)) c.ivLeft='Кандидат сказал «я подумаю» и ушёл думать навсегда'; }]]},
+ {t:'Звонит бывший начальник кандидата. Ты на громкой связи.', o:[['Спросить про кандидата','',function(c){ c.ivTold=1; }],['Сбросить','Сбросили. Кандидат выдохнул',function(c){}]]},
+ {t:'Кандидат пришёл с собакой. Собака сразу легла под стол и уснула.', o:null},
+ {t:'Кандидат спрашивает, можно ли ему работать в наушниках. «Я так лучше слышу гостей».', o:null}
+];
+var BOSS={none:'Хороший. Жалко, что ушёл', genius:'Гений. Но раз в неделю уходит обиженным. Мы его так и звали: «Гений, вернись»', late:'Если он придёт до обеда, это праздник', talker:'Он у нас очередь разговорами держал. Гости не уходили, но и не покупали', thief:'Десерты при нём уходили. Не через кассу', smoker:'Он курит больше, чем работает', sleepy:'Будите его, если что. Он не обижается', blogger:'Он нас прославил. И опозорил. Одним видео', bore:'Это тот, что учил гостей пить кофе? Удачи вам', drinker:'Понедельник у него выходной. Неофициальный', philo:'Мы до сих пор думаем над его фразой про капучино', workaholic:'Он у нас ночевал. Буквально', lover:'Он женился на нашем администраторе. Потом развёлся. Потом на кассире'};
+function iq(x,c){ var t=x[c.quirk]; return t?{a:t,catch:true}:{a:pick(x.n),catch:false}; }
+var _qm=queueModal; queueModal=function(m,front){ if(m&&m.kind==='interview'){ var c=(S.cands||[]).find(function(x){ return x.id===m.cid; }); if(c&&!c.iv2done&&!c.interviewed){ return _qm.call(this,{kind:'iv2', cid:m.cid},front); } } return _qm.apply(this,arguments); };
+MODAL15.iv2=function(box,m,btn){ var c=(S.cands||[]).find(function(x){ return x.id===m.cid; }); if(!c){ setTimeout(closeModal,0); return; }
+  var st=m.st||(m.st={pool:IQ.slice().sort(function(){ return Math.random()-0.5; }).slice(0,5), asked:[], left:3, test:false, ev:chance(0.45)?pick(EV):null, evDone:false, caught:false, log:[]});
+  box.append(el('<div class="row"><div class="spr" style="'+sprStyle(staffSpr(c),60)+'"></div><div><div class="eyebrow">Собеседование · '+esc(c.role)+'</div><h2>'+esc(c.name)+'</h2><div class="d">'+(st.test?'Уровень '+c.lvl+', проверено':'Говорит, что уровень '+c.lvl)+'</div></div></div>'));
+  var qd=el('<div class="qa"></div>'); box.appendChild(qd);
+  st.log.forEach(function(l){ qd.appendChild(el('<div class="'+l[0]+'">'+esc(l[1])+'</div>')); });
+  function redraw(){ closeModal(); queueModal(m,true); }
+  if(c.ivLeft){ box.append(el('<div class="verdict">'+esc(c.ivLeft)+'</div>')); box.append(btn('Ну и ладно',function(){ S.cands=S.cands.filter(function(x){ return x!==c; }); closeModal(); save(); try{ renderPanel(); }catch(e){} })); return; }
+  /* неожиданность после первого вопроса */
+  if(st.ev&&!st.evDone&&st.asked.length>=1){ var e=st.ev; box.append(el('<div class="verdict">'+esc(e.t)+'</div>'));
+    if(!e.o){ st.evDone=true; st.log.push(['a',e.t]); box.append(btn('Продолжить',redraw)); return; }
+    e.o.forEach(function(o,i){ box.append(btn(o[0],function(){ o[2](c); st.evDone=true; st.log.push(['q',e.t]); var txt=o[1]; if(c.ivTold){ txt='Бывший начальник: «'+BOSS[c.quirk]+'»'; st.caught=true; c.ivTold=0; } if(txt) st.log.push(['a',txt]); redraw(); }, i?'ghost':'')); }); return; }
+  if(st.left>0){ box.append(el('<div class="d" style="margin:8px 0 4px">Осталось вопросов: '+st.left+'</div>'));
+    st.pool.forEach(function(x){ if(st.asked.indexOf(x)>=0) return; box.append(btn(x.q,function(){ var r=iq(x,c); st.asked.push(x); st.left--; if(r.catch) st.caught=true; st.log.push(['q',x.q]); st.log.push(['a','— '+r.a]); try{ sfx('tap'); }catch(e){} redraw(); },'ghost')); });
+    var T=TEST[c.role]; if(T&&!st.test) box.append(btn('Тестовое задание: '+T[0].toLowerCase(),function(){ st.test=true; st.left--; var real=c.realLvl||c.lvl; var res=T[1][Math.max(0,Math.min(4,real-1))]; st.log.push(['q','Тестовое задание']); st.log.push(['a',res]); if(c.claim){ c.ivSaid=c.lvl; c.lvl=real; c.claim=false; } c.interviewed=true; redraw(); },'ghost'));
+    box.append(btn('Хватит, решаю',function(){ st.left=0; redraw(); }));
+    return; }
+  /* итог */
+  c.iv2done=true; if(st.caught||c.quirk==='none'&&st.asked.length>=2) c.ivQ=1;
+  var v=[];
+  if(st.caught) v.push(c.quirk!=='none'?'Похоже: <b>'+esc(qN(c))+'</b>. '+esc(QUIRKS[c.quirk].d):'Нормальный человек.');
+  else if(c.quirk==='none'&&st.asked.length>=2) v.push('Ничего странного не заметил. Похоже, нормальный человек.');
+  else v.push('Характер так и не понял. Вопросы были не те.');
+  if(st.test) v.push(c.ivSaid&&c.ivSaid!==c.lvl?'Говорил'+he(c,'','а')+', что уровень '+c.ivSaid+'. На деле <b>'+c.lvl+'</b>.':'Уровень '+c.lvl+' подтвердился.');
+  else v.push('Уровень не проверял. Остаётся верить на слово.');
+  if(c.ivBonus) v.push('Обещана премия при найме: '+fmt(c.ivBonus)+' ₽.');
+  box.append(el('<div class="verdict">'+v.join('<br>')+'</div>'));
+  var list=staffIn(S.active), full=list.filter(function(s){ return s.role===c.role&&s.today!=='sub'&&!s.isYou; }).length>=staffCap(c.role);
+  function take(grey){ if(full){ toast('Мест на эту роль нет'); return; } var cost=c.ivBonus||0; if(S.money<cost){ toast('Не хватает денег на премию'); return; } closeModal(); doHire(c,S.active,grey?'grey':'white',cost); if(c.ivMood){ try{ c.mood=Math.min(100,(c.mood||60)+15); }catch(e){} } try{ renderPanel(); }catch(e){} }
+  if(!full){ box.append(btn('Принять',function(){ take(false); }), btn('В серую',function(){ take(true); },'ghost')); }
+  box.append(btn('Отказать',function(){ S.cands=S.cands.filter(function(x){ return x!==c; }); closeModal(); save(); try{ renderPanel(); }catch(e){} },'ghost'), btn('Подумать',function(){ closeModal(); save(); try{ renderPanel(); }catch(e){} },'ghost'));
+  save(); };
 })();
 
 /* ---------- запуск: в самом конце, когда всё объявлено ---------- */
