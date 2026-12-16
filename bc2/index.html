@@ -1616,10 +1616,10 @@ function closeDay(){
     if(s.isYou) continue;
     if(s.notice && s.notice <= S.day){ removeStaff(s.id); S.c.quits++; HOOK.toast(s.name+' '+he(s,'отработал и ушёл','отработала и ушла')); continue; }
     if(s.promise && s.promise < S.day && s.rank < s.promiseRank){ HOOK.event('promise_broken', {sid:s.id}); s.promise = 0; continue; }
-    const stv = staffState(s); let p = 0; s._unpaid = unpaid; // bc2: уход только через обиду и признаки
-    if(s.legendId) p *= 0.4;
-    if(!s.notice && chance(p)){
-      const why = unpaid ? 'money' : s.fatigue>75 ? 'burn' : s.mood<35 ? pick(['money','burn','conflict']) : pick(['life','odd','money','odd']);
+    s._unpaid = unpaid;
+    const p = staffQuitRisk(s,unpaid);
+    if(!s.notice && !staffHasDecision(s) && chance(p)){
+      const why = unpaid ? 'money' : s.fatigue>75 ? 'burn' : s.mood<35 ? pick(['money','burn','conflict']) : pick(['life','poach','money','odd']);
       HOOK.event('quit', {sid:s.id, why, reason:pick(QUIT_REASONS[why])});
     }
   }
@@ -2270,7 +2270,7 @@ function advanceGameMinutes(n){
 }
 function hourly(){
   deliver();
-  kitchenTick(); rushTick(); reviewTick(); autoOrder();
+  kitchenTick(); rushTick(); reviewTick(); autoOrder(); staffRequestsTick();
   if(S.isOpen && EV.toaster && EV.toaster.cond(S) && chance(0.012) && !S.incidents.some(i=>i.id==='toaster')) HOOK.event('toaster', {});
   if(S.isOpen && dirtLevel('main') > 0.55 && chance(0.04*dirtLevel('main'))) S.pending.push({at:absNow()+RI(10,60), ev:'inspect_san'});
   if(S.delivery && S.delivery.on) deliveryRate((4.6 - S.delivery.rating)*0.02);
@@ -2467,9 +2467,21 @@ function supplier(){ return SUPPLIERS[S.supplier] || SUPPLIERS.normal; }
 /* ---------- состояние сотрудника: одна шкала вместо трёх ---------- */
 function staffState(s){ return clamp(s.mood*0.5 + (100 - s.fatigue)*0.3 + (s.pat==null?100:s.pat)*0.2, 0, 100); }
 function stateLabel(v){ return v>=80 ? 'Огонь' : v>=60 ? 'Нормально' : v>=45 ? 'Устал' : v>=30 ? 'На грани' : 'Пишет заявление'; }
+function staffHasDecision(s){return S.incidents.some(i=>i.sid===s.id&&evDef(i)?.cat==='staff')||S.pending.some(i=>i.data?.sid===s.id&&EV[i.ev]?.cat==='staff');}
+function staffQuitRisk(s,unpaid){const condition=staffState(s);return (.004+.056*clamp((60-condition)/60,0,1)+(unpaid ? .12 : 0))*(s.legendId ? .4 : 1);}
+function staffWishKind(s){const choices=['raise','training','bonus','dayoff'];if(s.fatigue>=50||staffState(s)<60)choices.push('dayoff','dayoff','dayoff');return pick(choices);}
+function staffRequestsTick(){
+ if(!S.isOpen||S.day<3)return;const hour=Math.floor(absNow()/60);S.c=S.c||{};if(S.c.staffRequestHour===hour||S.c.staffRequestDay===S.day)return;S.c.staffRequestHour=hour;
+ if(S.incidents.length>=4)return;
+ for(const s of S.staff){if(s.isYou||s.today!=='work'||s.notice||s.wish||staffHasDecision(s))continue;
+  const tired=clamp((60-staffState(s))/60,0,1),restRisk=.002+.02*tired;
+  if(chance(restRisk)){s.wish={k:'dayoff',by:S.day+3};S.c.staffRequestDay=S.day;HOOK.toast(s.name+' просит выходной. Открой карточку сотрудника.');HOOK.struct();return;}
+  const rivals=S.rivals.filter(r=>r.status==='open');if((s.shifts||0)>=3&&rivals.length&&chance(.0015*(s.legendId ? .4 : 1))){S.c.staffRequestDay=S.day;HOOK.event('poach',{sid:s.id,rid:pick(rivals).id});return;}
+ }
+}
 function staffDayCheck(){
   for(const s of S.staff){
-    if(s.isYou || s.notice) continue;
+    if(s.isYou || s.notice || staffHasDecision(s)) continue;
     const v = staffState(s);
     s.lowDays = v < 32 ? (s.lowDays||0) + 1 : 0;
     if(s.lowDays >= 2 && !S.incidents.some(i=>i.id==='want_quit' && i.sid===s.id) && chance(0.6)){ s.lowDays = 0; HOOK.event('want_quit', {sid:s.id}); }
@@ -2539,7 +2551,7 @@ const WISHES = {
 function wishTick(){
   for(const s of S.staff){ if(s.isYou) continue;
     if(s.wish && s.wish.by < S.day){ s.mood = clamp(s.mood-20,0,100); s.pat = clamp((s.pat||100)-20,0,100); HOOK.toast(s.name+(s.sex==='f'?' обиделась: ':' обиделся: ')+wishOf(s).t.toLowerCase().replace('хочет', s.sex==='f'?'хотела':'хотел')+', а ты не заметил'); s.wish = null; }
-    else if(!s.wish && chance(0.18)){ s.wish = {k:pick(Object.keys(WISHES)), by:S.day+3}; HOOK.struct(); } }
+    else if(!s.wish && !staffHasDecision(s) && chance(.18+Math.max(0,60-staffState(s))*.002)){ s.wish = {k:staffWishKind(s), by:S.day+3}; HOOK.struct(); } }
 }
 function wishCost(s){ const k = s.wish && s.wish.k; return k==='raise' ? 0 : k==='bonus' ? Math.round(shiftPay(s)/100)*100 : k==='training' ? trainCost(s) : 0; }
 function fulfillWish(s){
