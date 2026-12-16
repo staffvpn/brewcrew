@@ -1615,6 +1615,8 @@ function openDay(){
     if(s.isYou){ s.today = 'work'; continue; }
     carryStaffShift(s);
     if(s.today==='training'){ s.today = 'off'; }
+    if(s.tmrOff===S.day){ s.today='off'; s.fatigue=clamp(s.fatigue-40,0,100); s.mood=clamp(s.mood+15,0,100); delete s.tmrOff; continue; }
+    if(s.tmrOff&&s.tmrOff<S.day) delete s.tmrOff;
     if(s.trainNext){ s.today = 'training'; s.trainNext = false; s.lvl = Math.min(RANK_CAP[s.rank], s.lvl+1); HOOK.toast(s.name+' на обучении, уровень '+s.lvl); continue; }
     if(s.vacation && s.vacation >= S.day){ s.today = 'off'; continue; }
     if(!scheduledToday(s)){ s.today = 'off'; continue; }
@@ -2103,7 +2105,7 @@ function applyFx(fx, inc){
   if(fx.upg){ for(const r of S.rooms){ if(r.upg[fx.upg] < MAXL){ r.upg[fx.upg]++; chips.push([UPG.find(u=>u.id===fx.upg).n+' +1 уровень', true]); break; } } }
   if(fx.close){ S.closedUntil = Math.max(S.closedUntil, absNow()+fx.close*60); chips.push(['Закрыто на '+fx.close+' ч', false]); }
   if(fx.noInspect){ S.noInspectUntil = S.day + fx.noInspect; chips.push(['Без проверок '+fx.noInspect+' дн.', true]); }
-  if(fx.rival){ const rid = fx.rival[1] || (inc && inc.rid) || pick(S.rivals.filter(r=>r.status==='open')).id; const r = S.rivals.find(x=>x.id===rid); if(r){ r.rel = clamp(r.rel+fx.rival[0],-100,100); if(fx.rival[0]===0) r.power = clamp(r.power+8,0,100); chips.push(['Отношения с «'+RIVALS.find(x=>x.id===rid).n+'» '+(fx.rival[0]>=0?'+':'')+fx.rival[0], fx.rival[0]>0]); } }
+  if(fx.rival){ const rid = fx.rival[1] || (inc && inc.rid) || pick(S.rivals.filter(r=>r.status==='open'))?.id; const r = S.rivals.find(x=>x.id===rid); if(r){ r.rel = clamp(r.rel+fx.rival[0],-100,100); if(fx.rival[0]===0) r.power = clamp(r.power+8,0,100); chips.push(['Отношения с «'+RIVALS.find(x=>x.id===rid).n+'» '+(fx.rival[0]>=0?'+':'')+fx.rival[0], fx.rival[0]>0]); } }
   if(fx.stock){ for(const k in fx.stock){ const st_ = STOCK[k]; if(st_.perish) S.stock[k].push({q:fx.stock[k], exp:S.day+st_.perish}); else S.stock[k] += fx.stock[k]; } }
   if(fx.goose){ S.flags.goose = 1; S.c.geese++; }
   if(fx.fights){ S.c.fights += fx.fights; }
@@ -2137,7 +2139,9 @@ function applyFx(fx, inc){
   return {chips};
 }
 function resolveIncident(inc, i, auto){
-  const d = evDef(inc); const o = d.o[i];
+  const d = evDef(inc); const o = d&&d.o&&d.o[i];
+  if(!o)return {out:'Событие уже недоступно.',chips:[],title:'Событие'};
+  if(/^g_(intro|sabotage|deadline)$/.test(inc.id)&&(!S.story.gen||!GEN_VILLAINS[S.story.gen.v])){S.incidents=S.incidents.filter(x=>x!==inc);return {out:'Эта история уже закончилась.',chips:[],title:fillText(d.t,inc)};}
   S.incidents = S.incidents.filter(x=>x!==inc);
   let out = o.out || '';
   let fx = o.fx || {};
@@ -4035,7 +4039,7 @@ def('s1_deadline', {cat:'story', who:'palych', t:'Срок вышел', x:'Па�
  {t:'Отдать {dl}', req:S=>S.story.dl && S.money>=S.story.dl.amount, fx:S=>({fx:{m:-S.story.dl.amount, st:{clear:1, rel:{palych:20}, f:{debt_paid:1}, season:6}}, out:'«Приятно иметь дело». Палыч уходит. Пока что.'})},
  {t:'Отдать всё, что есть в кассе', req:S=>S.money>0, fx:S=>({fx:{m:-Math.round(S.money*0.9), st:{clear:1, rel:{palych:-10}, f:{debt_partial:1}, season:6}}, out:'«Это не всё. Но я запомню, что ты старался»'})},
  {t:'Отдать кофемашину', fx:{sell:'machine', st:{clear:1, rel:{palych:-5}, f:{machine_taken:1}, season:6}}, out:'Двое выносят кофемашину. Через час привозят старую, «чтобы было на чём варить».'},
- {t:'Попросить отсрочку', fx:{st:{delay:1}}, out:''}]});
+ {t:'Попросить отсрочку', fx:{st:{delay:1}}, out:'Палыч уже ушёл. Прежнего долга больше нет.'}]});
 
 def('s2_offer', {cat:'story', who:'arseniy', t:'Предложение сети', x:'Арсений из «Кофе Хаус Плюс» в идеально сидящем костюме: «Наша сеть заходит в квартал. Вы нам мешаете. Предлагаю продать нам 30% и стать франчайзи. Или просто не мешать»', o:[
  {t:'Продать 30%', fx:S=>({fx:{m:Math.round(Math.max(1500000, avgRev()*15)/1000)*1000, st:{f:{chain_part:1}, karma:-1, permMod:['check',0.9,'Доля сети: −10% с каждого чека'], next2:[20,'s2_end']}}, out:'Деньги на счёте. Теперь десятая часть каждого чека уходит сети. Арсений доволен.'})},
@@ -4117,17 +4121,17 @@ function genStart(){ scheduleBeat(0, 'g_intro'); }
 function gv(){ return GEN_VILLAINS[S.story.gen.v]; }
 function genCond(){ const v = gv(); if(v.kind==='rep') return {label:'Рейтинг от '+v.rep.toFixed(1).replace('.',','), f:S=>S.rep>=v.rep};
   if(v.kind==='clean') return {label:'Бардак ниже 25', f:S=>S.meters.chaos<25}; if(v.kind==='staff') return {label:'Не меньше 4 сотрудников и никто не уволился', f:S=>S.staff.filter(s=>s.today!=='sub').length>=4}; return {label:'', f:()=>true}; }
-def('g_intro', {cat:'story', t:'{vt}', x:'{vintro}.', pre:inc=>{ const g = S.story.gen; inc.vt = gv().n; inc.vintro = gv().intro; inc.amount = g.amount; return true; }, o:[
+def('g_intro', {cat:'story', t:'{vt}', x:'{vintro}.', pre:inc=>{ const g = S.story.gen; if(!g||!GEN_VILLAINS[g.v])return false; inc.vt = gv().n; inc.vintro = gv().intro; inc.amount = g.amount; return true; }, o:[
  {t:'Принять условия', fx:S=>{ const g = S.story.gen, v = gv(); if(v.kind==='money') return {fx:{st:{karma:-1, dl:{amount:g.amount, days:g.days, label:v.t+': откупиться', beat:'g_deadline'}, next:[5,'g_sabotage']}}, out:'Сумма: '+fmtR(g.amount)+'. Срок: '+g.days+' дней.'}; return {fx:{st:{karma:-1, dl:{days:g.days, label:v.t+': '+genCond().label, beat:'g_deadline'}, next:[5,'g_sabotage']}}, out:'Условие: '+genCond().label+'. Срок: '+g.days+' дней.'}; }},
  {t:'Послать нахуй', fx:S=>{ const g = S.story.gen, v = gv(); return {fx:{pathos:2, st:{karma:1, dl:{amount: v.kind==='money'? g.amount : 0, days:g.days, label:v.t+(v.kind==='money'?': откупиться или держаться':': '+genCond().label), beat:'g_deadline'}, next:[3,'g_sabotage']}}, out:'Война объявлена. Пощады не будет.'}; }},
  {t:'Попросить Палыча разобраться', req:S=>srel('palych')>=15 || sflag('roof'), fx:{st:{rel:{palych:-15}, karma:-2, next:[1,'g_palych']}}, out:'Палыч обещает «поговорить». Звучит страшно.'}]});
 def('g_palych', {cat:'story', who:'palych', t:'Палыч поговорил', x:'Палыч заходит за американо: «Решено. Но теперь ты мне должен одну услугу». Проблема исчезла. Надолго ли — неизвестно.', o:[
  {t:'Спасибо, Валерий Павлович', fx:{st:{f:{owe_palych:1}, clear:1, season:RI(8,14)}}, out:'Он уходит. Услугу когда-нибудь попросит.'}]});
-def('g_sabotage', {cat:'story', t:'Удар', x:'{vt} переходит к делу: утром в кофейне {sab}.', pre:inc=>{ inc.vt = gv().n; inc.sab = pick(['не работает свет, а электрик говорит, что «кто-то постарался»','разбросаны листовки «Здесь травят кофе»','сидят восемь человек с одним стаканом воды и не уходят','отключили воду «по ошибке»','в отзывах появилось сто одинаковых единиц']); return true; }, o:[
+def('g_sabotage', {cat:'story', t:'Удар', x:'{vt} переходит к делу: утром в кофейне {sab}.', pre:inc=>{ if(!S.story.gen||!GEN_VILLAINS[S.story.gen.v])return false; inc.vt = gv().n; inc.sab = pick(['не работает свет, а электрик говорит, что «кто-то постарался»','разбросаны листовки «Здесь травят кофе»','сидят восемь человек с одним стаканом воды и не уходят','отключили воду «по ошибке»','в отзывах появилось сто одинаковых единиц']); return true; }, o:[
  {t:'Держать удар', fx:{chaos:4, rep:-1, moodAll:-5}, out:'Выстояли. Злость копится.'},
  {t:'Ответить тем же', fx:{chaos:3, pathos:3, st:{karma:-1}}, out:'Ты сделал так, что им тоже стало плохо. Карма записала.'},
  {t:'Поднять район', fx:{soul:3, m:-5000, mod:['traffic',1.15,48,'Район за вас: гостей +15%'], st:{karma:1}}, out:'Постоянные гости приводят друзей. Ты не один.'}]});
-def('g_deadline', {cat:'story', t:'Развязка', x:'Срок вышел. {vt} ждёт ответа.', pre:inc=>{ inc.vt = gv().n; return true; }, o:[
+def('g_deadline', {cat:'story', t:'Развязка', x:'Срок вышел. {vt} ждёт ответа.', pre:inc=>{ if(!S.story.gen||!GEN_VILLAINS[S.story.gen.v])return false; inc.vt = gv().n; return true; }, o:[
  {t:'Отдать {dl}', req:S=>S.story.dl && S.story.dl.amount>0 && S.money>=S.story.dl.amount, fx:S=>({fx:{m:-S.story.dl.amount, st:{clear:1, season:RI(6,12)}}, out:'Откупился. Неприятно, но спокойно.'})},
  {t:'Показать, что условие выполнено', req:S=>gv().kind!=='money' && genCond().f(S), fx:{rep:2, soul:2, st:{clear:1, karma:1, season:RI(6,12)}}, out:'Ты выстоял. Злодей уходит искать кого-то послабее. Газета пишет о тебе.'},
  {t:'Не сдаваться', fx:S=>{ const k = S.story.karma; const good = k >= 0 ? chance(0.5) : chance(0.25);
@@ -6498,11 +6502,18 @@ function ambientTick(){
 
 /* ---------- сохранение ---------- */
 function snapshot(){ S.savedAt = Date.now(); S.sound = soundOn; const copy = Object.assign({}, S); return JSON.stringify(copy, (k,v)=> k==='distract' ? undefined : v); }
-function save(){ if(!S) return; try{ localStorage.setItem(KEY, snapshot()); }catch(e){} }
+let bc2BackupAt=0,bc2SaveWarnAt=0;
+function save(){ if(!S) return;
+ try{const now=Date.now(),prev=now-bc2BackupAt>300000?localStorage.getItem(KEY):null;localStorage.setItem(KEY,snapshot());
+ if(prev){try{const data=JSON.parse(prev);if(data&&data.v===3){localStorage.setItem(KEY+'_backup',prev);bc2BackupAt=now;}}catch(e){}}
+ }catch(e){if(Date.now()-bc2SaveWarnAt>60000){bc2SaveWarnAt=Date.now();console.warn('BC2: сохранение не записалось',e);try{HOOK.toast('Не удалось сохранить игру. Проверь свободное место и не закрывай приложение.');}catch(x){}}}
+}
 function cloudOK(){ return tg && tg.CloudStorage && tg.isVersionAtLeast && tg.isVersionAtLeast('6.9'); }
 function saveCloud(){ if(!S || !cloudOK()) return; const js = snapshot(); const parts = []; for(let i=0;i<js.length;i+=3900) parts.push(js.slice(i,i+3900)); if(parts.length > 200) return;
   try{ parts.forEach((p,i)=>tg.CloudStorage.setItem('bc3_'+i, p)); tg.CloudStorage.setItem('bc3_n', String(parts.length)); }catch(e){} }
-function loadLocal(){ try{ const raw = localStorage.getItem(KEY); return raw ? JSON.parse(raw) : null; }catch(e){ return null; } }
+function loadLocal(){try{const raw=localStorage.getItem(KEY);if(!raw)return null;try{const data=JSON.parse(raw);if(data&&data.v===3)return data;}catch(e){}
+const bak=localStorage.getItem(KEY+'_backup');if(bak){const data=JSON.parse(bak);if(data&&data.v===3){console.warn('BC2: восстановлена резервная копия');return data;}}return null;
+}catch(e){return null;}}
 function loadCloud(cb){ if(!cloudOK()) return cb(null);
   try{ tg.CloudStorage.getItem('bc3_n', (err, n)=>{ n = parseInt(n,10); if(err || !n) return cb(null); const keys = Array.from({length:n},(_,i)=>'bc3_'+i); const out = {}; let left = Math.ceil(n/50);
     for(let i=0;i<n;i+=50){ tg.CloudStorage.getItems(keys.slice(i,i+50), (e2, vals)=>{ if(vals) Object.assign(out, vals); if(--left===0){ try{ cb(JSON.parse(keys.map(k=>out[k]||'').join(''))); }catch(x){ cb(null); } } }); } }); }catch(e){ cb(null); } }
@@ -6712,7 +6723,7 @@ function renderSheet(){
     let nav = head.querySelector('#hallnav');
     if(!nav){ head.innerHTML = `<div class="sheettitle chalk">${esc(roomDef(S.active).n)}</div><div class="subnav" id="hallnav">${HALL_TABS.filter(([k])=>!["team","badges","back","shop"].includes(k)).map(([k,n])=>`<button class="chipbtn" data-t="${k}">${BC2_MAIN_TAB_ICONS[k]||""}<span>${n}</span><i class="tb"></i></button>`).join('')}</div><div class="attn" id="attn"></div>`;
       nav = head.querySelector('#hallnav');
-      nav.querySelectorAll('button').forEach(b=>b.onclick=()=>{ hallTab = b.dataset.t; sfx('tap'); renderSheet(); sh.querySelector('#panel').scrollTop = 0; }); }
+      nav.querySelectorAll('button').forEach(b=>b.onclick=()=>{ hallTab = b.dataset.t; sfx('tap'); renderSheet(); renderHud(); sh.querySelector('#panel').scrollTop = 0; }); }
     head.querySelector('.sheettitle').textContent = TAB_N[hallTab] || roomDef(S.active).n;
     nav.style.display=hallTab==='team'?'none':'';
     nav.querySelectorAll('button').forEach(b=>{ const k = b.dataset.t, x = bd[k]; b.setAttribute('aria-pressed', String(hallTab===k)); const i = b.querySelector('.tb'); i.className = 'tb'+(x?(x.u?' u':' n'):''); i.textContent = x && x.u ? x.n : ''; });
@@ -6832,7 +6843,7 @@ function renderSettings(p){
   const misc = el(`<div class="card"><div class="t">Игра</div><div class="d">«${esc(S.name)}», ${placeName()}, игровой день ${S.day}. Прогресс сохраняется на устройстве${cloudOK()?' и в облаке Telegram':''}.</div><div class="row wrap"></div></div>`);
   const row = misc.lastElementChild;
   const rs = el(`<button class="btn ghost">Начать заново</button>`);
-  rs.onclick = () => { if(!rs.dataset.sure){ rs.dataset.sure='1'; rs.textContent='Точно? Пропадёт всё'; return; } try{ localStorage.removeItem(KEY); }catch(e){} if(cloudOK()){ try{ tg.CloudStorage.setItem('bc3_n','0'); }catch(e){} } S = null; modals = []; sheet = null; $('#modalRoot').innerHTML=''; $('#sheetRoot').innerHTML=''; for(const k in RT) delete RT[k]; renderStart(); };
+  rs.onclick = () => { if(!rs.dataset.sure){ rs.dataset.sure='1'; rs.textContent='Точно? Пропадёт всё'; return; } try{ localStorage.removeItem(KEY); localStorage.removeItem(KEY+'_backup'); }catch(e){} if(cloudOK()){ try{ tg.CloudStorage.setItem('bc3_n','0'); }catch(e){} } S = null; modals = []; sheet = null; $('#modalRoot').innerHTML=''; $('#sheetRoot').innerHTML=''; for(const k in RT) delete RT[k]; renderStart(); };
   row.appendChild(rs);
   p.appendChild(misc);
 }
@@ -7404,7 +7415,7 @@ function showModal(){
   else if(m.kind==='menu'){
     box.append(el(`<h2>Меню</h2>`), el(`<p style="font-size:13px;color:var(--muted)">«${esc(S.name)}», ${placeName()}, игровой день ${S.day}. Прогресс сохраняется на устройстве${cloudOK()?' и в облаке Telegram':''}.</p>`));
     const snd = btn(soundOn?'Звук: включён':'Звук: выключен', ()=>{ soundOn = !soundOn; if(soundOn) unlockAudio(); snd.textContent = soundOn?'Звук: включён':'Звук: выключен'; save(); }, 'ghost');
-    const rs = btn('Начать заново', ()=>{ if(!rs.dataset.sure){ rs.dataset.sure='1'; rs.textContent='Точно? Всё пропадёт, даже достижения'; return; } try{ localStorage.removeItem(KEY); }catch(e){} if(cloudOK()){ try{ tg.CloudStorage.setItem('bc3_n','0'); }catch(e){} } S = null; modals = []; $('#modalRoot').innerHTML=''; for(const k in RT) delete RT[k]; renderStart(); }, 'ghost');
+    const rs = btn('Начать заново', ()=>{ if(!rs.dataset.sure){ rs.dataset.sure='1'; rs.textContent='Точно? Всё пропадёт, даже достижения'; return; } try{ localStorage.removeItem(KEY); localStorage.removeItem(KEY+'_backup'); }catch(e){} if(cloudOK()){ try{ tg.CloudStorage.setItem('bc3_n','0'); }catch(e){} } S = null; modals = []; $('#modalRoot').innerHTML=''; for(const k in RT) delete RT[k]; renderStart(); }, 'ghost');
     box.append(snd, rs, btn('Закрыть', closeModal));
   }
   root.appendChild(veil);
@@ -7520,7 +7531,7 @@ function boot(data){
   if(data && data.v===3){ try{ S = data; migrate(); soundOn = S.sound!==false; S.staff.forEach(s=>{ s.distract = null; }); renderGame(); catchUp(); if(!ageOk()) ageGate(()=>{}); }catch(e){ console.error(e); renderBroken(e); } }
   else { S = null; renderStart(); }
 }
-function hardReset(){ try{ localStorage.removeItem(KEY); }catch(e){} if(cloudOK()){ try{ tg.CloudStorage.setItem('bc3_n','0'); }catch(e){} } S = null; modals = []; sheet = null; const mr = $('#modalRoot'); if(mr) mr.innerHTML=''; const sr = $('#sheetRoot'); if(sr) sr.innerHTML=''; for(const k in RT) delete RT[k]; renderStart(); }
+function hardReset(){ try{ localStorage.removeItem(KEY); localStorage.removeItem(KEY+'_backup'); }catch(e){} if(cloudOK()){ try{ tg.CloudStorage.setItem('bc3_n','0'); }catch(e){} } S = null; modals = []; sheet = null; const mr = $('#modalRoot'); if(mr) mr.innerHTML=''; const sr = $('#sheetRoot'); if(sr) sr.innerHTML=''; for(const k in RT) delete RT[k]; renderStart(); }
 function renderBroken(e){ S = null; const app = $('#app'); app.className = 'startapp'; app.innerHTML = '';
   const w = el(`<div class="start"><div class="logo">Brew Crew</div><div class="note kraft"><p>Старое сохранение не открылось в новой версии. Можно начать заново: пустое помещение, новый бюджет.</p></div><button class="btn big">Начать заново</button></div>`);
   w.querySelector('button').onclick = hardReset; app.appendChild(w); }
@@ -7529,7 +7540,7 @@ function migrate(){
   if(!S.story){ S.story = storyInit(); startSeason(1); }
   S.interior = S.interior || {};
   S.q = S.q || {wear:1, term:1, fridge:1};
-  S.promo = {day:null, rec:[]};
+  S.promo = S.promo || {day:null, rec:[]};
   S.staff.concat(S.cands||[]).forEach(x=>{ if(x.role==='Уборщик') x.role = 'Мойщица'; });
   S.dishes = S.dishes || {}; S.dirtL = S.dirtL || {};
   if(S.stock.hoz === undefined || S.stock.hoz === null) S.stock.hoz = 12;
@@ -11696,7 +11707,7 @@ renderSettings = function(p){ _renderSettings34a.apply(this, arguments); try{ fl
 /* ---------- износ мебели ---------- */
 function wear931(id){ S.wear34 = S.wear34 || {}; if(S.wear34[id] == null) S.wear34[id] = 100; return S.wear34[id]; }
 function wearCost931(id){ const u = UPG.find(x => x.id === 'tables'); const L = room(id).upg.tables || 0; let c = 20000; try{ c = Math.max(20000, Math.round(upCost(u, Math.max(0, L-1), id) * 0.3 / 1000) * 1000); }catch(e){} return c; }
-function wearDay931(){ const f = S.fin.today || {}; const per = (f.guests || 0) / Math.max(1, S.rooms.length);
+function wearDay931(){ S.wear34=S.wear34||{}; const f = S.fin.today || {}; const per = (f.guests || 0) / Math.max(1, S.rooms.length);
   for(const r of S.rooms){ if(roomDef(r.id).outdoor && S.weather === 'snow') continue; S.wear34[r.id] = Math.max(0, wear931(r.id) - Math.min(7, 0.6 + per/350)); }
   if(wear931('main') < 20) repAdd(-0.03); }
 function wearCard931(id){ const w = Math.round(wear931(id)), cost = wearCost931(id);
@@ -14566,7 +14577,7 @@ var _sm=staffModal; staffModal=function(box,m,btn){ _sm.apply(this,arguments); t
 })();
 (function(){
 function on(){ return !!window.__econ2; }
-function B(){ if(!S.bf){ var st=0; try{ S.staff.forEach(function(x){ if(!x.isYou) st+=Math.round(shiftPay(x)/100)*100; }); }catch(e){} S.bf={fund:st, pct:5, debt:0}; } return S.bf; }
+function B(){ if(!S.bf){ var st=0; try{ S.staff.forEach(function(x){ if(!x.isYou) st+=Math.round(shiftPay(x)/100)*100; }); }catch(e){} S.bf={fund:st,pct:5,debt:0,weekV:2}; } var b=S.bf; b.fund=Math.max(0,Number(b.fund)||0); b.debt=Math.max(0,Number(b.debt)||0); if(![0,5,10,15].includes(b.pct))b.pct=5; if(b.weekV!==2){b.weekV=2;if(b.plan)b.plan.wk=Math.floor((S.day-1)/7);}return b; }
 try{ CARRY_KEYS.push('bf'); }catch(e){}
 function he2(s,m,f){ return s.sex==='f'?f:m; }
 function crewOn(room){ const now=Date.now(),a=absNow(); return S.staff.filter(x=>!x.isYou&&(!room||x.room===room)&&staffPresent(x,x.room,now,a)); }
@@ -14649,11 +14660,11 @@ var _sm=staffModal; staffModal=function(box,m,btn){
 };
 
 /* ---------- план недели ---------- */
-MODAL15.bfplan=function(box,m,btn){ var p=B().plan; box.append(el('<div class="eyebrow">План на неделю</div>')); box.append(el('<h2>Цель: '+fmt(p.target)+' ₽ выручки</h2>'));
+MODAL15.bfplan=function(box,m,btn){ var p=B().plan; if(!p){box.append(el('<p>Этот недельный план уже завершён.</p>'),btn('Закрыть',closeModal,'ghost'));return;} box.append(el('<div class="eyebrow">План на неделю</div>')); box.append(el('<h2>Цель: '+fmt(p.target)+' ₽ выручки</h2>'));
   box.append(el('<p>Это на 10% больше, чем на прошлой неделе. Выполните — команда получит премию из фонда. Можно пообещать заранее: так все стараются сильнее, но если не выйдет, обида тоже сильнее.</p>'));
   box.append(btn('Пообещать премию за план',function(){ p.promised=true; crewAll().forEach(function(x){ x.mood=clamp(x.mood+5,0,100); }); closeModal(); toast('Команда загорелась. Теперь не подведи'); save(); }));
   box.append(btn('Без обещаний',function(){ closeModal(); },'ghost')); };
-function weekStart(){ var b=B(), wk=Math.floor(S.day/7); if(b.plan&&b.plan.wk===wk) return; if(S.level<4||crewAll().length<2){ b.plan=null; return; }
+function weekStart(){ var b=B(), wk=Math.floor((S.day-1)/7); if(b.plan&&b.plan.wk===wk) return; if(S.level<4||crewAll().length<2){ b.plan=null; return; }
   var h=(S.fin.hist||[]).slice(0,7), rev=h.reduce(function(a,f){ return a+(f.rev||0); },0); if(h.length<5||rev<=0){ b.plan=null; return; }
   b.plan={wk:wk, target:Math.round(rev*1.1/1000)*1000, rev:0, promised:false}; if(!HOOK.quiet) queueModal({kind:'bfplan'}); }
 function weekEnd(){ var b=B(), p=b.plan; if(!p) return; var cs=crewAll();
@@ -14664,11 +14675,11 @@ function weekEnd(){ var b=B(), p=b.plan; if(!p) return; var cs=crewAll();
   b.plan=null; }
 
 /* ---------- вечер: фонд, долг, отгулы, план ---------- */
-var _cd=closeDay; closeDay=function(){ var wk0=Math.floor(S.day/7); var r=_cd.apply(this,arguments); try{ if(!on()) return r; var b=B(), f=(S.fin.hist||[])[0];
-  if(f){ var p=opProfit(f); if(p>0&&b.pct>0){ var add=Math.round(p*b.pct/100/100)*100; if(b.debt>0){ var rep=Math.min(b.debt,add); b.debt-=rep; add-=rep; } b.fund+=add; }
+var _cd=closeDay; closeDay=function(){ if(!S||!S.isOpen)return; var r=_cd.apply(this,arguments); try{ if(!on()) return r; var b=B(), f=(S.fin.hist||[])[0]; if(b.closedDay===S.day)return r;b.closedDay=S.day;
+  if(f){ var p=opProfit(f); if(p>0&&b.pct>0){ var add=Math.round(p*b.pct/100/100)*100; if(b.debt>0){ var rep=Math.min(b.debt,add,Math.max(0,S.money)); if(rep>0){spend(rep,'other','Возврат долга по премиям');b.debt-=rep;add-=rep;} } b.fund+=add; }
     if(b.plan) b.plan.rev+=(f.rev||0); }
-  S.staff.forEach(function(x){ if(x.tmrOff===S.day){ x.today='off'; x.fatigue=clamp(x.fatigue-40,0,100); x.mood=clamp(x.mood+15,0,100); } });
-  if(Math.floor(S.day/7)!==wk0){ weekEnd(); weekStart(); } else if(!b.plan) weekStart(); }catch(e){} return r; };
+  if(S.day%7===0&&b.plan) weekEnd(); }catch(e){console.error('BC2 bonus close',e);} return r; };
+var _midBF=midnight;midnight=function(){var r=_midBF.apply(this,arguments);try{if(on()&&S&&S.day%7===1)weekStart();}catch(e){console.error('BC2 weekly plan',e);}return r;};
 })();
 /* ================= 27.11: собеседование 2.0 — сам выбираешь вопросы, тестовое задание, неожиданности по ходу ================= */
 (function(){
@@ -14768,9 +14779,173 @@ html body #hallnav .bc-season-copy{display:flex;flex-direction:column;gap:3px;te
 const oldOpen=openSheet;openSheet=function(k,t){if(k==='hall'){if(t&&t.startsWith('__home_'))t='tasks';if(!t&&(hallTab==='team'||hallTab==='shop'||hallTab.startsWith('__home_')))t='tasks';}return oldOpen.call(this,k,t);};
 const oldSheet=renderSheet;renderSheet=function(){const r=oldSheet.apply(this,arguments);if(sheet!=='hall')return r;const nav=document.getElementById('hallnav'),p=document.getElementById('panel');if(!p||!nav)return r;
 const season=nav.querySelector('[data-t="season"]');if(season){let small=season.querySelector('small');if(!small){const label=season.querySelector('span');if(label){label.className='bc-season-copy';small=document.createElement('small');label.appendChild(small);}}if(small)try{small.textContent='До '+new Date(sezEnd(sezId())).toLocaleDateString('ru-RU',{day:'numeric',month:'long',timeZone:'Europe/Moscow'});}catch(e){}}
-const links={stock:[['back','Подсобка']],owner:[['badges','Значки']]};
+const links={stock:[['back','Подсобка']],owner:[['badges','Значки']],tasks:[['menu','Меню кофейни']]};
 if(links[hallTab]){const card=el('<div class="row bc2-main-links" style="gap:6px"></div>');links[hallTab].forEach(([k,name])=>{const btn=el('<button class="btn ghost">'+esc(name)+'</button>');btn.onclick=()=>openSheet('hall',k);card.appendChild(btn);});p.prepend(card);}
 return r;};
+})();
+
+
+/* BC2 · декабрь: жизнь общепита, новые цепочки и разбор ошибок.
+   Все данные в сохранении текущей кофейни. */
+(function(){
+function state(){const l=S.bc2Life||(S.bc2Life={});l.arcs=l.arcs||{};l.chat=Array.isArray(l.chat)?l.chat:[];return l;}
+function scale(n){return Math.round(n*(1+0.12*Math.min(20,Math.max(0,(S.level||1)-1)))/100)*100;}
+function choice(t,fx,out){return {t,fx:function(){const f=Object.assign({},fx);if(f.m)f.m=scale(f.m);return {fx:f,out};}};}
+function situation(id,t,x,options,cond){def('bc2x_'+id,{cat:'normal',t,x,o:options.map(a=>choice(...a)),cond:cond||(()=>true)});}
+const events=[
+['brunch','Завтрак с поправками','Гость попросил сырники без творога, муки и сахара. Потом уточнил: «И чтобы как у мамы». Повар смотрит на тебя.',[
+ ['Предложить другое блюдо',{soul:1,rep:1},'Гость выбрал омлет, выжил и даже поблагодарил.'],['Повар, импровизируй',{m:-600,chaos:2,moodAll:-3},'Вышло произведение искусства. Его не стали есть.'],['Сказать, что у мамы тоже стоп-лист',{pathos:2,rep:-1},'Гость написал отзыв: «Атмосфера — как у мамы, когда я не убрал комнату».']]],
+['phone','Контент вместо кофе','Девушка снимает один и тот же латте уже 19 минут. Просит сделать ещё один: на первом сердечко слишком маленькое.',[
+ ['Сделать красиво ещё раз',{m:-350,soul:1,mod:['traffic',1.06,12,'Рилс про кофейню']},'Рилс набрал просмотры, пришли двое зрителей. Остальные спросили рецепт.'],['Дать ей ложку и свободу творчества',{chaos:1},'Она нарисовала сердце сама. Это было больше похоже на картошку.'],['Второй — по меню',{pathos:1,m:300},'Купила. Назвала это инвестицией в личный бренд.']]],
+['milk','Литр молока в никуда','Бариста открыл молоко, поставил на край, задел локтем. Пол теперь на альтернативном. У стойки очередь.',[
+ ['Убрать и поставить новый пакет',{m:-300,moodAll:2},'Через минуту всё чисто. Бариста подозрительно тихий.'],['Назначить виновного старшим по молоку',{chaos:2,moodAll:-4},'Должность появилась. Молоко всё ещё падает.'],['Закрыть бар на уборку',{close:0.25,rep:-1},'Пять гостей ушли. Пол наконец-то не молочный.']]],
+['wifi','Пароль на жизнь','Гость три часа сидит с ноутбуком, ничего не заказал. Говорит: «Я вообще-то здесь работаю, просто не у вас».',[
+ ['Попросить сделать заказ',{m:250,pathos:1},'Заказал фильтр и потребовал отпускные.'],['Оставить в покое',{soul:1,mod:['traffic',0.96,12,'Стол занял фрилансер']},'Он провёл ещё два созвона. Теперь ты знаешь весь его проект.'],['Выключить гостевой Wi-Fi',{rep:-1,chaos:2},'Через секунду он заметил, что в помещении есть люди.']]],
+['playlist','Музыка для всех','Гость просит поставить его плейлист. Там 94 трека, первый длится 23 минуты. Команда умоляет не соглашаться.',[
+ ['Оставить нашу музыку',{pathos:1},'Он сказал, что не понимает концепцию. Именно.'],['Один трек, не больше',{soul:1,moodAll:-2},'Трек оказался ремиксом звука подъездного домофона.'],['Пусть выбирает команда',{moodAll:5},'Повар поставил музыку для уборки. Убрали и на удивление довольны.']]],
+['courier','Курьер уже здесь','Курьер пришёл за заказом, который ещё не принят. Говорит, что приложение показало «готово вчера».',[
+ ['Объяснить и ускориться',{moodAll:-3,m:700},'Собрали. Курьер исчез быстрее, чем чек вышел.'],['Отдать кофе, пока ждёт',{m:-150,soul:2},'Оставил отзыв «хорошие люди, плохое приложение».'],['Отправить разбираться с поддержкой',{chaos:2,rep:-1},'Поддержка попросила фото кофе в фас и профиль.']]],
+['invoice','Опять не сходится','В накладной 32 упаковки стаканов. Привезли 23 и коробку с надписью «Ванна детская». Поставщик на связи.',[
+ ['Потребовать пересчёт',{pathos:1,m:900},'Недостачу компенсировали. Ванну забрали.'],['Принять и заказать недостающее',{m:-2300,chaos:1},'Стаканов хватает, а поставщик зовёт тебя любимым клиентом.'],['Отложить до завтра',{mod:['supply',1.08,24,'Спор с поставщиком'],chaos:1},'Завтра менеджер будет на обучении. Послезавтра — тоже.']]],
+['allergens','Без всего','Гость просит латте без кофеина, сахара, молока и воды. Уверяет, что в другой кофейне ему делали.',[
+ ['Уточнить пожелания и предложить чай',{soul:1,rep:1},'Оказалось, он просто хотел тёплый стакан.'],['Предложить пустую чашку',{pathos:2,rep:-1},'Поставил одну звезду за отсутствие вкуса.'],['Позвать бариста на переговоры',{moodAll:-2,chaos:1},'Переговоры завершились заказом обычного капучино.']]],
+['construction','Перфоратор напротив','С утра сосед сверлит стену. Гости думают, что это новый кофейный сет в стиле индустриального техно.',[
+ ['Договориться о тишине',{m:-500,soul:1,mod:['traffic',1.05,12,'Тихий час у соседей']},'Сосед согласился. С 3:00 до 3:07.'],['Поставить табличку «Живой звук»',{pathos:2,chaos:1},'Кто-то реально спросил, когда следующий концерт.'],['Закрыть на полчаса',{close:0.5,moodAll:4},'Команда впервые услышала собственные мысли.']]],
+['tip','Чаевые словами','Компания оставила на чеке «Вы лучшие!». Рядом лежит монета в один рубль. Бариста предлагает повесить чек на стену.',[
+ ['Повесить как есть',{soul:1,chaos:1},'Теперь это памятник щедрости.'],['Премировать смену',{m:-800,moodAll:8},'Команда решила, что владелец неплохо воспитан.'],['Сделать из рубля переходящий кубок',{pathos:1,moodAll:2},'Кубок уже у кассира. Он его охраняет.']]],
+['chair','Стул в отпуске','Стул под гостем сложился. Гость уверяет, что это «чисто конструктивный момент» и продолжает пить фильтр на полу.',[
+ ['Извиниться и угостить',{m:-500,rep:1,soul:2},'Гость оценил. Стул больше никогда не выйдет на смену.'],['Заменить мебель',{m:-3500,moodAll:4},'Новый стул выдержал тест повара.'],['Сделать место для стоячих завтраков',{pathos:2,rep:-1},'В интернете вас назвали «новым урбанистическим форматом».']]],
+['shift','Тайная подмена','Сотрудник привёл друга вместо себя. Друг в фартуке, говорит: «Я в целом кофе пил».',[
+ ['Отправить друга домой',{moodAll:-2,rep:1},'Смену вытянули. Сотрудник прислал голосовое на три минуты.'],['Поставить на простую работу',{m:-600,chaos:2},'Заказал себе кофе и пробил его как служебный. Учится быстро.'],['Налить ему чай и объяснить правила',{soul:2,moodAll:3},'Друг написал заявление на стажировку.']]],
+['delivery','Упаковка на миллион','Гость хочет один американо в два стакана, четыре крышки, пакет, ещё пакет и «что-нибудь, чтобы не пролилось».',[
+ ['Собрать как просит',{m:-150,chaos:1},'Заказ напоминает груз для космической станции.'],['Дать безопасно упакованный стакан',{rep:1,pathos:1},'Он донёс его ровно до двери. Не пролил.'],['Предложить кружку с собой',{m:400,soul:1},'Купил кружку и забыл её на стойке.']]],
+['meeting','Собрание под столом','Утром вся команда одновременно попросила поговорить «на минутку». У каждого своя минута, и всё в час пик.',[
+ ['Назначить встречу после смены',{moodAll:3},'Наконец-то появился график жалоб.'],['Слушать по одному сейчас',{close:0.35,soul:2},'Выяснили, что главный конфликт — кто забирает последние салфетки.'],['Предложить общий чат',{chaos:2,moodAll:-3},'Через час 68 сообщений. Ни одного по делу.']]],
+['clock','Опоздал по уважительной причине','Сотрудник сказал, что проспал, потому что телефон ночью обновил будильник. Телефон тоже пришёл на смену с 2% заряда.',[
+ ['Предупреждение и план на завтра',{pathos:1,moodAll:1},'Поставил три будильника. Один на кофемашине.'],['Дать смене разрулить',{chaos:2,moodAll:-4},'Кассир уже работает за троих и пишет резюме.'],['Подвезти завтра кофе и зарядку',{m:-300,soul:2},'Обещал прийти раньше. Сомнительно, но мило.']]],
+['review','Одна звезда за погоду','Отзыв: «Латте хороший, но позади окна шёл дождь. Не понравилось». Менеджер сервиса советует быть клиентоориентированным.',[
+ ['Ответить вежливо',{rep:1,soul:1},'Пообещали, что будем работать над атмосферными осадками.'],['Ответить с юмором',{pathos:2,rep:1},'Другие гости поставили лайки. Дождь остался.'],['Промолчать',{chaos:1},'Автор дополнил отзыв: «И не отвечают за погоду».']]],
+['inventory','Загадка коробки','Ревизия нашла коробку без маркировки. Внутри пять крышек, три ложки, старый ценник и записка «НЕ ТРОГАТЬ».',[
+ ['Разобрать и маркировать',{moodAll:2,soul:1},'Ложки вернулись в оборот. Записка ушла в музей.'],['Оставить наследникам',{chaos:2},'Коробка получила ещё одну записку: «СЕРЬЁЗНО, НЕ ТРОГАТЬ».'],['Провести расследование',{m:-300,pathos:1},'Виновным признали бывшего владельца помещения.']]],
+['dog','Собака заказала первой','Пёс в очереди сел у кассы и никак не реагирует на хозяина. У него уверенный вид постоянного гостя.',[
+ ['Предложить миску воды',{m:-100,soul:2,rep:1},'Собака довольна. Хозяин заказал второй кофе.'],['Объявить его новым управляющим',{pathos:1,moodAll:3},'Управляющий не сказал ни слова, впервые все счастливы.'],['Попросить хозяина освободить очередь',{rep:-1},'Пёс обиделся, но сохранил достоинство.']]],
+['cash','Терминал обиделся','Терминал показывает «Попробуйте ещё раз» даже на попытку отменить оплату. Гость говорит, что проще открыть свой банк.',[
+ ['Перезагрузить',{close:0.15,chaos:1},'Заработало. Гость успел открыть только вкладку банка.'],['Принять другой способ оплаты',{soul:1,rep:1},'Очередь облегчённо вздохнула.'],['Вызвать техподдержку',{m:-450,pathos:1},'Оператор предложил перезагрузить. Вот бы сразу.']]],
+['fridge','Маленький холодильник, большая мечта','Повар хочет поставить в холодильник ещё восемь заготовок. Холодильник закрывается только при помощи колена.',[
+ ['Сократить заготовки',{m:-700,chaos:-2},'Списали лишнее. Дверь снова является дверью.'],['Купить дополнительный контейнер',{m:-1200,moodAll:2},'Контейнер не влез. Но его уже полюбили.'],['Предложить планировать производство',{soul:2,mod:['wear',0.96,24,'Аккуратная загрузка техники']},'Повар составил таблицу. Холодильник благодарен.']]]
+];
+events.forEach(e=>situation(...e));
+GUEST_LINES14.push(
+'Можно я сам выберу температуру воды? У меня приложение','Я заказал фильтр, а где фильтр?','Мне как обычно. Я у вас впервые','Я не опаздываю, это город торопится','Есть что-нибудь маленькое, чтобы не считалось завтраком?','Можете написать на стакане «Конфиденциально»?','Я на самоизоляции от коллег, можно у окна?','Бариста, а вы сами в состоянии пить это в семь утра?','Мне горячий шоколад, но как в рекламе, только лучше','Я не хочу скидку, я хочу почувствовать, что меня узнали','Мой ребёнок хочет ваш терминал','А где здесь бесплатная парковка для самоката?','Я просто посмотреть, как вы работаете','Можно не пробивать, а просто показать мне чек?','Я уже выбрал. Нет, подождите','Какой кофе поможет перестать читать рабочий чат?','А вы можете уменьшить сахар, но увеличить вкус?','Мне фильтр. Нефильтрованный','Вот эту крошечку на витрине тоже пробейте','А можно стакан не брать? Я принёс банку','Я в Zoom, говорите со мной по слогам','Сначала фотка, потом пью. Не трогайте','У вас тихо. Подозрительно тихо','Где ваш директор? Я хочу похвалить, пусть понервничает','Можно мне просто пять минут тишины?','Я не местный. Но уже требую как местный','У меня подписка на кофе. Не у вас, но вдруг','Мне кофе, который не напоминает понедельник');
+DUMB_LINES.push('Скажите, сколько стоит вот это? Я на цифру пальцем показываю','Сейчас сфотографирую меню и отправлю маме','А если я сам себе нарисую сердце, будет дешевле?','А можно сначала заказать чек, а потом выбрать кофе?','Я слышал, декаф — это кофе до декрета','У вас бариста знает рецепт?','Мне горячее, но чтоб не обжечься, и сразу холодное','Мне кофе без всего лишнего. А что лишнее — не знаю');
+const roleExtra={
+ 'Бариста':['Кто убрал мой холдер? Я его воспитывал','Питчер опять ушёл в отпуск без заявления','Не трогайте помол. Он у меня в терапии','Этот раф я уже делал в прошлой жизни','Кофемашина сегодня со мной не разговаривает','Молоко заканчивается. Морально я тоже','Эспрессо хороший. День — нет','Сейчас выдохну. Всё, не успел'],
+ 'Кассир':['Кто поставил ноль в кассе? Там был ноль, но другой','Гость говорит «без сдачи», а карта не проходит','Я кассир, не техподдержка банков','Если ещё один QR не откроется, я сам стану QR','У нас не пульт от телевизора, это терминал','Не называйте мне имя по буквам. Я ещё первый заказ не закрыл'],
+ 'Повар':['Кому срочно? Всем? Прекрасно','Стоп по терпению. Остальное пока есть','Я не психую, это вытяжка шумит','Три повара на одну вилку, чудеса логистики','Кто заказал кашу в 23:59? Покажите героя','Заготовка не резиновая. В отличие от моего графика'],
+ 'Мойщица':['Я мою, они производят. Промышленный цикл','Салфетки в раковине. Изобретатели','Ура! Пустая раковина. Снимите на камеру, пока живёт','Я знаю, кто ел этот чизкейк. По тарелке','Сейчас эту ложку тоже уволю'],
+ 'Официант':['Стол четыре просит счёт. Стол пять просит мою жизнь','Я не могу быть одновременно у трёх столов. Пока','Они разделили один круассан на восемь человек','Гость взглядом зовёт, а потом говорит «не вам»']
+};
+Object.entries(roleExtra).forEach(([k,v])=>{if(ROLE_LINES14[k])ROLE_LINES14[k].push(...v);});
+WASH_LINES.push('Двадцать чашек, одна судьба','Кто положил бумажный стакан мыться?','Я только протёрла','Кто снова нёс суп в кружке?','Посудомойка и я: обе на последнем режиме');
+RUSH_LINES14.push('У кого две руки свободные? У всех заняты?!','Кассир, не рассказывай им всю историю зерна!','Не открывайте ещё один заказ, мы ещё живые!','Четвёртый раф, кто заказывал четвёртый раф?!','Сука, не ставьте молоко на край!');
+TIRED_LINES14.push('Я устал даже от слова «пожалуйста»','У меня сегодня девять жизней. Все потрачены','До конца смены ещё целая смена','Я мечтаю о стуле. Любом','Хочу домой, а дома спрашивают как дела');
+
+/* Сюжетные арки: выборы дают разный финал, состояние и расписание в сохранении. */
+const arcs=[
+ {id:'owner',title:'Собственник всё видит',lvl:2,day:1,chapters:[
+  ['Собственник приехал','Владелец помещения зашёл без предупреждения. С порога: «А почему мы не продаём поке? У соседей продают». Потом попросил показать экономику.',[
+   ['Показать цифры и объяснить концепцию',2,0,{soul:1},'Он ничего не сказал. Это либо успех, либо следующая встреча.'],
+   ['Согласиться с поке, но оставить меню',0,1,{chaos:2},'Собственник сфоткал меню и отправил кому-то «мы скоро запустим».'],
+   ['Сказать, что здесь кофейня',-1,2,{pathos:2},'Он пообещал вернуться с «человеком, который понимает бизнес».']]],
+  ['Человек, который понимает бизнес','Собственник привёл консультанта. Тот предлагает сократить бариста, поставить QR-коды и называть гостей «пользователями». Стоимость консультации — как кофемолка.',[
+   ['Отстоять команду',2,0,{moodAll:6},'Бариста впервые увидел, что ты споришь не с ним.'],
+   ['Попросить консультанта отработать час на кассе',1,1,{chaos:2,moodAll:4},'Через восемь минут он предложил вернуться к классической концепции.'],
+   ['Заплатить за презентацию',-1,0,{m:-6000,pathos:1},'В презентации три диаграммы и слово «синергия».']]],
+  ['Таблица от собственника','Он прислал таблицу с планом: «Выручка +200%, расходы −70%, персонал не менять, качество поднять». Дедлайн — вчера.',[
+   ['Предложить реальный план с резервом',2,0,{moodAll:3,mod:['traffic',1.04,48,'Локальная акция вместо фантазий']},'План приняли с подписью «посмотрим».'],
+   ['Сделать вид, что письмо не пришло',-1,2,{chaos:2},'Письмо пришло в общий чат. Потом в личку. Потом голосовым.'],
+   ['Попросить его добавить инвестиции',1,1,{pathos:2},'Он внезапно заинтересовался экономией на презентациях.']]],
+  ['Финальная встреча','Владелец вернулся. Теперь нужно решить, как жить дальше: вместе по понятным правилам или каждую неделю новый цирк.',[
+   ['Договориться о границах и отчётах',2,0,{soul:2},'Условия зафиксированы.'],
+   ['Согласиться на еженедельные звонки',0,1,{chaos:1},'В календаре теперь ещё один сериал.'],
+   ['Сделать ставку на самостоятельность',-1,2,{pathos:3},'Собственник понял, что у этой кофейни есть характер.']]]
+ ]},
+ {id:'neighbor',title:'Соседка из 48-й',lvl:3,day:2,chapters:[
+  ['Записка на двери','На двери записка: «Ваши гости громко пьют кофе. Кв. 48». Подпись — Галина Петровна. Внизу телефон управляющей компании.',[
+   ['Позвать на кофе и спокойно поговорить',2,0,{m:-250,soul:1},'Она пришла. Сначала проверила громкость молочной пены.'],
+   ['Ответить запиской',0,1,{pathos:1},'Следующая записка была уже в файлике.'],
+   ['Проигнорировать',-1,2,{chaos:1},'На подъезде появилась вторая записка. С восклицательными знаками.']]],
+  ['Чат подъезда','В домовом чате обсуждают кофейню. Кто-то утверждает, что ваши гости захватили тротуар. Кто-то просит добавить чизкейк.',[
+   ['Предложить скидку жителям',2,0,{mod:['traffic',1.06,48,'Соседи стали гостями'],m:-700},'Первым пришёл администратор чата.'],
+   ['Попросить конкретные замечания',1,0,{soul:1},'Оказалось, все ругаются из-за одной мусорки.'],
+   ['Вступить в дискуссию на 200 сообщений',-1,2,{chaos:3,moodAll:-2},'Теперь у тебя есть 12 новых врагов и три рецепта борща.']]],
+  ['Субботник','Галина Петровна предлагает всем вместе убрать двор и просит кофейню дать термосы кофе. Суббота, утро, и так запара.',[
+   ['Угостить соседей',2,0,{m:-1500,soul:3},'Двор стал чистым, а очередь кофе переместилась к вам.'],
+   ['Дать один термос и не закрывать стойку',1,0,{m:-400,soul:1},'Договорились без героизма.'],
+   ['Отказать',-1,2,{pathos:1},'Галина Петровна сказала «понятно». Это хуже любого крика.']]],
+  ['Общее собрание','Жильцы решают, поддерживать кофейню или снова писать жалобы. Галина Петровна держит микрофон и папку.',[
+   ['Честно обсудить правила двора',2,0,{rep:1,soul:2},'Вы выслушали друг друга.'],
+   ['Предложить компромисс',1,0,{m:-800,pathos:1},'Жильцы приняли решение на испытательный срок.'],
+   ['Пусть решают без нас',-1,2,{chaos:2},'В домовом чате приготовили новый закреп.']]]
+ ]},
+ {id:'blogger',title:'Рилс на миллион',lvl:4,day:3,chapters:[
+  ['Бариста стал мемом','Локальный блогер снял, как бариста говорит: «У нас не совещание, у нас очередь». Ролик набрал 80 тысяч просмотров. Теперь все хотят повторить кадр.',[
+   ['Поддержать бариста и снять продолжение',2,0,{m:-500,moodAll:5},'Команда предложила 19 сценариев. Один даже хороший.'],
+   ['Попросить удалить ролик',0,1,{pathos:1},'Ролик удалили. Репосты — нет.'],
+   ['Запустить скидку по фразе',1,1,{mod:['traffic',1.15,24,'Вирусный ролик'],chaos:2},'Каждый второй заказывает кофе с мемом.']]],
+  ['Очередь за мемом','В зал пришли люди, которые не пьют кофе. Им нужно, чтобы бариста повторил фразу. Бариста просит не делать из него аттракцион.',[
+   ['Ограничить съёмки и защитить смену',2,0,{moodAll:8,rep:1},'Гости уважают границы, некоторые впервые попробовали фильтр.'],
+   ['Снять один официальный ролик',1,0,{m:-900,mod:['traffic',1.1,24,'Официальный ролик']},'Получилось смешно и без травли.'],
+   ['Гнать контент весь день',-1,2,{chaos:4,moodAll:-8},'Бариста выучил фразу «я больше не мем» и повторяет её без камеры.']]],
+  ['Предложение агентства','Агентство хочет сделать рекламную интеграцию. Предлагает оплату, но требует переименовать капучино в «Мемучино» и поставить табличку с QR.',[
+   ['Согласовать нормальную рекламную кампанию',2,0,{m:7000,pathos:1},'Деньги пришли, название капучино осталось прежним.'],
+   ['Согласиться на всё за деньги',0,2,{m:10000,chaos:3},'Гость спросил, где в меню обычный кофе. Кассир смотрит грустно.'],
+   ['Отказать и сделать собственный контент',1,0,{m:-1200,soul:2},'Выложили ролик о реальной смене, люди заценили.']]],
+  ['Алгоритмы забывают','Просмотры упали в десять раз. Агентство уже звонит другому заведению. Решай, что останется от истории.',[
+   ['Вернуть фокус на постоянных гостей',2,0,{rep:1,soul:2},'Люди, которым нравился кофе, остались.'],
+   ['Придумать новую рубрику без перегиба',1,1,{m:-500,pathos:2},'Получился маленький районный сериал.'],
+   ['Погнаться за следующим мемом',-1,2,{chaos:3},'Следующий мем — кофейня, которая устала быть мемом.']]]
+ ]}
+];
+function arcRec(id){return state().arcs[id]||(state().arcs[id]={step:0,trust:0,chaos:0,started:0,end:null});}
+function arcId(a,i){return 'bc2x_arc_'+a.id+'_'+i;}
+function schedule(a,i){const k=arcId(a,i);if(!S.pending.some(p=>p.ev===k)&&!S.incidents.some(p=>p.id===k))S.pending.push({at:(S.day+1)*DAY_MIN+RI(9*60,16*60),ev:k});}
+function finish(a,r,fx,out){
+ const good=r.trust>=5&&r.chaos<=3,bad=r.chaos>=5||r.trust<0;
+ r.end=good?'Отличный финал':bad?'Скандальный финал':'Компромисс';r.finished=S.day;
+ if(a.id==='owner'){if(good){fx.mod=['rent',0.92,24*30,'Договор с собственником: аренда −8%'];out+=' На месяц аренда дешевле на 8%.';}else if(bad){fx.mod=['rent',1.08,72,'Собственник недоволен: аренда +8%'];out+=' Три дня аренда дороже на 8%.';}else{fx.moodAll=3;out+=' Команда рада, что всё кончилось.';}}
+ if(a.id==='neighbor'){if(good){fx.mod=['traffic',1.1,24*30,'Дружба с домом: гостей +10%'];out+=' Соседи приводят друзей, гостей +10% на месяц.';}else if(bad){fx.mod=['traffic',0.9,72,'Домовой чат: гостей −10%'];fx.rep=-1;out+=' Жалобы отбили часть гостей на три дня.';}else{fx.rep=1;out+=' Соседи больше не считают вас главной проблемой дома.';}}
+ if(a.id==='blogger'){if(good){fx.mod=['check',1.05,24*30,'Своя аудитория: средний чек +5%'];out+=' Вирусный шум превратился в своих гостей: средний чек +5% на месяц.';}else if(bad){fx.mod=['traffic',1.18,24,'Скандальная популярность'];fx.moodAll=-8;out+=' Гостей временно больше, команда в бешенстве.';}else{fx.mod=['traffic',1.06,72,'Районная известность'];out+=' Поток слегка подрос на три дня.';}}
+ try{badgeAdd('bc2x_'+a.id+(good?'_good':bad?'_bad':'_mid'),a.title+' · '+r.end,'Завершён новый сюжет BC2');}catch(e){}
+ return out;
+}
+arcs.forEach(a=>a.chapters.forEach(([t,x,opts],i)=>def(arcId(a,i),{cat:'story',t:a.title+' · '+t,x,pre:function(){const r=arcRec(a.id);return !r.end&&r.step===i;},o:opts.map(([text,trust,chaos,fx,out])=>({t:text,fx:function(){
+ const r=arcRec(a.id);if(r.end||r.step!==i)return {fx:{},out:'Эта глава уже пройдена.'};r.started=r.started||S.day;r.trust+=trust;r.chaos+=chaos;r.step=i+1;
+ const f=Object.assign({},fx);if(f.m)f.m=scale(f.m);let result=out;if(r.step<a.chapters.length)schedule(a,r.step);else result=finish(a,r,f,result);return {fx:f,out:result};
+}}))})));
+function canBegin(a){const r=arcRec(a.id);return !r.started&&!r.end&&S.level>=a.lvl&&S.day>=a.day&&!S.incidents.some(i=>EV[i.id]?.cat==='story');}
+function begin(a){if(!canBegin(a))return;const r=arcRec(a.id);r.started=S.day;pushIncident(arcId(a,0));save();}
+const prevHourly=hourly;hourly=function(){const r=prevHourly.apply(this,arguments);if(!S||!S.isOpen||HOOK.quiet)return r;const life=state();if(life.lastArcDay!==S.day&&chance(.12)){const a=arcs.find(canBegin);if(a){life.lastArcDay=S.day;begin(a);}}return r;};
+
+/* Мини-чат смены: живые сообщения о реальных проблемах, без нового магазина. */
+function shiftMessage(){
+ const l=state();if(l.chatDay===S.day)return;l.chatDay=S.day;
+ const crew=S.staff.filter(x=>!x.isYou);const staff=crew.length?pick(crew):null;let line;
+ if(S.money<0)line='Касса в минусе. Просто уточняю: деньги настоящие или концептуальные?';
+ else if(lowStock().length)line='Заканчивается '+lowStock().map(k=>STOCK[k].n.toLowerCase()).slice(0,2).join(' и ')+'. Кто заказал? Кто-нибудь?';
+ else if(S.meters.chaos>=50)line='Мы сегодня обслуживаем людей или снимаем реалити про выживание?';
+ else if(staff&&staff.fatigue>65)line='Можно график на завтра? Хотелось бы запланировать сон.';
+ else line=pick(['Кто оставил один глоток молока в пакете? Это не экономия.','На всякий случай: я помыл стойку. Не наступайте на неё.','Кто завтра открывает? Напоминаю, «я наверное» — не имя.','Если увидите мою кружку, не продавайте гостям.','Гость назвал нас милыми. Не знаю, что ему налили.','Сегодня никто не уволился. Предлагаю отметить.','Записка на холодильнике: еду с именем не есть. Я тоже умею писать имена.']);
+ l.chat.unshift({day:S.day,name:staff?staff.name:'Заметка владельца',line});l.chat=l.chat.slice(0,5);
+}
+const prevClose=closeDay;closeDay=function(){if(!S||!S.isOpen)return;try{shiftMessage();}catch(e){console.error('BC2 chat',e);}return prevClose.apply(this,arguments);};
+const prevTasks=renderTasks;renderTasks=function(p){prevTasks.apply(this,arguments);if(!S)return;const l=state();const card=el('<div class="card"><div class="t">Новые истории</div><div class="d">Твои решения меняют отношения с районом и работу кофейни.</div></div>');
+ arcs.forEach(a=>{const r=arcRec(a.id);const active=S.incidents.find(i=>i.id===arcId(a,r.step));const available=canBegin(a);const text=r.end|| (r.started?'Глава '+Math.min(r.step+1,a.chapters.length)+' из '+a.chapters.length:available?'Доступна':'Ур. '+a.lvl+' · день '+a.day);
+ const row=el('<div class="row"><span class="t">'+esc(a.title)+'</span><span class="sp"></span><span class="tag">'+esc(text)+'</span></div>');
+ if(active||available){const bt=el('<button class="btn ghost" style="padding:5px 8px">Открыть</button>');bt.onclick=()=>active?queueModal({kind:'inc',uid:active.uid},true):begin(a);row.appendChild(bt);}card.appendChild(row);});
+ p.insertBefore(card,p.children[1]||null);
+ if(l.chat.length){const chat=el('<div class="card"><div class="t">Чат смены</div></div>');l.chat.forEach(q=>chat.appendChild(el('<div class="d" style="margin-top:7px"><b>'+esc(q.name)+'</b> · день '+q.day+'<div>'+esc(q.line)+'</div></div>')));p.appendChild(chat);}
+};
 })();
 
 /* ---------- запуск: в самом конце, когда всё объявлено ---------- */
