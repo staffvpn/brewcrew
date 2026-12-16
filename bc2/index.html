@@ -6644,34 +6644,22 @@ function renderGame(){
   app.appendChild(el(`<header class="top">
     <div class="topL"><div class="cafe" id="cafe"></div><div class="meta num" id="clk"></div></div>
     <div class="topR register"><div class="money num" id="sMoney"></div><div class="meta num" id="sInc"></div></div>
-      </header>`));
+  </header>`));
   app.appendChild(el(`<div class="pills" id="pills"></div>`));
-  const sc = el(`<div class="scene" id="scene"><button class="scenegear" id="scenegear" aria-label="Настройки" title="Настройки">${ICONS.set}</button><div class="notifs" id="notifs"></div><div class="roomdots" id="roomdots"></div></div>`);
+  const sc = el(`<div class="scene" id="scene"><div class="notifs" id="notifs"></div><div class="roomdots" id="roomdots"></div></div>`);
   sc.insertBefore(cv, sc.firstChild); app.appendChild(sc);
   app.appendChild(el(`<nav class="dock">
-    <button class="dockb" data-s="room">${ICONS.hall}<span>Комната</span></button>
-    <button class="dockb" data-s="manage">${ICONS.team}<span>Управление</span><i class="badge" id="b_hall" hidden></i></button>
-    <button class="dockb" data-s="business">${pxIcon(['................','..##########....','.#..........#...','.#.########.#...','.#.#......#.#...','.#.#......#.#...','.#.########.#...','.#..........#...','..##########....','................'])}<span>Бизнес</span><i class="badge" id="b_business" hidden></i></button>
-    <button class="dockb" data-s="growth">${ICONS.up}<span>Развитие</span><i class="badge" id="b_up" hidden></i></button>
+    <button class="dockb" data-s="hall">${ICONS.hall}<span>Зал</span><i class="badge" id="b_hall" hidden></i></button>
+    <button class="dockb" data-s="team">${ICONS.team}<span>Команда</span></button>
+    <button class="dockb" data-s="up">${ICONS.up}<span>Улучшения</span><i class="badge" id="b_up" hidden></i></button>
+    <button class="dockb" data-s="set">${ICONS.set}<span>Настройки</span></button>
   </nav>`));
-  app.querySelectorAll('.dockb').forEach(b=>b.onclick=()=>{ sfx('tap'); const k=b.dataset.s; if(k==='room'){ openSheet(null); return; } const target='__home_'+k; const on=sheet==='hall' && hallTab===target; openSheet(on?null:'hall',target); });
-  const gear = app.querySelector('#scenegear'); if(gear) gear.onclick=()=>{ sfx('tap'); openSheet(sheet==='set'?null:'set'); };
+  app.querySelectorAll('.dockb').forEach(b=>b.onclick=()=>{ sfx('tap'); if(b.dataset.s==='team'){ const on = sheet==='hall' && hallTab==='team'; openSheet(on ? null : 'hall', 'team'); return; } if(b.dataset.s==='hall'){ const on = sheet==='hall' && hallTab!=='team'; openSheet(on ? null : 'hall', hallTab==='team' ? 'tasks' : undefined); return; } openSheet(sheet===b.dataset.s ? null : b.dataset.s); });
   if(!$('#sheetRoot')) document.body.appendChild(el(`<div id="sheetRoot"></div>`));
   requestAnimationFrame(resizeCanvas);
   S.rooms.forEach(r=>syncScene(r.id));
   renderHud(); renderSheet();
 }
-function bc2SectionForTab(k){
-  if(['team','market','tasks','stock','back'].includes(k)) return 'manage';
-  if(['money','guests','district'].includes(k)) return 'business';
-  if(['season','inv','owner','badges','story','decor','up'].includes(k)) return 'growth';
-  return 'manage';
-}
-const BC2_CATEGORY = {
-  manage:{title:'Управление',desc:'Команда и ежедневная работа кофейни',items:[['team','Персонал','Сотрудники, роли, графики и найм'],['market','Биржа','Покупка и продажа сотрудников'],['tasks','Дела','Задания, фокус дня и продажи'],['stock','Склад','Запасы, закупки и оборудование'],['back','Подсобка','Чистота, туалет и уборка']]},
-  business:{title:'Бизнес',desc:'Финансы, гости и положение кофейни',items:[['money','Финансы','Касса, выручка, расходы и налоги'],['guests','Гости и район','Отзывы, постоянные гости и конкуренты']]},
-  growth:{title:'Развитие',desc:'Долгосрочные цели и развитие кофейни',items:[['up','Улучшения','Залы, оборудование и интерьер'],['season','Сезон','Сезонные события и награды'],['inv','Инвентарь','Предметы, бусты и награды'],['owner','Опыт владельца','Уровень и развитие'],['badges','Значки','Коллекция достижений']]}
-};
 function openSheet(k, tabKey){ sheet = k; if(tabKey) hallTab = tabKey; structDirty = true; renderSheet(); renderHud(); }
 /* что требует внимания: [вкладка, текст, срочно] */
 function attention(){
@@ -6720,59 +6708,30 @@ function renderSheet(){
   }
   const head = sh.querySelector('.sheethead');
   if(sheet==='hall'){
-    const att = attention(), isHome = hallTab.indexOf('__home_')===0;
-    const section = isHome ? hallTab.slice(7) : bc2SectionForTab(hallTab);
-    const meta = BC2_CATEGORY[section] || BC2_CATEGORY.manage;
-    if(isHome){
-      head.innerHTML = `<div class="sheettitle chalk">${meta.title}</div><div class="sheetdesc">${meta.desc}</div><div class="attn" id="attn"></div>`;
-    } else {
-      head.innerHTML = `<div class="sheettitle chalk"><button class="chipbtn" id="catback">‹ ${meta.title}</button><span>${esc(TAB_N[hallTab] || hallTab)}</span></div><div class="attn" id="attn"></div>`;
-      const back = head.querySelector('#catback');
-      back.onclick = ()=>{ hallTab='__home_'+section; sfx('tap'); renderSheet(); const panel=sh.querySelector('#panel'); if(panel) panel.scrollTop=0; };
-    }
-    const at = head.querySelector('#attn');
-    const relevant = att.filter(a=>isHome ? bc2SectionForTab(a[0])===section : a[0]!==hallTab)
-      .sort((a,b)=>(b[2]?1:0)-(a[2]?1:0)).slice(0,isHome?2:1);
-    const sig = relevant.map(a=>a.join('|')).join('#');
-    if(at.dataset.s !== sig){ at.dataset.s=sig; at.innerHTML=relevant.map(([t,x,u],k)=>`<button class="att ${u?'u':''}" data-k="${k}"><b>${TAB_N[t] || 'Важно'}</b><span>${esc(x)}</span></button>`).join('');
-      at.querySelectorAll('.att').forEach(b=>b.onclick=()=>{ const k=relevant[+b.dataset.k][0]; openSheet('hall',k); const panel=sh.querySelector('#panel'); if(panel) panel.scrollTop=0; }); }
+    const att = attention(), bd = tabBadges(att);
+    let nav = head.querySelector('#hallnav');
+    if(!nav){ head.innerHTML = `<div class="sheettitle chalk">${esc(roomDef(S.active).n)}</div><div class="subnav" id="hallnav">${HALL_TABS.filter(([k])=>!["team","badges","back","shop"].includes(k)).map(([k,n])=>`<button class="chipbtn" data-t="${k}">${BC2_MAIN_TAB_ICONS[k]||""}<span>${n}</span><i class="tb"></i></button>`).join('')}</div><div class="attn" id="attn"></div>`;
+      nav = head.querySelector('#hallnav');
+      nav.querySelectorAll('button').forEach(b=>b.onclick=()=>{ hallTab = b.dataset.t; sfx('tap'); renderSheet(); sh.querySelector('#panel').scrollTop = 0; }); }
+    head.querySelector('.sheettitle').textContent = TAB_N[hallTab] || roomDef(S.active).n;
+    nav.style.display=hallTab==='team'?'none':'';
+    nav.querySelectorAll('button').forEach(b=>{ const k = b.dataset.t, x = bd[k]; b.setAttribute('aria-pressed', String(hallTab===k)); const i = b.querySelector('.tb'); i.className = 'tb'+(x?(x.u?' u':' n'):''); i.textContent = x && x.u ? x.n : ''; });
+    if(fresh){ const act = nav.querySelector('[aria-pressed="true"]'); if(act) nav.scrollLeft = Math.max(0, act.offsetLeft - nav.clientWidth/2 + act.offsetWidth/2); }
+    const at = head.querySelector('#attn'); const other = att.filter(a=>a[0]!==hallTab).sort((a,b)=>(b[2]?1:0)-(a[2]?1:0)).slice(0,1);
+    const sig = other.map(a=>a.join('|')).join('#');
+    if(at.dataset.s !== sig){ at.dataset.s = sig; at.innerHTML = other.length ? other.map(([t,x,u],k)=>`<button class="att ${u?'u':''}" data-k="${k}"><b>${TAB_N[t]}</b><span>${esc(x)}</span></button>`).join('') : '';
+      at.querySelectorAll('.att').forEach(b=>b.onclick=()=>{ if(other[+b.dataset.k][0]==='up'){ openSheet('up'); return; } hallTab = other[+b.dataset.k][0]; sfx('tap'); renderSheet(); sh.querySelector('#panel').scrollTop = 0; nav.querySelector(`[data-t="${hallTab}"]`)?.scrollIntoView({inline:'center', block:'nearest', behavior:'smooth'}); }); }
   } else head.innerHTML = `<div class="sheettitle chalk">${sheet==='up'?'Улучшения · '+esc(roomDef(S.active).n):'Настройки'}</div>`;
   const p = sh.querySelector('#panel'); const st = p.scrollTop; p.innerHTML = '';
   const id = S.active;
   if(sheet==='up') renderUpgrades(p, id);
   else if(sheet==='set') renderSettings(p);
-  else if(hallTab.indexOf('__home_')===0) renderCategoryHome(p, hallTab.slice(7));
   else {
     const f = {team:()=>renderTeam(p,id), tasks:()=>{ renderTasks(p); salesCards(p); }, stock:()=>renderStock(p,id), money:()=>renderFin(p), menu:()=>renderMenu(p), guests:()=>renderGuests(p), district:()=>renderDistrict(p), rooms:()=>{ sub='rooms'; renderMore(p); }, story:()=>renderStory(p), owner:()=>renderOwner(p)}[hallTab];
     (f || (()=>renderTeam(p,id)))();
   }
   p.scrollTop = st;
   refreshAfford();
-}
-function renderCategoryHome(p, section){
-  const meta = BC2_CATEGORY[section] || BC2_CATEGORY.manage;
-  p.appendChild(el(`<div class="card chalkboard"><div class="t chalk">${meta.title}</div><div class="d">${meta.desc}. Выбери нужное направление.</div></div>`));
-  const grid = el(`<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px"></div>`);
-  const att = attention();
-  meta.items.forEach(([key,title,desc])=>{
-    if(key!=='up' && !HALL_TABS.some(t=>t[0]===key)) return;
-    const count = key==='up' ? (UPG.some(u=>room(S.active).upg[u.id]<MAXL && S.money>=upCost(u,room(S.active).upg[u.id],S.active))?1:0) : att.filter(a=>a[0]===key).length;
-    const subline = key==='team' ? (S.staff.filter(x=>!x.isYou).length+' сотрудников') :
-      key==='tasks' ? ((S.tasks||[]).filter(t=>!t.done&&!t.failed).length+' активных заданий') :
-      key==='stock' ? (lowStock().length ? lowStock().length+' позиций заканчивается' : 'Запасы под контролем') :
-      key==='money' ? fmt(S.money)+' ₽ в кассе' :
-      key==='guests' ? ('Репутация '+Number(S.rep||0).toFixed(1).replace('.',',')) :
-      key==='season' ? seasonName() :
-      key==='inv' ? ((S.inv||[]).length+' предметов') :
-      key==='owner' ? ('Уровень '+S.level) :
-      key==='badges' ? (Object.keys(S.ach||{}).filter(k=>S.ach[k]).length+' получено') :
-      key==='market' ? 'Покупка и продажа персонала' :
-      key==='back' ? 'Уборка и состояние подсобки' : key==='up' ? 'Залы, оборудование и интерьер' : '';
-    const c = el(`<button class="card cat-card" data-cat="${key}" style="width:100%;min-width:0;text-align:left;cursor:pointer;color:var(--cream);font:inherit"><div class="row"><span class="t">${title}</span><span class="sp"></span>${count?'<i class="badge">'+count+'</i>':''}</div><div class="d">${desc}</div><div class="d" style="color:var(--caramel)">${esc(subline)}</div></button>`);
-    c.onclick=()=>{ sfx('tap'); if(key==='up') openSheet('up'); else openSheet('hall',key); const panel=document.querySelector('#panel'); if(panel) panel.scrollTop=0; };
-    grid.appendChild(c);
-  });
-  p.appendChild(grid);
 }
 function renderPanel(){ renderSheet(); }
 // что улучшение даёт в цифрах: считаем показатель до и после
@@ -6943,12 +6902,10 @@ function renderHud(){
   // бейджи дока
   const upB = UPG.some(u=>{ const L = room(S.active).upg[u.id]; return L<MAXL && S.money >= upCost(u,L,S.active); });
   const att = attention();
-  const urgent = key => att.filter(a=>a[2] && bc2SectionForTab(a[0])===key).length;
-  const bu = $('#b_up'); bu.hidden = !upB; bu.textContent = '';
-  const bh = $('#b_hall'); bh.hidden = !urgent('manage'); bh.textContent = urgent('manage') || '';
-  const bb = $('#b_business'); if(bb){ bb.hidden=!urgent('business'); bb.textContent=urgent('business')||''; }
-  const activeSection = sheet==='set' ? '' : sheet==='up' ? 'growth' : sheet==='hall' ? (hallTab.indexOf('__home_')===0 ? hallTab.slice(7) : bc2SectionForTab(hallTab)) : 'room';
-  document.querySelectorAll('.dockb').forEach(b=>b.classList.toggle('on', b.dataset.s===activeSection));
+  const hallN=att.filter(a=>a[2]).length;
+  const bu=$('#b_up'); bu.hidden=!upB; bu.textContent='';
+  const bh=$('#b_hall'); bh.hidden=!att.length; bh.textContent=hallN||'';
+  document.querySelectorAll('.dockb').forEach(b=>{ const selected=b.dataset.s==='team'?(sheet==='hall'&&hallTab==='team'):b.dataset.s==='hall'?(sheet==='hall'&&hallTab!=='team'):b.dataset.s===sheet; b.classList.toggle('on',selected); b.setAttribute('aria-pressed',String(selected)); });
 }
 function switchRoom(id){ if(!room(id)) return; S.active = id; syncScene(id); structDirty = true; renderHud(); toast(roomDef(id).n); }
 
@@ -14781,6 +14738,39 @@ MODAL15.iv2=function(box,m,btn){ var c=(S.cands||[]).find(function(x){ return x.
   if(!full){ box.append(btn('Принять',function(){ take(false); }), btn('В серую',function(){ take(true); },'ghost')); }
   box.append(btn('Отказать',function(){ S.cands=S.cands.filter(function(x){ return x!==c; }); closeModal(); save(); try{ renderPanel(); }catch(e){} },'ghost'), btn('Подумать',function(){ closeModal(); save(); try{ renderPanel(); }catch(e){} },'ghost'));
   save(); };
+})();
+
+
+/* BC2 navigation restored to main: direct dock and hall grid, no category hubs or shop. */
+const BC2_MAIN_TAB_ICONS={team:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16.2 5.4a3 3 0 0 1 .3 5.5"/></svg>',
+market:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12.5V4h8.5l9 9-8.5 8.5z"/><circle cx="7.5" cy="8" r="1.6"/></svg>',
+tasks:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5l2 2 3.5-3.5M4 14.5l2 2 3.5-3.5"/><path d="M13 7h7M13 15h7"/></svg>',
+season:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20c0-9 6-15 16-16 0 10-5.5 15-16 16z"/><path d="M8.5 15.5L17 7"/></svg>',
+inv:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5L12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5l9 4.5 9-4.5M12 12v9"/></svg>',
+stock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="1.6"/><path d="M3 10.5h18M9 6v13M15 6v13"/></svg>',
+money:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2.6"/><path d="M3 10h18"/><circle cx="17" cy="14.5" r="1.3" fill="currentColor"/></svg>',
+guests:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"><path d="M12 3l2.8 5.8 6.2 1-4.5 4.4 1.1 6.3L12 17.6 6.4 20.5l1.1-6.3L3 9.8l6.2-1z"/></svg>',
+owner:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h11v4a5.5 5.5 0 0 1-11 0z"/><path d="M16 6h2.2a2.3 2.3 0 0 1 0 4.6H16"/><path d="M4 20h13"/></svg>',
+shop:IC.shop};
+(function(){
+const order=['team','tasks','stock','money','guests','season','inv','market','owner','badges','back'];
+HALL_TABS.sort((a,b)=>{const ia=order.indexOf(a[0]),ib=order.indexOf(b[0]);return (ia<0?100:ia)-(ib<0?100:ib);});
+const css=document.createElement('style');css.id='bc2-main-navigation';css.textContent=`
+html body nav.dock{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+html body .sheet[data-k="hall"] #hallnav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;overflow:visible!important;padding:4px 0 6px!important;margin:0!important;white-space:normal!important}
+html body .sheet[data-k="hall"] #hallnav[style*="display: none"]{display:none!important}
+html body .sheet[data-k="hall"] #hallnav .chipbtn{display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:50px;height:auto!important;padding:6px 2px!important;margin:0!important;font-size:11px!important;position:relative;white-space:nowrap;width:auto!important;min-width:0!important}
+html body .sheet[data-k="hall"] #hallnav .chipbtn svg{width:19px;height:19px;flex:none;margin:0!important}
+html body .sheet[data-k="hall"] #hallnav .chipbtn .tb{position:absolute!important;top:3px;right:5px;margin:0!important}
+html body .sheet[data-k="hall"] #hallnav .chipbtn[data-t="season"]{grid-column:span 2;flex-direction:row;gap:8px}
+html body #hallnav .bc-season-copy{display:flex;flex-direction:column;gap:3px;text-align:left}html body #hallnav .bc-season-copy small{font-size:10px;font-weight:500}
+`;document.head.appendChild(css);
+const oldOpen=openSheet;openSheet=function(k,t){if(k==='hall'){if(t&&t.startsWith('__home_'))t='tasks';if(!t&&(hallTab==='team'||hallTab==='shop'||hallTab.startsWith('__home_')))t='tasks';}return oldOpen.call(this,k,t);};
+const oldSheet=renderSheet;renderSheet=function(){const r=oldSheet.apply(this,arguments);if(sheet!=='hall')return r;const nav=document.getElementById('hallnav'),p=document.getElementById('panel');if(!p||!nav)return r;
+const season=nav.querySelector('[data-t="season"]');if(season){let small=season.querySelector('small');if(!small){const label=season.querySelector('span');if(label){label.className='bc-season-copy';small=document.createElement('small');label.appendChild(small);}}if(small)try{small.textContent='До '+new Date(sezEnd(sezId())).toLocaleDateString('ru-RU',{day:'numeric',month:'long',timeZone:'Europe/Moscow'});}catch(e){}}
+const links={stock:[['back','Подсобка']],owner:[['badges','Значки']]};
+if(links[hallTab]){const card=el('<div class="row bc2-main-links" style="gap:6px"></div>');links[hallTab].forEach(([k,name])=>{const btn=el('<button class="btn ghost">'+esc(name)+'</button>');btn.onclick=()=>openSheet('hall',k);card.appendChild(btn);});p.prepend(card);}
+return r;};
 })();
 
 /* ---------- запуск: в самом конце, когда всё объявлено ---------- */
