@@ -6035,14 +6035,14 @@ function simRoom(id, dt){
   updateDirt(id, r); loadTick(id, r, dt); if(id===S.active) WALK_MUL = dirtWalk(id);
   r.queue.forEach((g,i)=>{ g.qx = QUEUE_X + i*24; });
   const head = r.queue[0];
-  if(head && head.state==='queue' && Math.hypot(head.x-QUEUE_X, head.y-QUEUE_Y) < 2 && st.orderT < Infinity){
+  if(head && !head.bc2Manual && head.state==='queue' && Math.hypot(head.x-QUEUE_X, head.y-QUEUE_Y) < 2 && st.orderT < Infinity){
     head.prog += dt / (head.dumb ? DUMB_T : st.orderT * KIND_F[head.kind||'norm']);
     if(head.dumb && !head.asked && id===S.active){ head.asked = true; bubble2(0, 0, head.q, 4200, head); }
     if(head.kind==='fast' && !head.said && id===S.active && chance(0.35)){ head.said = true; bubble2(0, 0, pickLine(FAST_LINES, 'fast'), 2400, head); }
     if(head.h===SPR_KID && !head.said && id===S.active && chance(0.3)){ head.said = true; bubble2(0, 0, pickLine(KID_LINES, 'kid'), 2600, head); }
     if(head.prog >= 1) completeOrder(id, head, false);
   }
-  for(const g of r.queue){ if(g.state==='queue' || g.state==='toQueue'){ g.wait += dt; g.waitMax = Math.max(g.waitMax||0, g.wait); if(g.wait > g.patience) { guestLeaves(id, g, 'wait'); } } }
+  for(const g of r.queue){ if(!g.bc2Manual && (g.state==='queue' || g.state==='toQueue')){ g.wait += dt; g.waitMax = Math.max(g.waitMax||0, g.wait); if(g.wait > g.patience) { guestLeaves(id, g, 'wait'); } } }
   // приготовление
   const baristas = workingStaff(id).filter(s=>s.role==='Бариста').sort((a,b)=>staffPrio(b)-staffPrio(a));
   for(const b of baristas){ const p = r.staff[b.id]; if(p) p.prog = 0; }
@@ -10514,11 +10514,10 @@ let DUEL = {data:null, at:0, busy:false};
 async function duelApi(body){ if(!(tg && tg.initData)) return {ok:false, error:'Открой игру из Telegram'}; try{ const r = await fetch('/api/duel', {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify(Object.assign({initData:tg.initData}, body))}); return await r.json(); }catch(e){ return {ok:false, error:'Нет связи'}; } }
 async function duelLoad(force){ if(DUEL.busy || (!force && Date.now() - DUEL.at < 150000)) return DUEL.data; DUEL.busy = true; const r = await duelApi({op:'list'}); DUEL.busy = false;
   if(r && r.ok){ DUEL.data = r; DUEL.at = Date.now(); duelNotice(); structDirty = true; try{ if(sheet) renderSheet(); renderHud(); }catch(e){} } return DUEL.data; }
-setTimeout(()=>duelLoad(true), 4000);
-setInterval(()=>{ if(!document.hidden) duelLoad(); }, 60000);
+/* Duel polling disabled in BC2. */
 function duelLink(pid){ if(!CFG || !CFG.bot) return ''; return CFG.app ? `https://t.me/${CFG.bot}/${CFG.app}?startapp=duel_${pid}` : `https://t.me/${CFG.bot}?start=duel_${pid}`; }
 function duelStartParam(){ try{ const p = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || ''; return p; }catch(e){ return ''; } }
-setTimeout(()=>{ const p = duelStartParam(); if(!S || !p) return; if(p === 'duel'){ openSheet('hall'); hallTab = 'tasks'; renderSheet(); } else if(/^duel_[0-9a-z]{2,16}$/.test(p)){ queueModal({kind:'duelnew', pid:p.slice(5), cafe:null}); } }, 5000);
+/* Duel start links disabled. */
 
 /* итоги, которые ещё не показывали */
 function duelNotice(){ const d = DUEL.data; if(!d || !S) return; S.c.duelSeen = S.c.duelSeen || [];
@@ -10550,7 +10549,7 @@ function duelCard(){ const d = DUEL.data; const c = el(`<div class="card duelc">
   if((d.top||[]).length){ c.appendChild(el(`<div class="dl">Лучшие дуэлянты</div>`)); c.appendChild(el(`<div class="dtop">${d.top.slice(0,5).map((t,i)=>`<div class="${t.fr ? 'fr fr-'+esc(t.fr) : ''}"><b>${i+1}</b> «${esc(t.cafe||'?')}» <span>${t.r} · ${t.w}–${t.l}</span></div>`).join('')}</div>`)); }
   return c; }
 const _renderTasks27 = renderTasks;
-renderTasks = function(p){ _renderTasks27.apply(this, arguments); try{ const c = duelCard(); const first = p.querySelector('.card'); if(first && first.nextSibling) p.insertBefore(c, first.nextSibling); else p.appendChild(c); }catch(e){ console.error(e); } };
+renderTasks = function(p){ return _renderTasks27.apply(this,arguments); };
 
 /* выбор соперника */
 MODAL15.duelpick = (box, m, btn) => { const d = DUEL.data;
@@ -11980,7 +11979,7 @@ vipTick = function(dt){ const r = _vipTick936d.apply(this, arguments); try{ dial
 
 /* 3. гости обсуждают другие кофейни района: лидера сезона и дуэли */
 const GOSSIP936 = ['Говорят, «%» сегодня первые в районе. Надо сходить проверить', 'Был вчера в «%». Там очередь, поэтому я к вам',
-  'Подруга работает в «%», говорит, у них бариста легендарный', 'Видел, как «%» выиграли дуэль. Вы когда?', 'В «%» говорят, кофе лучше. Я пришёл сравнить',
+  'Подруга работает в «%», говорит, у них бариста легендарный', 'Слышал, у «%» опять закончились стаканы. У всех одно и то же.', 'В «%» говорят, кофе лучше. Я пришёл сравнить',
   '«%» опять в топе. Как они это делают?'];;
 /*bc2cfg*/BC2_CFG("GOSSIP936",GOSSIP936);
 function gossipName936(){ try{ const top = (SZ_SNAP.top || []).map(t => t.cafe).filter(n => n && n !== S.name); return top.length ? pick(top.slice(0, 5)) : null; }catch(e){ return null; } }
@@ -15080,6 +15079,126 @@ try{ var css=document.createElement('style'); css.textContent='.rv-ta{width:100%
  }
  const ownerMigrate=migrate;migrate=function(){const r=ownerMigrate.apply(this,arguments);grantOwner();return r;};
  const refresh=refreshEntitlements;refreshEntitlements=function(){grantOwner();if(grantDirty&&S&&isOwner()){grantDirty=false;save();renderHud();if(sheet)renderSheet();toast('BC2 · привилегии владельца активированы');}return refresh.apply(this,arguments);};
+})();
+
+/* ================= 26.11: чаевые сами, личные чаевые, собери заказ сам («я передумал»), новые места для тапов, закреплённые значки ================= */
+(function(){
+function M(b){ var l=Math.max(1,(S&&S.level)||1); return Math.round(b*(1+0.25*(l-1))/50)*50; }
+function chat(n,t){try{if(!S)return;const life=S.bc2Life||(S.bc2Life={});life.chat=Array.isArray(life.chat)?life.chat:[];life.chat.unshift({day:S.day,name:n,line:t});life.chat=life.chat.slice(0,5);structDirty=true;}catch(e){}}
+
+/* ---------- чаевые: команда делит сама в конце дня ---------- */
+var _cd=closeDay; closeDay=function(){ var j=(S&&S.tips&&S.tips.jar)||0, msg=null; if(j>0&&S&&S.isOpen&&S.staff.some(s=>!s.isYou)){ try{ msg=tipsGive(); }catch(e){} } var r=_cd.apply(this,arguments); if(msg&&!HOOK.quiet) setTimeout(function(){ chat('Управляющий', msg); },1500); return r; };
+var _qm=queueModal; queueModal=function(m,front){ if(m&&m.kind==='tips'){ toast('Чаевые команда делит сама в конце дня. Сейчас в банке '+fmt((S.tips&&S.tips.jar)||0)+' ₽'); return; } return _qm.apply(this,arguments); };
+var _nt=newTasks; newTasks=function(){ var r=_nt.apply(this,arguments); try{ (S.tasks||[]).forEach(function(t){if(t.kind==='tips'&&!t.done){t.kind='serve';t.goal=15;t.prog=0;t.label='Обслужить 15 гостей';t.hint=TASK_HINT.serve;}}); }catch(e){} return r; };
+try{ if(S&&S.tasks) S.tasks=S.tasks.filter(function(t){ return t.kind!=='tips'||t.done; }); }catch(e){}
+
+/* ---------- личные чаевые: тебе лично, когда сам обслужил ---------- */
+var PT=[
+ ['Пуговицу и записку «на чёрный день»',0],['Лотерейный билет. Проверили: проигрыш. Как и вся жизнь',0],['Совет: «Никогда не открывай кофейню». Поздно',0],
+ ['Визитку ритуального агентства со скидкой 10%. «На всякий случай»',0],['Пять рублей и взгляд, полный жалости',5],['Купон «Второй развод бесплатно»',0],
+ ['Сто рублей и фразу «купи себе нормальную работу»',100],['Обещание вписать тебя в завещание. Гостю 24 года',0],['Половинку сэндвича. Надкусанную',0],
+ ['Скрепку со словами «ты же собираешь себя по кусочкам, пригодится»',0],['Пакетик сахара с подписью «подсласти себе жизнь»',0],
+ ['Чек из ресторана на 40 000. Видимо, чтобы ты знал своё место',0],['Голосовое на четыре минуты. Первые две секунды «спасибо», дальше тишина',0],
+ ['Фантик. Без конфеты. Без объяснений',0],['Купюру в 500 рублей, нарисованную ребёнком. Красивую',0],['Монету «на удачу». Через минуту гость вернулся и забрал её',0],
+ ['Кактус в горшке: «Он такой же колючий, как ваш бариста»',0],['Билет в один конец до Воркуты. «Тебе нужнее»',0],['Номер своего психолога. «Он мне больше не помогает, может, тебе поможет»',0],
+ ['2 000 рублей и записку «за то, что не спросил, почему я плачу»',2000],['Тысячу рублей одной монетой по десять. Считали всей сменой',1000],
+ ['Пятьсот рублей и просьбу «никому не говори, что я тут был»',500],['Триста рублей. «Это не чаевые, это аванс за следующий раз»',300],
+ ['Двести рублей и крошки от круассана на всей стойке',200],['Пятьдесят рублей, завёрнутые в салфетку с номером телефона. Номер мамы гостя',50]
+];
+var ptLast=0;
+function personalTip(g){ if(Date.now()-ptLast<90000||!chance(0.12)) return; ptLast=Date.now(); var t=pick(PT), v=t[1]?M(t[1]):0;
+  if(v) income(v,'events','Личные чаевые'); try{ if(g) bubble2(0,0,v?'Это лично вам':'Это вам. Лично',2200,g); }catch(e){}
+  setTimeout(function(){ toast('Тебе лично оставили: '+t[0]+(v?' (+'+fmt(v)+' ₽)':'')); },400); try{ S.fun=S.fun||{c:{}}; S.fun.c.ptips=(S.fun.c.ptips||0)+1; }catch(e){} }
+var _co=completeOrder; completeOrder=function(id,g,tapped){ var r=_co.apply(this,arguments); try{ if(tapped&&!HOOK.quiet) personalTip(g); }catch(e){} return r; };
+
+/* ---------- собери заказ сам ---------- */
+var MILKF={'Обычное':'', 'Овсяное':'на овсяном', 'Кокосовое':'на кокосовом', 'Без лактозы':'на безлактозном'};
+var ADDF={'Без сахара':'без сахара', 'Карамель':'с карамелью', 'Ваниль':'с ванилью', 'Лаванда':'с лавандой'};
+function mkOrder(){ var d=pick(D_DRINKS), nm=D_NOMILK.indexOf(d)>=0; return {d:d, s:pick(D_SIZES), m:nm?'':(chance(0.55)?pick(D_MILKS.slice(1)):'Обычное'), a:chance(0.6)?pick(D_ADDS):''}; }
+function sayOrder(o){ return [o.d.toLowerCase(), o.s, MILKF[o.m]||'', ADDF[o.a]||''].filter(Boolean).join(' '); }
+var ASK=['Мне, пожалуйста, ','Будьте добры, ','Так, мне ','Сделайте мне ','Мне как обычно: ','Ой, давайте ','Мне срочно '];
+var CHANGE=[
+ ['m','Ой, а можно на овсяном? Я передумал. Переделайте'],['m','Знаете, давайте на кокосовом. Я сегодня тропический'],['m','Стоп, я вспомнил, у меня лактоза. Переделайте на безлактозном'],
+ ['s','А можно побольше? Я передумал, давайте L. Новый, да'],['s','Ой, это много. Мне бы S. Переделаете?'],
+ ['a','А можно без сахара? Я на диете. С сегодняшнего дня. С этой секунды'],['a','Знаете, добавьте лаванду. Хочу почувствовать себя в Провансе'],['a','Уберите карамель, мне тренер запретил. Он смотрит в окно'],
+ ['d','Я передумал. Хочу раф. Нет, не этот, новый'],['d','Слушайте, а давайте капучино. Латте я уже не хочу. Совсем'],['d','Ой, мне кажется, я хотел флэт уайт. Хотя я не знаю, что это. Давайте его']];
+var GRUMBLE=['Это не то, что я просил. Но я выпью. С обидой','Ну... ладно. Я запомню','Вы перепутали, но я сегодня добрый','Это вообще что? А, ладно, вкусно'];
+var THANKS=['Идеально. Вы читаете мысли','Вот это я понимаю, сервис','Наконец-то кто-то меня услышал','Запомню вас. В хорошем смысле'];
+var mkT=R(70,130),manualGuest=null;
+function chOk(c,o){ var t=c[1];
+  if(c[0]==='m') return D_NOMILK.indexOf(o.d)<0 && !((/овсян/.test(t)&&o.m==='Овсяное')||(/кокос/.test(t)&&o.m==='Кокосовое')||(/лактоз/.test(t)&&o.m==='Без лактозы'));
+  if(c[0]==='s') return /L\./.test(t)?o.s!=='L':o.s!=='S';
+  if(c[0]==='a') return /без сахара/.test(t)?o.a!=='Без сахара':/лаванд/.test(t)?o.a!=='Лаванда':o.a==='Карамель';
+  if(c[0]==='d') return !((/раф/i.test(t)&&o.d==='Раф')||(/капучино/.test(t)&&o.d==='Капучино')||(/флэт/.test(t)&&o.d==='Флэт уайт'));
+  return true; }
+function mkGuest(){ var r=rt(S.active); var g=r.queue[0]; return g&&g.state==='queue'&&!g.bc2Manual&&!g.dumb&&!g.courier?g:null; }
+MODAL15.mk=function(box,m,btn){ var st=m.st||(m.st={o:mkOrder(), stage:0, ask:pick(ASK), cart:null, changed:false}); var o=st.o;
+  box.append(el('<div class="eyebrow">Собери заказ сам</div>'));
+  box.append(el('<h2>'+(st.stage===0?'Гость у кассы':'Гость передумал')+'</h2>'));
+  box.append(el('<div class="mk-say">«'+esc(st.stage===0?st.ask+sayOrder(o):st.change)+'»</div>')); if(st.stage) box.append(el('<div class="mk-now">Теперь заказ: '+esc(sayOrder(o))+'</div>'));
+  var cur={d:null,s:null,m:null,a:''}, wrap=el('<div class="mkw"></div>'); box.append(wrap);
+  function chips(label,arr,key,dis){ var gp=el('<div class="dgrp"><div class="l">'+label+'</div><div class="dchips"></div></div>'); arr.forEach(function(v){ var b=el('<button aria-pressed="'+(cur[key]===v)+'">'+v+'</button>'); if(dis) b.disabled=true; b.onclick=function(){ cur[key]=(cur[key]===v&&key==='a')?'':v; if(key==='d'&&D_NOMILK.indexOf(v)>=0) cur.m=''; draw(); }; gp.querySelector('.dchips').appendChild(b); }); return gp; }
+  function draw(){ wrap.innerHTML=''; var nm=cur.d&&D_NOMILK.indexOf(cur.d)>=0; wrap.append(chips('Напиток',D_DRINKS,'d'),chips('Размер',D_SIZES,'s'),chips('Молоко',D_MILKS,'m',nm),chips('Добавка, можно без',D_ADDS,'a'));
+    var ready=cur.d&&cur.s&&(nm||cur.m); var b=el('<button class="btn"'+(ready?'':' disabled')+'>Отдать гостю</button>'); b.onclick=function(){ give(); }; wrap.appendChild(b); }
+  function same(a,b){ return a.d===b.d&&a.s===b.s&&(a.m||'Обычное')===(b.m||'Обычное')&&(a.a||'')===(b.a||''); }
+  function give(){ var got={d:cur.d,s:cur.s,m:D_NOMILK.indexOf(cur.d)>=0?'':cur.m,a:cur.a}; var ok=same(got,o), g=st.g; if(!g||rt(st.room).queue[0]!==g||!S.isOpen){closeModal();toast('Гость уже ушёл или смена закончилась');return;}
+    if(ok&&st.stage===0&&chance(0.3)){ var ch=pick(CHANGE.filter(function(c){ return chOk(c,o); })), n={d:o.d,s:o.s,m:o.m,a:o.a};
+      if(ch[0]==='m'){ if(D_NOMILK.indexOf(n.d)>=0) n.d='Латте'; var mm=D_MILKS.filter(function(x){ return x!==n.m&&x!=='Обычное'; }); n.m=/овсян/.test(ch[1])?'Овсяное':/кокос/.test(ch[1])?'Кокосовое':/лактоз/.test(ch[1])?'Без лактозы':pick(mm); }
+      if(ch[0]==='s'){ n.s=/L\./.test(ch[1])?'L':/ S/.test(ch[1])?'S':pick(D_SIZES.filter(function(x){return x!==n.s;})); if(n.s===o.s) n.s=o.s==='L'?'S':'L'; }
+      if(ch[0]==='a'){ n.a=/без сахара/.test(ch[1])?'Без сахара':/лаванд/.test(ch[1])?'Лаванда':/карамель/.test(ch[1])?'':pick(D_ADDS.filter(function(x){return x!==n.a;})); if(n.a===o.a) n.a=o.a?'':'Ваниль'; }
+      if(ch[0]==='d'){ n.d=/раф/i.test(ch[1])?'Раф':/капучино/.test(ch[1])?'Капучино':/флэт/.test(ch[1])?'Флэт уайт':pick(D_DRINKS.filter(function(x){return x!==n.d;})); if(n.d===o.d) n.d=o.d==='Раф'?'Латте':'Раф'; if(D_NOMILK.indexOf(n.d)<0&&!n.m) n.m='Обычное'; if(D_NOMILK.indexOf(n.d)>=0) n.m=''; }
+      st.o=n; st.stage=1; st.change=ch[1]; try{ if(g) bubble2(0,0,'Я передумал',2000,g); sfx('door'); }catch(e){} const root=$('#modalRoot');if(root)root.innerHTML='';showModal();return; }
+    closeModal(); if(ok&&rt(st.room).queue[0]===g){completeOrder(st.room,g,true);if(g.state==='leave')ok=false;} var tipv=ok?M(st.stage?320:180):0;
+    if(ok){ income(tipv,'events','Собрал заказ сам'); addXp(st.stage?14:8); repAdd(0.005); toast((st.stage?'Переделал и попал. ':'Точно в цель. ')+'Чаевые +'+fmt(tipv)+' ₽'); try{ if(g) bubble2(0,0,pick(st.stage?['Вот теперь да. Хотя знаете, я бы и тот выпил','Отлично. Завтра опять передумаю','Спасибо за терпение. Его у вас много']:THANKS),2600,g); sfx('coin'); }catch(e){} try{ if(g) personalTip(g); }catch(e){} }
+    else { toast('Не совсем то, что просили'); try{ if(g) bubble2(0,0,pick(GRUMBLE),2600,g); }catch(e){} }
+    try{ S.fun=S.fun||{c:{}}; S.fun.c.mk=(S.fun.c.mk||0)+1; }catch(e){} save(); }
+  draw(); box.append(btn('Пусть команда соберёт',closeModal,'ghost')); };
+function mkTry(){ if(!S||!S.isOpen||HOOK.quiet||modals.length||sheet||document.hidden||(S.rush&&S.rush.until>absNow())) return false; const g=mkGuest();if(!g)return false;g.bc2Manual=true;manualGuest=g;queueModal({kind:'mk', st:{o:mkOrder(), stage:0, ask:pick(ASK),g:g,room:S.active}},false); return true; }
+
+/* ---------- новые места для тапов: монетка, телефон, птица ---------- */
+var COINS=[], PHONE=null, BIRD=null, phT=150, brT=220, seenLeave=new WeakSet();
+function phoneSpot(){ return {x:136, y:(typeof BAR_TOP!=='undefined'?BAR_TOP:182)+3}; }
+function drawCoin(c,now){ ctx.save(); var __p=[c.x,c.y]; ctx.translate(__p[0],__p[1]); ctx.scale(1.5,1.5); ctx.translate(-__p[0],-__p[1]); try{  var b=Math.sin(now/300+c.x)*0.6; ctx.save(); ctx.globalAlpha=0.3; ctx.fillStyle='#000'; ctx.beginPath(); ctx.ellipse(c.x,c.y+1,3,1,0,0,7); ctx.fill(); ctx.restore(); ctx.fillStyle='#e8b830'; ctx.beginPath(); ctx.ellipse(c.x,c.y-1+b,2.8,2,0,0,7); ctx.fill(); ctx.fillStyle='#fff3b0'; ctx.fillRect(c.x-1,c.y-2+b,1,1);  }finally{ ctx.restore(); } }
+function drawPhone(now){ ctx.save(); var __p=[phoneSpot().x,phoneSpot().y]; ctx.translate(__p[0],__p[1]); ctx.scale(1.7,1.7); ctx.translate(-__p[0],-__p[1]); try{  var p=phoneSpot(), sh=Math.sin(now/40)*1.2; ctx.fillStyle='#2a2a30'; ctx.fillRect(p.x-4+sh,p.y-6,8,5); ctx.fillStyle='#55c06a'; ctx.fillRect(p.x-3+sh,p.y-5,6,3); if((now/250|0)%2){ ctx.strokeStyle='#e04a3a'; ctx.lineWidth=0.8; ctx.beginPath(); ctx.arc(p.x+sh,p.y-4,7,-2.4,-0.7); ctx.stroke(); ctx.beginPath(); ctx.arc(p.x+sh,p.y-4,10,-2.3,-0.8); ctx.stroke(); }  }finally{ ctx.restore(); } }
+function drawBird(now){ ctx.save(); var __p=[BIRD.x,BIRD.y]; ctx.translate(__p[0],__p[1]); ctx.scale(1.8,1.8); ctx.translate(-__p[0],-__p[1]); try{  var b=BIRD, hop=Math.abs(Math.sin(now/180))*1.5; ctx.fillStyle='#7a6a5a'; ctx.beginPath(); ctx.ellipse(b.x,b.y-3-hop,3.4,2.4,0,0,7); ctx.fill(); ctx.beginPath(); ctx.arc(b.x+2.6,b.y-5.2-hop,1.7,0,7); ctx.fill(); ctx.fillStyle='#e8a02a'; ctx.fillRect(b.x+4,b.y-5.4-hop,1.6,0.8); ctx.fillStyle='#111'; ctx.fillRect(b.x+3,b.y-5.8-hop,0.8,0.8); ctx.fillStyle='#5a4a3a'; ctx.fillRect(b.x-4.5,b.y-3.5-hop,2,1.2);  }finally{ ctx.restore(); } }
+var _sup=sceneUpgradeProps; sceneUpgradeProps=function(st,u,items,now,r){ _sup.apply(this,arguments); try{ if(st.outdoor||!S) return;
+  COINS.forEach(function(c){ if(c.room===S.active) items.push({y:c.y,f:function(){ drawCoin(c,now); }}); });
+  if(PHONE&&S.active==='main') items.push({y:(typeof BAR_FACE!=='undefined'?BAR_FACE:192)+1.5,f:function(){ drawPhone(now); }});
+  if(BIRD&&S.active==='main') items.push({y:BIRD.y+0.5,f:function(){ drawBird(now); }}); }catch(e){} };
+window.sceneUpgradeProps=sceneUpgradeProps;
+var CALLS=[[1,'Заказ навынос на шесть капучино. Курьер уже едет'],[1,'Офис напротив заказал кофе на всех. Опять'],[0,'Мама: «Ты поел?»'],[0,'Это налоговая? А, кофейня. Тогда мне раф'],[0,'Гудки. Кто-то просто дышит в трубку и кладёт'],[0,'«Здравствуйте, вас беспокоит служба безопасности банка». Положили'],[1,'Спрашивают, можно ли забронировать столик на свидание. Можно'],[0,'Хотели заказать пиццу. Пришлось расстроить']];
+var STEAL=['Голубь утащил круассан и съел его на подоконнике у всех на глазах','Воробей ушёл с половиной эклера. Гордо','Птица клюнула сахар из сахарницы и улетела. Сахарница перевёрнута'];
+cv.addEventListener('pointerdown',function(e){ try{ if(sheet||!S||modals.length) return; var b=cv.getBoundingClientRect(); var x=OX+(e.clientX-b.left)/b.width*VW, y=(e.clientY-b.top)/b.height*H, used=false;
+  for(var i=0;i<COINS.length;i++){ var c=COINS[i]; if(c.room===S.active&&Math.abs(x-c.x)<12&&Math.abs(y-c.y)<11){ COINS.splice(i,1); var v=chance(0.15)?0:M(c.v); if(v){ income(v,'tips','Монетка с пола'); try{ tapFx(c.x,c.y-6); sfx('coin'); }catch(err){} } else toast(pick(['Это была пуговица','Это была крышка от бутылки','Монетка оказалась шоколадной. Съел'])); used=true; break; } }
+  if(!used&&PHONE&&S.active==='main'){ var p=phoneSpot(); if(Math.abs(x-p.x)<14&&Math.abs(y-p.y-4)<14){ var c2=PHONE.call; PHONE=null; if(c2[0]){ var v2=M(1200); income(v2,'events','Заказ по телефону'); toast(c2[1]+'. +'+fmt(v2)+' ₽'); try{ sfx('coin'); }catch(err){} } else chat('Телефон', c2[1]); used=true; } }
+  if(!used&&BIRD&&S.active==='main'&&Math.abs(x-BIRD.x)<14&&y>BIRD.y-20&&y<BIRD.y+6){ BIRD=null; try{ sfx('clink'); }catch(err){} toast(pick(['Птица улетела, обиженно чирикнув','Кыш! Голубь ушёл пешком, с достоинством','Воробей улетел и кажется, показал жест'])); used=true; }
+  if(used){ e.stopImmediatePropagation(); e.preventDefault(); } }catch(err){} },true);
+var _bt=bubblesTick; bubblesTick=function(dt){ _bt.apply(this,arguments); try{ if(!S||!S.isOpen||HOOK.quiet) return; var r=rt(S.active);
+  r.guests.forEach(function(g){ if(g.state==='leave'&&!seenLeave.has(g)){ seenLeave.add(g); if(COINS.length<3&&chance(0.07)&&g.y<DOOR[1]-10) COINS.push({x:g.x+R(-6,6), y:g.y+2, v:R(40,150), room:S.active, t:Date.now()}); } });
+  COINS=COINS.filter(function(c){ return Date.now()-c.t<180000; });
+  phT-=dt; if(phT<=0){ phT=R(240,420); if(!PHONE&&S.active==='main') PHONE={call:pick(CALLS), t:Date.now()}; }
+  if(PHONE&&Date.now()-PHONE.t>22000){ PHONE=null; }
+  brT-=dt; if(brT<=0){ brT=R(360,600); if(!BIRD&&S.active==='main'){ var tbs=(function(){try{return TABLES.slice(0,tableCount(room(S.active).upg.tables));}catch(e){return [];}})().filter(function(t){ return t&&t.x!=null; }); var tb=tbs.length?pick(tbs):null; if(tb) BIRD={x:tb.x+(chance(0.5)?-13:13), y:tb.y-13, t:Date.now()}; } }
+  if(BIRD&&Date.now()-BIRD.t>25000){ BIRD=null; spend(M(150),'other','Птица утащила выпечку'); chat('Мойщица', pick(STEAL)); }
+  mkT-=dt; if(mkT<=0){ mkT=mkTry()?R(170,280):25; }
+}catch(e){} };
+mkT=R(70,130);
+const oldClose=closeModal;closeModal=function(){if(modals[0]?.kind==='mk'&&manualGuest){delete manualGuest.bc2Manual;manualGuest=null;}return oldClose.apply(this,arguments);};
+const oldTasks=renderTasks;renderTasks=function(p){oldTasks.apply(this,arguments);const card=el('<div class="card"><div class="row"><span class="t">Собрать заказ самому</span><span class="sp"></span><button class="btn">К кассе</button></div><div class="d">Выбери напиток, размер, молоко и добавку. Гости иногда меняют заказ в последний момент.</div></div>');card.querySelector('button').onclick=()=>{openSheet(null);if(!mkTry())toast('Сейчас у кассы нет подходящего гостя. Попробуй позже.');};p.insertBefore(card,p.children[1]||null);};
+const css=document.createElement('style');css.textContent='.mk-say{background:#fff6e0;border:2px dashed #c9ab7c;padding:12px;margin:6px 0 10px;font-weight:700;color:#2a1a10;line-height:1.35}.mk-now{color:#8a7258;font-size:13px;font-weight:700;margin-bottom:8px}.mkw .dgrp{margin:0 0 9px}.mkw .dchips{display:flex;flex-wrap:wrap;gap:5px}.mkw .dchips button{font:inherit;font-size:13px;font-weight:700;background:#f6efe2;color:#2a1d15;border:2px solid #cdb894;padding:8px 10px}.mkw .dchips button[aria-pressed="true"]{background:#2a1d15;color:#f6efe2;border-color:#2a1d15}.mkw .dchips button:disabled{opacity:.35}.mkw .btn{width:100%;margin-top:6px}';document.head.appendChild(css);
+})();
+(function(){
+ const css=document.createElement('style');css.textContent='.bc2-sign-select .chipbtn[aria-pressed="true"]{background:#b88a4d!important;color:#22170d!important;border-color:#ffe2ae!important;box-shadow:inset 0 0 0 2px #f4d197,0 2px 0 #75522e!important}.bc2-sign-select .chipbtn{min-height:42px;padding:8px 12px}.bc2-sign-select .subnav{flex-wrap:wrap;white-space:normal;overflow:visible}';document.head.appendChild(css);
+ const oldSettings=renderSettings;renderSettings=function(p){oldSettings.apply(this,arguments);
+  const old=Array.from(p.querySelectorAll('.card')).find(c=>c.querySelector('.t')?.textContent.trim()==='Рамка вывески');
+  const owned=FRAME_SHOP.filter(frameOwned);if(ext34('flagship'))owned.push('flag');if(S.c.mythFrame)owned.push('myth');if(S.rival&&S.rival.won)owned.push('kk');
+  const items=[['','Обычная'],...Array.from(new Set(owned)).filter(k=>SIGN_FRAMES[k]).map(k=>[k,SIGN_FRAMES[k].n])];
+  if(items.length<=1)return;
+  const cur=frameOwnedId()||'',c=el('<div class="card bc2-sign-select"><div class="t">Рамка вывески</div><div class="subnav"></div><div class="d">Выбранная рамка выделена золотом.</div></div>');
+  const row=c.querySelector('.subnav');items.forEach(([k,n])=>{const b=el('<button class="chipbtn" aria-pressed="'+(k===cur)+'">'+esc(n)+'</button>');b.onclick=()=>{S.c.signFrame=k||null;row.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));save();structDirty=true;sfx('tap');toast('Вывеска: '+n);};row.appendChild(b);});
+  if(old)old.replaceWith(c);else p.prepend(c);
+ };
+ const q=queueModal;queueModal=function(m,front){if(m&&/^duel/.test(m.kind||''))return;return q.apply(this,arguments);};
 })();
 
 /* ---------- запуск: в самом конце, когда всё объявлено ---------- */
