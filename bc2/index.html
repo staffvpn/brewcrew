@@ -1477,7 +1477,7 @@ function newTasks(){
     if(kind==='praise'){ goal = 3; label = 'Похвалить сотрудников 3 раза'; }
     if(kind==='noangry'){ goal = 1; label = 'Обслужить 15+ гостей, и чтобы никто не ушёл из очереди'; }
     if(kind==='rush'){ goal = 1; label = 'Выдержать запару'; }
-    if(kind==='reviews'){ goal = 2; label = 'Ответить на 2 отзыва'; }
+    if(kind==='reviews'){ if(!(S.reviews||[]).some(r=>!r.reply))continue; goal = 1; label = 'Ответить на отзыв'; }
     if(kind==='tips'){ goal = 1; label = 'Разобраться с банкой чаевых'; }
     if(kind==='inventory'){ goal = 1; label = 'Провести инвентаризацию'; }
     if(kind==='delivery'){ goal = 15 + RI(0,3)*5; label = 'Отдать '+goal+' заказов доставки'; }
@@ -2442,7 +2442,7 @@ const REPLIES = [
 ];;
 /*bc2cfg*/BC2_CFG("REPLIES",REPLIES);
 function reviewTick(){
-  if(!S.isOpen || !chance(1/16)) return;
+  if(!S.isOpen || !bc2ReviewSlot() || !chance(1/10)) return;
   let stars = Math.round(S.rep + R(-1.4, 1.2));
   const today = S.fin.today; if(S.c.angry - (S.c._angryDay||0) > 6) stars--; if(S.meters.chaos > 55) stars--; if(S.rush) stars--;
   stars = clamp(stars, 1, 5);
@@ -3570,7 +3570,7 @@ spendAction = withRep('decor', spendAction);
 decorDaily = withRep('decor', decorDaily);
 // отзыв зависит от того, как обслужили сегодня, а не только от старого рейтинга
 function reviewTick(){
-  if(!S.isOpen || !chance(1/16)) return;
+  if(!S.isOpen || !bc2ReviewSlot() || !chance(1/16)) return;
   const f = S.fin.today, guests = Math.max(12, f.guests||0), angry = Math.max(0, S.c.angry - (S.c._angryDay||0));
   const angryRate = angry / (guests + angry);
   let q = 4.4 - angryRate*6 - dirtLevel('main')*1.4 - (S.rush && S.rush.until > absNow() ? 0.15 : 0) - (S.meters.chaos > 60 ? 0.4 : 0) + 0.04*(room('main').upg.decor||0) + 0.03*(room('main').upg.menu||0);
@@ -5528,7 +5528,7 @@ function drawRoom(id){
   const st = sceneStyle(id);
   CUR_INT = def.outdoor ? null : interiorOf(id);
   ctx.setTransform(scale,0,0,scale,-OX*scale,0);
-  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = LOWFX?'low':'medium';
   sceneWall(st, id, u, now);
   // задняя стойка
   if(st.outdoor){ rect(0,BACK_Y-4,W,6,'#a87a50'); rect(0,BACK_Y+2,W,36,'#7a5233'); for(let x=0;x<W;x+=12) rect(x,BACK_Y+2,1,36,'rgba(0,0,0,.12)'); }
@@ -5699,7 +5699,7 @@ function messTick(id, r, dt){
   if(r.messT <= 0){ r.messT = R(30, 70) / (1 + r.guests.length/12) * (1 + 0.1*room(id).upg.clean); if(r.mess.length < 5){ const t = pick(TABLES) || {x:120, y:300}; const onTable = chance(0.4) && TABLES.length; r.mess.push({kind: onTable ? 'cups' : pick(['spill','crumbs','shards']), x: onTable ? t.x+R(-8,8) : R(20, 236), y: onTable ? t.y-4 : R(244, H-12), t:0}); } }
   if(r.mess.length >= 3) meter('chaos', 0.02*dt*r.mess.length);
 }
-function resizeCanvas(){ const box = cv.parentElement; const w = (box && box.clientWidth) || cv.clientWidth || 340; const hh = (box && box.clientHeight) || w*1.6; const dpr = Math.min((typeof LOWFX!=='undefined' && LOWFX) ? 1.25 : 2, window.devicePixelRatio||1);
+function resizeCanvas(){ const box = cv.parentElement; const w = (box && box.clientWidth) || cv.clientWidth || 340; const hh = (box && box.clientHeight) || w*1.6; const dpr = Math.min((typeof LOWFX!=='undefined' && LOWFX) ? 1 : 1.5, window.devicePixelRatio||1);
   const css = Math.max(w/W, hh/560); const nh = clamp(Math.round(hh/css), 340, 560); if(nh !== H){ H = nh; layoutSlots(); }
   VW = w/css; OX = Math.max(0, (W - VW) * 0.5);
   cv.width = Math.round(w*dpr); cv.height = Math.round(hh*dpr); scale = css*dpr; }
@@ -6647,7 +6647,7 @@ const ICONS = {
   set:pxIcon(['................','......####......','..##..#..#..##..','..#.##....##.#..','...#........#...','..#...####...#..','###..#....#..###','#....#....#....#','#....#....#....#','###..#....#..###','..#...####...#..','...#........#...','..#.##....##.#..','..##..#..#..##..','......####......','................'])
 };
 let sheet = null, hallTab = 'team';
-const HALL_TABS = [['team','Команда'],['tasks','Дела'],['stock','Склад'],['money','Касса'],['guests','Гости'],['district','Район'],['story','Сюжет'],['owner','Опыт']];;
+const HALL_TABS = [['team','Команда'],['tasks','Дела'],['stock','Склад'],['money','Касса'],['guests','Гости'],['district','Район'],['story','Сюжет'],['owner','Карьера']];;
 /*bc2cfg*/BC2_CFG("HALL_TABS",HALL_TABS);
 const TAB_N = Object.assign(Object.fromEntries(HALL_TABS), {up:'Улучшения'});
 function renderGame(){
@@ -6977,17 +6977,17 @@ function renderTeam(p, id){
   p.appendChild(el(`<div class="h chalk">Кандидаты <span class="cd num" id="candcd">новые через ${mm}:${String(ss).padStart(2,'0')}</span></div>`));
   S.cands.forEach(c=>{
     const cnt = list.filter(s=>s.role===c.role && s.today!=='sub' && !s.isYou).length, full = cnt >= staffCap(c.role);
-    const known = c.interviewed || c.legendId;
+    const known = c.ivQ || c.legendId || (c.interviewed&&!c.iv2done);
     const qTag = known ? (c.quirk!=='none'?`<span class="tag">${qN(c)}</span>`:'<span class="tag g">Без странностей</span>') : '<span class="tag">Характер: ?</span>';
     const card = el(`<div class="card staff badge-card cand"><div class="lanyard"></div>${c.interviewed?'<span class="stamp green">ПРОВЕРЕНО</span>':''}<div class="spr" style="${sprStyle(staffSpr(c),52)};justify-self:center"></div><div style="display:flex;flex-direction:column;gap:5px;min-width:0">
       <div class="row wrap"><span class="t">${esc(c.name)}</span><span class="tag">${c.role}</span><span class="tag num">ур. ${c.lvl}${!known&&c.claim?' (со слов)':''}</span>${c.legendId?'<span class="tag gold">Легенда</span>':''}${qTag}</div>
       <div class="d">${c.legendId?esc(LEGENDS[c.legendId-1].legend):esc(ROLES[c.role].d)}${known && c.quirk!=='none'?' '+esc(QUIRKS[c.quirk].d):''}</div>
       <div class="d">Смена: ${fmt(shiftPay(Object.assign({}, c, {contract:'white'})))} ₽ официально или ${fmt(shiftPay(Object.assign({}, c, {contract:'grey'})))} ₽ в серую</div>
-      <div class="row wrap">${known?'':'<button class="btn ghost iv">Допросить</button>'}${full?'<span class="tag">Мест на эту роль нет</span>':btnHtml('Взять бедолагу', hireCost(c), false)+btnHtml('В серую, по-тихому', hireCost(c)*0.7, false, 'ghost')}</div></div></div>`);
+      <div class="row wrap">${c.legendId?'':'<button class="btn ghost iv">'+(c.iv2done?'Итоги собеседования':'Собеседование')+'</button>'}${full?'<span class="tag">Мест на эту роль нет</span>':btnHtml('Взять бедолагу',hireCost(c)+(c.ivBonus||0),false)+btnHtml('В серую, по-тихому',Math.round(hireCost(c)*0.7+(c.ivBonus||0)),false,'ghost')}</div></div></div>`);
     const iv = card.querySelector('.iv'); if(iv) iv.onclick = () => { sfx('tap'); queueModal({kind:'interview', cid:c.id}, true); };
     const bs = card.querySelectorAll('button[data-cost]');
-    if(bs[0]) bs[0].onclick = () => doHire(c, id, 'white', hireCost(c));
-    if(bs[1]) bs[1].onclick = () => doHire(c, id, 'grey', hireCost(c)*0.7);
+    if(bs[0]) bs[0].onclick = () => c.ivLeft?toast('Кандидат уже ушёл'):doHire(c,id,'white',hireCost(c)+(c.ivBonus||0));
+    if(bs[1]) bs[1].onclick = () => c.ivLeft?toast('Кандидат уже ушёл'):doHire(c,id,'grey',Math.round(hireCost(c)*0.7+(c.ivBonus||0)));
     p.appendChild(card);
   });
   if(!S.cands.length) p.appendChild(el(`<div class="empty">Кандидаты закончились. Новые придут через несколько минут.</div>`));
@@ -7471,7 +7471,9 @@ function checkPatience(s){ if(s.pat > 0) return; s.pat = 40; s.mood = clamp(s.mo
 /* ---------- главный цикл ---------- */
 let lastT = performance.now(), hudT = 0, saveT = 0, cloudT = 0, achT = 0, ambT = 0, entT = 0;
 function frame(t){
-  const dt = Math.min(0.1, (t - lastT)/1000); lastT = t;
+  if(document.hidden){lastT=t;requestAnimationFrame(frame);return;}
+  if(t-lastT<30){requestAnimationFrame(frame);return;}
+  const dt = Math.min(0.25, Math.max(0,(t - lastT)/1000)); lastT = t;
   hideBoot();
   try{
   if(S && $('#sMoney')){
@@ -7518,7 +7520,7 @@ function draw(){
   drawStoryVisitor();
   drawEventVisitors();
   drawBubbles();
-  drawTaps(1/60);
+  drawTaps(typeof DRAW_DT==='number'?DRAW_DT:1/30);
   rushFx();
   if(S.closedUntil > absNow()) drawClosed();
 }
@@ -7713,7 +7715,7 @@ function renderReviews(p){
   const list = S.reviews || [];
   p.appendChild(el(`<div class="h chalk">Отзывы на картах</div>`));
   if(!list.length){ p.appendChild(el(`<div class="empty">Отзывов пока нет. Они появляются сами: гости пишут о том, что видели. Ответ влияет на рейтинг.</div>`)); return; }
-  list.slice(0, 8).forEach(rv=>{
+  list.slice(0, 25).forEach(rv=>{
     const c = el(`<div class="card review s${rv.stars}"><div class="row"><span class="t">${esc(rv.author)}</span><span class="sp"></span><span class="stars">${'★'.repeat(rv.stars)}<i>${'★'.repeat(5-rv.stars)}</i></span></div><div class="d">«${esc(rv.text)}»</div><div class="d small">день ${rv.day}</div>${rv.reply?`<div class="reply"><b>Ответ кофейни:</b> ${esc(rv.replyText || ((REPLIES.find(x=>x.id===rv.reply)||{}).t||''))}${rv.after?`<div class="after">${esc(rv.after)}</div>`:''}</div>`:'<div class="row wrap"></div>'}</div>`);
     const row = c.querySelector('.row.wrap');
     if(row) REPLY3.forEach(rp=>{ const b = el(`<button class="btn ghost">${esc(rp.t)}</button>`); b.onclick = () => { const out = replyReview3(rv.id, rp.id); if(out){ toast(out); sfx('tap'); save(); renderSheet(); } }; row.appendChild(b); });
@@ -9526,7 +9528,7 @@ function buyoutFix(){ S.spends = S.spends || {}; if(S.spends.buyout && !(S.owned
 /* ---------- задание на отзывы: отзывов хватает ---------- */
 function unanswered(){ return (S.reviews||[]).filter(r=>!r.reply).length; }
 function addReview(){ const f = S.fin.hist[0] || {}; const stars = clamp(Math.round(S.rep + R(-1, 1)), 1, 5); S.reviews = S.reviews || []; S.reviews.unshift({id:S.uid++, day:S.day, stars, author:pick(REV_AUTH), text:pick(REV_TXT[stars]), reply:null}); S.reviews = S.reviews.slice(0, 25); }
-function reviewsTaskFix(){ for(const t of (S.tasks||[])){ if(t.kind!=='reviews' || t.done || t.failed) continue; const need = t.goal - t.prog; let u = unanswered(), k = 0; while(u < need && k < 5){ addReview(); u++; k++; } } }
+function reviewsTaskFix(){ for(const t of (S.tasks||[])){ if(t.kind!=='reviews'||t.done||t.failed)continue; t.goal=Math.max(1,(t.prog||0)+1);t.label='Ответить на отзыв';if(!unanswered()){t.kind='serve';t.goal=15;t.prog=0;t.label='Обслужить 15 гостей';t.hint=TASK_HINT.serve;} } }
 const _newTasks20 = newTasks;
 newTasks = function(){ _newTasks20(); try{ reviewsTaskFix(); }catch(e){} };
 
@@ -12080,7 +12082,7 @@ toast = function(msg){ try{ const k = String(msg), now = Date.now(); if(TOAST937
     if(b.length <= 2) b.forEach((m, i) => setTimeout(() => _toast937(m), i * 900)); else _toast937(b.slice(0, 3).join(' · ') + (b.length > 3 ? ' и ещё ' + (b.length - 3) : '')); }, 700); }catch(e){ _toast937(msg); } };
 
 /* ---------- склад: при включённом автодозаказе ручные кнопки свёрнуты ---------- */
-let stockManual937 = false;
+let stockManual937 = true;
 const _renderStock937 = renderStock;
 renderStock = function(p, id){ _renderStock937.apply(this, arguments); try{ if(S.restock === false && !S.autoOrder) return;
   const rows = [...p.querySelectorAll('.card')].filter(c => c.querySelector('.tag.num') && c.querySelector('.row.wrap button') && /Упаковка/.test(c.textContent));
@@ -13577,7 +13579,7 @@ renderStock = function(p, id){
       const low = lowStock().length;
       const pending = (S.orders||[]).length;
       const hint = low ? 'заканчивается: '+low : pending ? 'в пути: '+pending : 'всё спокойно';
-      bc2FoldPanel(p, kids.slice(at), 'Подробности склада и техники', hint);
+      const secondary=kids.slice(at).filter(n=>{const t=n.querySelector?.('.t');return t&&['Службы','Поставщик'].includes(t.textContent.trim());}); if(secondary.length)bc2FoldPanel(p,secondary,'Службы и поставщики',hint);
     }
   }catch(e){ console.warn('BC2 compact stock',e); }
 };
@@ -14443,16 +14445,16 @@ var RT_={
 var RT_LONG=['Кофе хороший. Ждал как в поликлинике.','Вкусно, но я успел состариться.','Капучино отличный, а очередь — как на приём к хирургу. Три звезды.','Дождался. Горжусь собой больше, чем кофе.'];
 var RT_TIRED=['Заказал раф, получил американо и взгляд, полный боли.','Бариста перепутал мой заказ и извинился так устало, что я сам ему чаевые оставил. Но две звезды.','Мне налили молоко без кофе. Бариста сказал «смена длинная». Понимаю, но нет.'];
 var RT_FAST=['Отдали за минуту. Подозрительно хорошо.','Бариста улыбнулся. Я до сих пор думаю, что это значит.','Быстро, вкусно, без драмы. Даже не о чем написать. Пять.','Пришёл злой, ушёл добрый. Что вы туда кладёте?'];
-function addRev(g,stars,txt,cause){ try{ S.reviews=S.reviews||[]; S.reviews.unshift({id:S.uid++, day:S.day, stars:stars, author:(g&&g.name)||pick(REV_AUTH), text:txt, reply:null, cause:cause||null});
+function addRev(g,stars,txt,cause){ try{ if(!bc2ReviewSlot())return; S.reviews=S.reviews||[]; S.reviews.unshift({id:S.uid++, day:S.day, stars:stars, author:(g&&g.name)||pick(REV_AUTH), text:txt, reply:null, cause:cause||null});
   S.reviews=S.reviews.slice(0,25); REP_CAUSE='reviews'; repAdd((stars-3)*0.025); REP_CAUSE=null;
   S.c.revG=S.c.revG||{}; S.c.revG[cause||'x']=(S.c.revG[cause||'x']||0)+1;
   if(stars<=2&&!HOOK.quiet) HOOK.toast('Гость оставил отзыв: '+stars+' из 5'); HOOK.struct(); }catch(e){} }
-var _gl=guestLeaves; guestLeaves=function(id,g,why){ var r=_gl.apply(this,arguments); try{ if(on()&&g&&why&&!g._rv&&chance(0.4)){ g._rv=1; var k=why==='wait'?'wait':why==='empty'?'empty':(why==='dirty'||why==='mess')?'dirty':(RT_[why]?why:'other'); addRev(g, chance(0.6)?1:2, pick(RT_[k]||RT_.other), k); } }catch(e){} return r; };
-var _co=completeOrder; completeOrder=function(id,g,tapped){ var w=g?(g.waitMax||g.wait||0):0, pt=g?g.patience||60:60; var r=_co.apply(this,arguments); try{ if(on()&&g&&!g._rv&&g.state!=='leave'){
+var _gl=guestLeaves; guestLeaves=function(id,g,why){ var r=_gl.apply(this,arguments); try{ if(on()&&g&&why&&!g._rv&&bc2ReviewSlot()&&chance(0.08)){ g._rv=1; var k=why==='wait'?'wait':why==='empty'?'empty':(why==='dirty'||why==='mess')?'dirty':(RT_[why]?why:'other'); addRev(g, chance(0.6)?1:2, pick(RT_[k]||RT_.other), k); } }catch(e){} return r; };
+var _co=completeOrder; completeOrder=function(id,g,tapped){ var w=g?(g.waitMax||g.wait||0):0, pt=g?g.patience||60:60; var r=_co.apply(this,arguments); try{ if(on()&&g&&!g._rv&&g.state!=='leave'&&bc2ReviewSlot()){
   var tired=workingStaff(id).filter(function(s){ return s.role==='Бариста'&&!s.isYou; }).some(function(s){ return (s.fatigue||0)>80; });
-  if(tired&&chance(0.05)){ g._rv=1; addRev(g,2,pick(RT_TIRED),'tired'); }
-  else if(w>pt*0.7&&chance(0.12)){ g._rv=1; addRev(g,3,pick(RT_LONG),'long'); }
-  else if(w<pt*0.2&&chance(0.015)){ g._rv=1; addRev(g,5,pick(RT_FAST),'fast'); } } }catch(e){} return r; };
+  if(tired&&chance(0.018)){ g._rv=1; addRev(g,2,pick(RT_TIRED),'tired'); }
+  else if(w>pt*0.7&&chance(0.035)){ g._rv=1; addRev(g,3,pick(RT_LONG),'long'); }
+  else if(w<pt*0.2&&chance(0.006)){ g._rv=1; addRev(g,5,pick(RT_FAST),'fast'); } } }catch(e){} return r; };
 /* случайных отзывов вдвое меньше: теперь их пишут реальные гости */
 var _rv=reviewTick; reviewTick=function(){ if(on()&&chance(0.5)) return; return _rv.apply(this,arguments); };
 
@@ -14717,13 +14719,13 @@ var EV=[
 ];
 var BOSS={none:'Хороший. Жалко, что ушёл', genius:'Гений. Но раз в неделю уходит обиженным. Мы его так и звали: «Гений, вернись»', late:'Если он придёт до обеда, это праздник', talker:'Он у нас очередь разговорами держал. Гости не уходили, но и не покупали', thief:'Десерты при нём уходили. Не через кассу', smoker:'Он курит больше, чем работает', sleepy:'Будите его, если что. Он не обижается', blogger:'Он нас прославил. И опозорил. Одним видео', bore:'Это тот, что учил гостей пить кофе? Удачи вам', drinker:'Понедельник у него выходной. Неофициальный', philo:'Мы до сих пор думаем над его фразой про капучино', workaholic:'Он у нас ночевал. Буквально', lover:'Он женился на нашем администраторе. Потом развёлся. Потом на кассире'};
 function iq(x,c){ var t=x[c.quirk]; return t?{a:t,catch:true}:{a:pick(x.n),catch:false}; }
-var _qm=queueModal; queueModal=function(m,front){ if(m&&m.kind==='interview'){ var c=(S.cands||[]).find(function(x){ return x.id===m.cid; }); if(c&&!c.iv2done&&!c.interviewed){ return _qm.call(this,{kind:'iv2', cid:m.cid},front); } } return _qm.apply(this,arguments); };
+var ivSession=new WeakMap(); var _qm=queueModal; queueModal=function(m,front){ if(m&&m.kind==='interview'){ var c=(S.cands||[]).find(function(x){ return x.id===m.cid; }); if(c&&!c.legendId){ return _qm.call(this,{kind:'iv2', cid:m.cid, st:ivSession.get(c)||(c.iv2done?{pool:[],asked:[],left:0,test:!!c.interviewed,ev:null,evDone:true,caught:!!c.ivQ,log:[]}:null)},front); } } return _qm.apply(this,arguments); };
 MODAL15.iv2=function(box,m,btn){ var c=(S.cands||[]).find(function(x){ return x.id===m.cid; }); if(!c){ setTimeout(closeModal,0); return; }
   var st=m.st||(m.st={pool:IQ.slice().sort(function(){ return Math.random()-0.5; }).slice(0,5), asked:[], left:3, test:false, ev:chance(0.45)?pick(EV):null, evDone:false, caught:false, log:[]});
   box.append(el('<div class="row"><div class="spr" style="'+sprStyle(staffSpr(c),60)+'"></div><div><div class="eyebrow">Собеседование · '+esc(c.role)+'</div><h2>'+esc(c.name)+'</h2><div class="d">'+(st.test?'Уровень '+c.lvl+', проверено':'Говорит, что уровень '+c.lvl)+'</div></div></div>'));
-  var qd=el('<div class="qa"></div>'); box.appendChild(qd);
+  ivSession.set(c,st); var qd=el('<div class="qa"></div>'); box.appendChild(qd);
   st.log.forEach(function(l){ qd.appendChild(el('<div class="'+l[0]+'">'+esc(l[1])+'</div>')); });
-  function redraw(){ closeModal(); queueModal(m,true); }
+  function redraw(){ const root=$('#modalRoot'); if(root)root.innerHTML=''; showModal(); }
   if(c.ivLeft){ box.append(el('<div class="verdict">'+esc(c.ivLeft)+'</div>')); box.append(btn('Ну и ладно',function(){ S.cands=S.cands.filter(function(x){ return x!==c; }); closeModal(); save(); try{ renderPanel(); }catch(e){} })); return; }
   /* неожиданность после первого вопроса */
   if(st.ev&&!st.evDone&&st.asked.length>=1){ var e=st.ev; box.append(el('<div class="verdict">'+esc(e.t)+'</div>'));
@@ -14737,7 +14739,7 @@ MODAL15.iv2=function(box,m,btn){ var c=(S.cands||[]).find(function(x){ return x.
   /* итог */
   c.iv2done=true; if(st.caught||c.quirk==='none'&&st.asked.length>=2) c.ivQ=1;
   var v=[];
-  if(st.caught) v.push(c.quirk!=='none'?'Похоже: <b>'+esc(qN(c))+'</b>. '+esc(QUIRKS[c.quirk].d):'Нормальный человек.');
+  if(st.caught) v.push(c.quirk!=='none'?'Похоже: <b>'+esc(qN(c))+'</b>. '+esc((QUIRKS[c.quirk]||{}).d||''):'Нормальный человек.');
   else if(c.quirk==='none'&&st.asked.length>=2) v.push('Ничего странного не заметил. Похоже, нормальный человек.');
   else v.push('Характер так и не понял. Вопросы были не те.');
   if(st.test) v.push(c.ivSaid&&c.ivSaid!==c.lvl?'Говорил'+he(c,'','а')+', что уровень '+c.ivSaid+'. На деле <b>'+c.lvl+'</b>.':'Уровень '+c.lvl+' подтвердился.');
@@ -14745,8 +14747,8 @@ MODAL15.iv2=function(box,m,btn){ var c=(S.cands||[]).find(function(x){ return x.
   if(c.ivBonus) v.push('Обещана премия при найме: '+fmt(c.ivBonus)+' ₽.');
   box.append(el('<div class="verdict">'+v.join('<br>')+'</div>'));
   var list=staffIn(S.active), full=list.filter(function(s){ return s.role===c.role&&s.today!=='sub'&&!s.isYou; }).length>=staffCap(c.role);
-  function take(grey){ if(full){ toast('Мест на эту роль нет'); return; } var cost=c.ivBonus||0; if(S.money<cost){ toast('Не хватает денег на премию'); return; } closeModal(); doHire(c,S.active,grey?'grey':'white',cost); if(c.ivMood){ try{ c.mood=Math.min(100,(c.mood||60)+15); }catch(e){} } try{ renderPanel(); }catch(e){} }
-  if(!full){ box.append(btn('Принять',function(){ take(false); }), btn('В серую',function(){ take(true); },'ghost')); }
+  function take(grey){ if(full){ toast('Мест на эту роль нет'); return; } var cost=Math.round(hireCost(c)*(grey?0.7:1)+(c.ivBonus||0)); if(S.money<cost){ toast('Не хватает денег на оформление и премию'); return; } if(c.ivMood)c.mood=Math.min(100,(c.mood||60)+15); closeModal(); doHire(c,S.active,grey?'grey':'white',cost); try{ renderPanel(); }catch(e){} }
+  if(!full){ box.append(btn('Принять · '+fmt(hireCost(c)+(c.ivBonus||0))+' ₽',function(){ take(false); }), btn('В серую · '+fmt(Math.round(hireCost(c)*0.7+(c.ivBonus||0)))+' ₽',function(){ take(true); },'ghost')); }
   box.append(btn('Отказать',function(){ S.cands=S.cands.filter(function(x){ return x!==c; }); closeModal(); save(); try{ renderPanel(); }catch(e){} },'ghost'), btn('Подумать',function(){ closeModal(); save(); try{ renderPanel(); }catch(e){} },'ghost'));
   save(); };
 })();
@@ -14764,7 +14766,8 @@ guests:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width=
 owner:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h11v4a5.5 5.5 0 0 1-11 0z"/><path d="M16 6h2.2a2.3 2.3 0 0 1 0 4.6H16"/><path d="M4 20h13"/></svg>',
 shop:''};
 (function(){
-const order=['team','tasks','stock','money','guests','season','inv','market','owner','badges','back'];
+const order=['team','tasks','stock','money','guests','season','inv','owner','badges','back'];
+{const market=HALL_TABS.findIndex(t=>t[0]==='market');if(market>=0)HALL_TABS.splice(market,1); TAB_N.owner='Карьера';}
 HALL_TABS.sort((a,b)=>{const ia=order.indexOf(a[0]),ib=order.indexOf(b[0]);return (ia<0?100:ia)-(ib<0?100:ib);});
 const css=document.createElement('style');css.id='bc2-main-navigation';css.textContent=`
 html body nav.dock{grid-template-columns:repeat(4,minmax(0,1fr))!important}
@@ -14946,6 +14949,101 @@ const prevTasks=renderTasks;renderTasks=function(p){prevTasks.apply(this,argumen
  p.insertBefore(card,p.children[1]||null);
  if(l.chat.length){const chat=el('<div class="card"><div class="t">Чат смены</div></div>');l.chat.forEach(q=>chat.appendChild(el('<div class="d" style="margin-top:7px"><b>'+esc(q.name)+'</b> · день '+q.day+'<div>'+esc(q.line)+'</div></div>')));p.appendChild(chat);}
 };
+})();
+
+
+/* BC2 December: winter, procurement, owner career, mobile optimisation. */
+function bc2ReviewSlot(){
+  return !!S && !(S.reviews||[]).some(r=>r.day===S.day&&!r.staff);
+}
+/* ================= 26.11: ответ на отзыв своими словами, отзывов меньше ================= */
+(function(){
+var AFTER={bad:['Автор: «Ну ладно, может, зайду ещё»','Автор: «Не ожидал, что ответят»','Автор поставил лайк вашему ответу','Автор: «Посмотрим»','Автор молча удалил одну звезду из гнева. Шучу, не удалил'],
+  mid:['Автор: «Спасибо, что ответили»','Автор: «Окей, зайду ещё»','Под ответом три лайка','Автор: «Справедливо»'],
+  good:['Автор: «Вам спасибо!»','Автор: «Лучшая кофейня, я же говорил»','Под ответом 40 лайков','Автор: «Записал вас в избранное»','Автор: «Ну всё, теперь я постоянный»']};
+var _rr=renderReviews; renderReviews=function(p){ _rr.apply(this,arguments); try{
+  var list=(S.reviews||[]).slice(0,25), cards=p.querySelectorAll('.card.review');
+  cards.forEach(function(c,i){ var rv=list[i], row=c.querySelector('.row.wrap'); if(!rv||!row) return; row.innerHTML='';
+    var b=el('<button class="btn">Написать ответ</button>'); b.onclick=function(){ queueModal({kind:'rvreply', id:rv.id},true); }; row.appendChild(b); });
+  var empty=p.querySelector('.empty'); if(empty) empty.textContent='Отзывов пока нет. Они появляются сами, не чаще одного обычного отзыва за игровой день. На каждый можно ответить своими словами.';
+}catch(e){} };
+MODAL15.rvreply=function(box,m,btn){ var rv=(S.reviews||[]).find(function(x){ return x.id===m.id; }); if(!rv||rv.reply){ closeModal(); return; }
+  box.append(el('<div class="eyebrow">Ответ на отзыв · '+rv.stars+' из 5</div>')); box.append(el('<h2>'+esc(rv.author)+'</h2>')); box.append(el('<p class="d">«'+esc(rv.text)+'»</p>'));
+  var ta=el('<textarea class="rv-ta" maxlength="280" rows="4" placeholder="Напиши ответ от имени кофейни"></textarea>'); box.append(ta);
+  var cnt=el('<div class="rv-cnt">0 / 280</div>'); box.append(cnt); ta.addEventListener('input',function(){ cnt.textContent=ta.value.length+' / 280'; });
+  box.append(btn('Опубликовать',function(){ var t=ta.value.replace(/\s+/g,' ').trim(); if(rv.reply){toast('Ответ уже опубликован');return;} if(t.length<2){ toast('Напиши хоть пару слов'); return; }
+    rv.reply='own'; rv.replyText=t; S.bc2ReviewReplies=(Number(S.bc2ReviewReplies)||0)+1; try{ if(/(^|[^а-яё])(на|по|за|отъ|от|до|вы|въ|при|раз|рас|съ|с|объ|об|под|у|о)?(х[уy][йияеёюл]|п[иеi]зд|[её]б[аиуоеёлн]|бл[яэ]|сук[аиу]|пид[оа]р|мраз|шлюх|гандон|дол[ба]о[её]б|залуп|чмо|выбляд|уеб|уёб|муда)/i.test(t)){ S.rudeQ=(S.rudeQ||[]).slice(-2); S.rudeQ.push({r:String(rv.text||'').slice(0,120), t:t.slice(0,280), s:rv.stars}); } }catch(e){} var bad=rv.stars<=2, good=rv.stars>=4; rv.after=pick(AFTER[bad?'bad':good?'good':'mid']);
+    repAdd(bad?0.02:0.01); try{ meter('soul',1); }catch(e){} try{ taskProg('reviews',1); }catch(e){}
+    try{ S.fun=S.fun||{c:{}}; S.fun.c.joke=(S.fun.c.joke||0)+1; }catch(e){}
+    S.replyLog=(S.replyLog||[]).concat([{d:S.day, s:rv.stars, r:rv.text.slice(0,120), t:t, at:Date.now()}]).slice(-50);
+    save(); closeModal(); toast('Ответ опубликован'); try{ sfx('tap'); }catch(e){} renderSheet(); }));
+  box.append(btn('Отмена',closeModal,'ghost'));
+  setTimeout(function(){ try{ ta.focus(); }catch(e){} },150); };
+try{ var css=document.createElement('style'); css.textContent='.rv-ta{width:100%;box-sizing:border-box;border:1.5px solid #e2cfae;border-radius:10px;padding:9px 10px;font:500 15px/1.35 "Golos Text",sans-serif;background:#fffaf0;color:#2a1a10;resize:none;margin:6px 0 2px}.rv-cnt{font-size:11px;opacity:.6;text-align:right;margin-bottom:8px}'; document.head.appendChild(css); }catch(e){}
+})();
+(function(){
+ const css=document.createElement('style');css.id='bc2-winter-career';css.textContent=
+ '#hallnav .chipbtn[data-t="season"],.sz-head.bc2-winter{color:#fff!important;background-color:#193846!important;background-image:radial-gradient(circle at 12% 20%,#fff9 0 1px,transparent 2px),radial-gradient(circle at 26% 76%,#fff7 0 1px,transparent 2px),radial-gradient(circle at 82% 18%,#fff9 0 1.5px,transparent 2.5px),radial-gradient(circle at 93% 63%,#fff8 0 1px,transparent 2px),linear-gradient(145deg,#163b46,#275d5b 63%,#203945)!important;border-color:#789f9b!important;text-shadow:0 1px 2px #122e35;position:relative;overflow:hidden}'
+ +'#hallnav .chipbtn[data-t="season"] .bc-season-copy{z-index:1}#hallnav .chipbtn[data-t="season"] .bc-season-copy small{color:#e2eee8!important}#hallnav .chipbtn[data-t="season"] svg{color:#ffdc91!important;z-index:1}#hallnav .chipbtn[data-t="season"]::after,.sz-head.bc2-winter::after{content:"";pointer-events:none;position:absolute;right:-2px;bottom:-4px;width:62px;height:53px;opacity:.5;background:linear-gradient(150deg,transparent 45%,#bedbd6 46% 52%,transparent 53%) 0 0/24px 23px,linear-gradient(30deg,transparent 45%,#bedbd6 46% 52%,transparent 53%) 0 0/24px 23px;clip-path:polygon(55% 0,85% 47%,70% 47%,100% 88%,64% 88%,64% 100%,45% 100%,45% 88%,8% 88%,38% 47%,24% 47%)}'
+ +'.sz-head.bc2-winter .d,.sz-head.bc2-winter .eyebrow,.sz-head.bc2-winter .t,.sz-head.bc2-winter .mood{color:#f3f5ef!important}.sz-head.bc2-winter .eyebrow{color:#ffdc91!important}.sz-head.bc2-winter::after{width:93px;height:78px;opacity:.24}.bc2-career .career-goal{padding:10px 0;border-top:1px solid var(--line,#d9c8b3)}.bc2-career .career-goal:first-of-type{border-top:0}.bc2-stock-warning{border-left:4px solid #d38b37}.bc2-stock-warning .row{flex-wrap:wrap}';
+ document.head.appendChild(css);
+ const season=renderSeason;
+ renderSeason=function(p){season.apply(this,arguments);let head=p.querySelector('.sz-head');if(head){head.classList.toggle('bc2-winter',new Date(Date.now()+10800000).getUTCMonth()===11||new Date(Date.now()+10800000).getUTCMonth()===0);}};
+ const originalOpen=openSheet;
+ openSheet=function(k,t){if(k==='hall'&&t==='market')t='tasks';if(k==='hall'&&!t&&hallTab==='market')hallTab='tasks';return originalOpen.call(this,k,t);};
+
+ /* One real delayed delivery, per active day at most. A pending delivery is never deleted. */
+ const hassles=[
+  ['kpp','Курьер у чужого подъезда','Водитель уверяет, что вы находитесь «там, где вывеска шаурма». Вы сто раз отправляли адрес.'],
+  ['docs','Накладная не накладная','Курьер привёз товар, а документы выписаны на парикмахерскую. Бухгалтер уже пишет капсом.'],
+  ['lift','Лифт не работает','Водитель не понесёт коробки дальше машины: «У нас доставка до двери». Какой двери, не уточняет.'],
+  ['gate','Шлагбаум победил','Машина у двора. Охранник просит назвать код, номер квартиры и девичью фамилию основателя поставщика.']
+ ];
+ function issueOrder(){return (S.orders||[]).find(o=>o.bc2Hold&&o.eta>absNow())||null;}
+ const beforeDeliver=deliver;
+ deliver=function(){
+  if(S&&S.isOpen&&!HOOK.quiet&&S.level>=2&&S.bc2StockDay!==S.day&&!issueOrder()){
+   const due=(S.orders||[]).find(o=>o.eta<=absNow()&&!o.bc2Hold&&STOCK[o.k]&&o.q>0);
+   if(due){S.bc2StockDay=S.day;if(chance(.48)){const h=pick(hassles);due.bc2Hold=h[0];due.eta=absNow()+35;HOOK.toast('Склад: '+h[1].toLowerCase());HOOK.struct();}}
+  }
+  return beforeDeliver.apply(this,arguments);
+ };
+ const att=attention;attention=function(){const a=att.apply(this,arguments);if(S&&issueOrder())a.unshift(['stock','Поставка застряла — реши, что делать',true]);return a;};
+ const stock=renderStock;
+ renderStock=function(p,id){
+  stock.apply(this,arguments);
+  const items=Array.from(p.children).filter(c=>c.classList.contains('card')&&c.querySelector('.tag.num')&&/Упаковка/.test(c.textContent));
+  if(items.length){const title=el('<div class="h chalk">Остатки и закупки · '+items.length+'</div>');p.insertBefore(title,items[0]);}
+  const o=issueOrder();if(!o)return;
+  const h=hassles.find(x=>x[0]===o.bc2Hold)||hassles[0],st=STOCK[o.k],fee=Math.max(150,Math.min(1200,Math.round((o.price||500)*.08/50)*50));
+  const card=el('<div class="card bc2-stock-warning"><div class="row"><span class="t">'+esc(h[1])+'</span><span class="sp"></span><span class="tag warn">'+Math.max(0,o.eta-absNow())+' мин.</span></div><div class="d">'+esc(h[2])+'</div><div class="d"><b>'+esc(st.n)+': '+esc(st.show(o.q))+'</b> · товар оплачен, но пока не на полке.</div><div class="row wrap"></div></div>');
+  const row=card.querySelector('.row.wrap');
+  const btn=(name,fn)=>{const b=el('<button class="btn ghost">'+esc(name)+'</button>');b.onclick=()=>{if(!S.orders.includes(o)||!o.bc2Hold||o.eta<=absNow())return;fn();save();renderSheet();renderHud();};row.appendChild(b);};
+  btn('Отправить грузчика · '+fmt(fee)+' ₽',()=>{if(!canSpend(fee)){toast('Денег на грузчика нет');return;}spend(fee,'supply','Доплата за проблемную доставку');o.eta=absNow();deliver();toast('Коробки на месте. Грузчик отказался читать накладную.');});
+  btn('Звонить поставщику',()=>{const left=o.eta-absNow();o.eta=absNow()+Math.min(left,10);delete o.bc2Hold;toast('Выслушал музыку ожидания. Поставка будет максимум через 10 мин.');});
+  p.insertBefore(card,p.children[1]||null);
+ };
+ /* Career goals grant actual existing owner points, not another currency. Ach keys persist
+    through retirement and bankruptcy; claims can be made only once per player save. */
+ const goals=[
+  {id:'flow1',name:'Первая серьёзная запара',desc:'Обслужить 150 гостей',n:150,val:()=>S.c.guests||0,r:1},
+  {id:'flow2',name:'На районе тебя знают',desc:'Обслужить 1 500 гостей',n:1500,val:()=>S.c.guests||0,r:2},
+  {id:'crew',name:'Не один за стойкой',desc:'Нанять 3 сотрудников одновременно',n:3,val:()=>S.staff.filter(x=>!x.isYou).length,r:1},
+  {id:'reviews',name:'Научился разговаривать',desc:'Опубликовать 3 своих ответа на отзывы',n:3,val:()=>Math.max(S.bc2ReviewReplies||0,(S.replyLog||[]).length),r:1},
+  {id:'week',name:'Неделя без отпуска',desc:'Дожить до 8-го игрового дня',n:7,val:()=>Math.max(0,S.day-1),r:1},
+  {id:'rep',name:'Место, куда возвращаются',desc:'Рейтинг 4,5 при 500 обслуженных гостях',n:500,val:()=>S.rep>=4.5?S.c.guests||0:0,r:2}
+ ];
+ const owner=renderOwner;renderOwner=function(p){
+  owner.apply(this,arguments);const card=el('<div class="card bc2-career"><div class="t chalk">Карьера владельца</div><div class="d"><b>'+fmt(S.shares||0)+' оч. владельца</b> · уровень открывает контент; эти очки трать ниже на практические бонусы. Зарабатывай их за цели, значки или продажу сети.</div></div>');
+  S.ach=S.ach||{};
+  goals.forEach(g=>{const key='bc2career_'+g.id,done=!!S.ach[key],v=Math.min(g.n,Math.max(0,g.val()));const row=el('<div class="career-goal"><div class="row"><span class="t">'+esc(g.name)+'</span><span class="sp"></span><span class="tag '+(done?'g':'')+'">'+(done?'Получено':'+'+g.r+' оч.')+'</span></div><div class="d">'+esc(g.desc)+'</div><div class="mood">'+bar(v/g.n*100,'var(--caramel)')+'<span class="num">'+fmt(v)+'/'+fmt(g.n)+'</span></div></div>');if(!done&&v>=g.n){const b=el('<button class="btn">Забрать опыт</button>');b.onclick=()=>{if(S.ach[key]||g.val()<g.n)return;S.ach[key]=Date.now();S.shares=(Number(S.shares)||0)+g.r;save();toast('Карьера: +'+g.r+' оч. владельца');renderSheet();};row.appendChild(b);}card.appendChild(row);});
+  p.insertBefore(card,p.children[1]||null);
+ };
+ /* Reuse frame-local room stats within the same simulation turn, not between user actions.
+    This avoids repeated staff filtering, traffic and modifier calculations. */
+ const calc=stats;let activeFrame=false,cache=null,busy=false;
+ stats=function(id){if(!activeFrame||busy)return calc.apply(this,arguments);if(cache.has(id))return cache.get(id);busy=true;try{const v=calc.apply(this,arguments);cache.set(id,v);return v;}finally{busy=false;}};
+ const tick=frame;frame=function(t){activeFrame=true;cache=new Map();try{return tick(t);}finally{activeFrame=false;cache=null;}};
 })();
 
 /* ---------- запуск: в самом конце, когда всё объявлено ---------- */
