@@ -10707,7 +10707,7 @@ sceneSign = function(st, u, now){
 let SHOP_TAB = 'frames';
 function shopItems(){ const sub = ownerSub();
   return {
-    frames: {n:'Рамки', d:'Анимированная рамка навсегда: вывеска над меню, рейтинг сезона и дуэли.', list: FRAME_SHOP.map(k=>({id:'frame_'+k, n:SIGN_FRAMES[k].n, stars:1000, owned:frameOwned(k), prev:'frame', k}))},
+    frames: {n:'Рамки', d:'Анимированная рамка навсегда: вывеска над меню, рейтинг сезона.', list: FRAME_SHOP.map(k=>({id:'frame_'+k, n:SIGN_FRAMES[k].n, stars:1000, owned:frameOwned(k), prev:'frame', k}))},
     pass: {n:'Пропуск', d:'Награды сезона: декор, деньги, значки и редкие гости.', list: [
       {id:'pass', n:'Пропуск сезона', d:'Открывает платную дорожку наград до конца сезона.', stars:200, owned:passOwned(), prev:'pass'},
       {id:'pass15', n:'Пропуск +15 ступеней', d:'То же плюс сразу 15 ступеней вперёд.', stars:500, owned:passOwned(), prev:'pass15'}]},
@@ -10755,7 +10755,7 @@ let SHOP29_TAB = 'frames';
 const GIFTABLE29 = id => !/^(sub_owner|rename|flagship)$/.test(id);
 function shop29Items(){ const sub = ownerSub();
   return {
-    frames:{d:'Анимированная рамка навсегда: вывеска над меню, рейтинг сезона и дуэли. Надеть другую можно в Настройках.', list: FRAME_SHOP.map(k=>({id:'frame_'+k, n:SIGN_FRAMES[k].n, d:(FRAME29_D[k]||''), stars:1000, owned:frameOwned(k), prev:'frame', k}))},
+    frames:{d:'Анимированная рамка навсегда: вывеска над меню, рейтинг сезона. Надеть другую можно в Настройках.', list: FRAME_SHOP.map(k=>({id:'frame_'+k, n:SIGN_FRAMES[k].n, d:(FRAME29_D[k]||''), stars:1000, owned:frameOwned(k), prev:'frame', k}))},
     pass:{d:'Платная дорожка наград сезона: стиль зала, кот-бариста, легенда сезона, напиток сезона, золотая кофемашина, значок и дивиденды каждый день.', list:[
       {id:'pass', n:'Пропуск сезона', d:'Всё уже пройденное заберётся сразу.', stars:200, owned:passOwned(), prev:'pass'},
       {id:'pass15', n:'Пропуск +15 ступеней', d:'Пропуск и сразу 15 ступеней вперёд.', stars:500, owned:passOwned(), prev:'pass15'}]},
@@ -10763,8 +10763,8 @@ function shop29Items(){ const sub = ownerSub();
     atm:{d:'Покупается один раз и остаётся навсегда. Включается и переключается в Настройках.', list:[
       {id:'uniform', n:'Форма персонала', d:'Три стиля для всей команды: классика, джинса и бордо.', stars:100, owned:ext34('uniform'), prev:'uniform'},
       {id:'music', n:'Музыка в зале', d:'Джаз, лоу-фай или русский рок. Гости подпевают и спорят о музыке.', stars:75, owned:ext34('music'), prev:'music'}]},
-    vip:{d:'Самая большая покупка в игре. Её видят все: в рейтинге, в дуэлях, в гостях у тебя и даже в чужих кофейнях.', list:[
-      {id:'flagship', n:'Флагман района', d:'Золотая анимированная вывеска «Флагман», золотое имя в рейтингах и дуэлях, легендарный сотрудник с твоим именем, гости других кофеен рассказывают о тебе. Навсегда.', stars:5000, owned:ext34('flagship'), prev:'flag'}]},
+    vip:{d:'Самая большая покупка в игре. Её видят все: в рейтинге, в гостях у тебя и даже в чужих кофейнях.', list:[
+      {id:'flagship', n:'Флагман района', d:'Золотая анимированная вывеска «Флагман», золотое имя в рейтингах, легендарный сотрудник с твоим именем, гости других кофеен рассказывают о тебе. Навсегда.', stars:5000, owned:ext34('flagship'), prev:'flag'}]},
     money:{d:'Игровые деньги приходят сразу. Сумма считается от твоей выручки, но не меньше указанной.', list:[
       {id:'cash_s', n:'Конверт от инвестора', d:'Около дня выручки, сейчас +'+fmt(cashPack(1))+' ₽', stars:25, prev:'cash', k:'1 день'},
       {id:'cash_m', n:'Мама дала в долг без процентов', d:'Около трёх дней выручки, сейчас +'+fmt(cashPack(3))+' ₽', stars:60, prev:'cash', k:'3 дня'},
@@ -10817,7 +10817,7 @@ refreshEntitlements = function(){ const r = _refreshEnt29.apply(this, arguments)
 
 /* ---------- подарок другу ---------- */
 MODAL15.gift29 = (box, m, btn) => {
-  box.append(el(`<div class="eyebrow">Подарок · ${fmt(m.stars)} ★</div>`), el(`<h2>${esc(m.n)}</h2>`), el(`<p>Кому дарим? Ищи по названию кофейни. Сверху друзья и соперники по дуэлям.</p>`));
+  box.append(el(`<div class="eyebrow">Подарок · ${fmt(m.stars)} ★</div>`), el(`<h2>${esc(m.n)}</h2>`), el(`<p>Кому дарим? Ищи по названию кофейни. Сверху друзья.</p>`));
   const inp = el(`<input class="gin29" type="text" maxlength="30" placeholder="Название кофейни">`); const list = el(`<div class="dpick"></div>`);
   box.append(inp, list, btn('Закрыть', closeModal, 'ghost'));
   let tm = null, seq = 0;
@@ -11647,7 +11647,7 @@ function flag34Apply(){ if(!S || !ext34('flagship') || S.c.flag34) return; S.c.f
   badgeAdd('flagship', 'Флагман района', 'Самая большая кофейня района');
   try{ const me = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) || {}; const nm = String(me.first_name || 'Хозяин').slice(0, 20);
     const s = makeStaff('Бариста', {quirk:'none'}); s.name = nm+' Флагманский'; s.prize = true; s.legendId = 0; s.lvl = 40; s.rank = 3; s.shifts = 200; s.mood = 95; s.flag34 = true; hire(s, 'main', 'white'); syncScene('main'); }catch(e){ console.error(e); }
-  queueModal({kind:'note', title:'Ты — Флагман района', text:'Золотая вывеска уже висит, имя в рейтингах и дуэлях золотое, в команду вышел легендарный бариста с твоим именем. Гости других кофеен теперь иногда рассказывают о тебе.'});
+  queueModal({kind:'note', title:'Ты — Флагман района', text:'Золотая вывеска уже висит, имя в рейтингах золотое, в команду вышел легендарный бариста с твоим именем. Гости других кофеен теперь иногда рассказывают о тебе.'});
   save(); try{ track(true); }catch(e){} }
 const _refreshEnt34 = refreshEntitlements;
 refreshEntitlements = function(){ const r = _refreshEnt34.apply(this, arguments); setTimeout(() => { try{ flag34Apply(); }catch(e){} }, 2500); return r; };
@@ -15199,7 +15199,7 @@ const css=document.createElement('style');css.textContent='.mk-say{background:#f
   const row=c.querySelector('.subnav');items.forEach(([k,n])=>{const b=el('<button class="chipbtn" aria-pressed="'+(k===cur)+'">'+esc(n)+'</button>');b.onclick=()=>{S.c.signFrame=k||null;row.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));save();structDirty=true;sfx('tap');toast('Вывеска: '+n);};row.appendChild(b);});
   if(old)old.replaceWith(c);else p.prepend(c);
  };
- const q=queueModal;queueModal=function(m,front){if(m&&/^duel/.test(m.kind||''))return;return q.apply(this,arguments);};
+ const q=queueModal;queueModal=function(m,front){if(m&&/^duel/.test(m.kind||''))return;if(modals[0]?.kind==='mk'&&m?.kind!=='mk')front=false;return q.call(this,m,front);};
 })();
 
 (function(){
