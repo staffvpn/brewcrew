@@ -10155,18 +10155,7 @@ function marketSection(id){
   return box;
 }
 // кнопка «Выставить на трансфер» в карточке сотрудника
-const _staffModal25 = staffModal;
-staffModal = function(box, m, btn){
-  _staffModal25(box, m, btn);
-  const s = S.staff.find(x=>x.id===m.sid); if(!s || s.isYou || s.today==='sub') return;
-  const v = mkValue(s);
-  const wrap = el(`<div class="card" style="margin-top:8px"><div class="t">Трансферное окно</div><div class="d">Выставить ${esc(s.name)} на продажу другим игрокам. Пока висит объявление, сотрудник уходит из команды. Снять можно в любой момент — вернётся. Комиссия площадки 10%.</div><div class="row wrap mk-p"></div></div>`);
-  const row = wrap.querySelector('.mk-p');
-  [[0.7,'Дёшево'],[1,'Норма'],[1.5,'Дорого']].forEach(([k, n])=>{ const price = Math.round(v*k/1000)*1000; const b = el(`<button class="btn ghost">${n} · ${fmt(price)} ₽</button>`);
-    b.onclick = async () => { b.disabled = true; const r = await mkApi({op:'list', staff:mkPack(s), price, cafe:S.name}); if(r && r.ok){ removeStaff(s.id); syncScene(s.room||'main'); toast(s.name+' '+he(s,'выставлен','выставлена')+' за '+fmt(price)+' ₽'); save(); closeModal(); mkLoad(true); } else { b.disabled = false; toast((r && r.error) || 'Не получилось'); } };
-    row.appendChild(b); });
-  box.appendChild(wrap);
-};
+/* BC2: new staff transfer listings are disabled; existing payouts remain handled. */
 // деньги за проданного приходят через отчёт
 const _onTrack25 = onTrack;
 onTrack = function(r){ try{ if(r && r.ok && S && Array.isArray(r.ops)) for(const o of r.ops){ if(o.op==='trsold'){ const a = Math.max(0, Math.round(Number(o.amount)||0)); if(a){ income(a, 'events', 'Трансфер: '+(o.text||'сотрудник')); toast('Продан на трансфере: '+(o.text||'сотрудник')+' · +'+fmt(a)+' ₽'); sfx('coin'); } } } }catch(e){ console.error(e); } return _onTrack25(r); };
