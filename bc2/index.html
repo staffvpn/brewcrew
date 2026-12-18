@@ -15427,6 +15427,12 @@ def('pt_ch2',{cat:'normal',cond:P('chaos'),t:'Самое бардачное ме
   const css=document.createElement('style');css.textContent='.top #sInc,.top .lvl,.register .meta,.meters .meter .k b,.panel .xp-number,.panel .cash-journal-number{display:none!important}.meters .meter .k{justify-content:flex-start}.meters .meter .k:after{content:"";display:block;width:4px;height:4px;margin-left:4px;background:currentColor;border-radius:50%;opacity:.5}.cash-journal-number,.xp-number{visibility:hidden!important}';document.head.appendChild(css);
 })();
 
+
+/* BC2 v36 UI: cash journal and owner-XP counters are internal systems, not dashboard clutter. */
+(function(){
+  try{ const i=HALL_TABS.findIndex(x=>x[0]==='money'); if(i>=0)HALL_TABS.splice(i,1); }catch(e){}
+  const css=document.createElement('style');css.textContent='.hall-tabs [data-tab="money"],.hall-tabs [data-s="money"]{display:none!important}.owner-xp,.experience-counter,.xp-counter{display:none!important}';document.head.appendChild(css);
+})();
 /* ---------- запуск: в самом конце, когда всё объявлено ---------- */
 boot(loadLocal());
 loadConfig();
