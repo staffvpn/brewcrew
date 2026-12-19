@@ -15257,12 +15257,13 @@ var ASKS={
  ASKS['local'+i]={ic:i%2?'!':'?',who:i%2?'sit':'queue',t,d,talk:[[res,80,.003,0,voice]],treat:[[gift,-60,.007,0,'Буду заходить почаще!']],kick:[['Гость ушёл. За соседним столом стало тише.',0,-.002,1,bye]]};
 });
 var KEYS=['local0','local1','local2','local3','local4','local5','local6','local7','laptop','loud','ownfood','regular','date','complain','kid'];
-var cur=null, askT=120;
+for(let j=0;j<6;j++){KEYS.push('near_'+j);ASKS['near_'+j]={ic:'?',who:'queue'}}
+var cur=null, askT=42;
 function eligible(g,who){ if(!g||g.hidden||g.reg||g.weird||g.arch||g.secret||g.bc2Manual||g.askDone||g.state==='leave'||g.kicked||g.vip||g.ask) return false; var r=rt(S.active); if(g===r.queue[0]) return false; if(g.state==='wait'||g.state==='toPick') return false; if(who==='sit') return g.state==='sit'; return g.state==='sit'||g.state==='queue'; }
-function assign(){ var r=rt(S.active); if(!r||cur) return false; var k=pick(KEYS), a=ASKS[k]; var pool=r.guests.filter(function(g){ return eligible(g,a.who); }); if(!pool.length) return false; var g=pick(pool); g.ask=k; g.askAt=Date.now(); cur=g; return true; }
+function assign(){ var r=rt(S.active); if(!r||cur) return false; var k=chance(.44)?'near_'+RI(0,5):pick(KEYS), a=ASKS[k]; var pool=r.guests.filter(function(g){ return eligible(g,a.who)&&(!k.startsWith('near_')||g.h!==SPR_KID); }); if(!pool.length) return false; var g=pick(pool); g.ask=k; g.askAt=Date.now(); cur=g; return true; }
 window.GMENU_WEIRD=function(g,name){ if(!g||g.state==='leave'||g.askDone) return; g.ask='weird'; g.askName=name; g.askAt=Date.now(); openMenu(g); };
 function openMenu(g){ if(modals.length||sheet) return; queueModal({kind:'gmenu', gid:g.gid, g:g},true); }
-MODAL15.gmenu=function(box,m,btn){ var g=m.g; if(!g||g.state==='leave'||!g.ask){ setTimeout(closeModal,0); return; } var a=ASKS[g.ask]||ASKS.weird;
+MODAL15.gmenu=function(box,m,btn){ var g=m.g; if(!g||g.state==='leave'||!g.ask){ setTimeout(closeModal,0); return; } if(g.ask.startsWith('near_'))return window.bcLocal(g,box,btn,function(leave,line){g.ask=null;g.askDone=true;if(cur===g)cur=null;closeModal();if(leave)kick(g,line);else say(g,line);});var a=ASKS[g.ask]||ASKS.weird;
   box.append(el('<div class="eyebrow">Гость</div>'));
   box.append(el('<h2>'+esc(g.ask==='weird'?(g.askName||'Странный гость'):a.t)+'</h2>'));
   box.append(el('<p>'+esc(g.ask==='weird'?'Ведёт себя необычно. Остальные гости уже косятся.':a.d)+'</p>'));
@@ -15285,7 +15286,7 @@ cv.addEventListener('pointerdown',function(e){ try{ if(sheet||!S||modals.length)
 var _bt=bubblesTick; bubblesTick=function(dt){ _bt.apply(this,arguments); try{ if(!S||!S.isOpen||HOOK.quiet) return;
   if(cur&&(cur.state==='leave'||!cur.ask||Date.now()-cur.askAt>50000)){ if(cur.ask&&cur.state!=='leave'){ cur.ask=null; } cur=null; }
   rt(S.active).guests.forEach(function(g){ if(g.weird&&!g.ask&&!g.askDone&&g.state!=='leave'&&!g.hidden){ g.ask='weird'; g.askAt=Date.now(); } if(g.ask&&g!==cur&&g.ask!=='weird'&&Date.now()-g.askAt>50000) g.ask=null; });
-  askT-=dt; if(askT<=0){ askT=assign()?R(150,260):20; } }catch(e){} };
+  askT-=dt; if(askT<=0){ askT=assign()?R(80,150):20; } }catch(e){} };
 })();
 
 /* BC2 December: welcome spruce and accurate season reward delivery */
@@ -15725,6 +15726,354 @@ const lines={
 Официант:['Третий стол просит счёт. Они ещё меню не видели.','Стол у окна попросил окно закрыть. Это рисунок.','Несу два кофе и чужую семейную тайну.','Гость машет. Помахал в ответ. Зря.','Они поменялись местами, именами и заказами.']};
 Object.entries(lines).forEach(([k,v])=>ROLE_LINES14[k]?.push(...v));
 RUSH_LINES14.push('Где второй я? Он сегодня до шести!','Выдача! Заберите хотя бы своё!','У нас очередь загнулась обратно в зал!','Кто крикнул «я последний»? Не сглазь!');
+})();
+/* BC2 • Первый год */
+(function(){
+const $day=()=>Math.floor((Date.now()+10800000)/86400000);
+function node(tag,cls,txt){let e=document.createElement(tag);e.className=cls||'';if(txt!=null)e.textContent=txt;return e}
+function key(p,t,cb,cls=''){let e=node('button','yearBtn '+cls,t);e.type='button';e.onclick=()=>{if(!e.isConnected)return;sfx('tap');cb()};p.append(e);return e}
+function paper(k,t,desc){let e=node('section','yearPaper');e.append(node('small','',k),node('h3','',t));if(desc)e.append(node('p','',desc));return e}
+function group(p){const e=node('div','yrRow');p.append(e);return e}
+function refresh(){save();structDirty=true;renderSheet();renderHud()}
+function jump(t){openSheet('hall',t);$('#panel').scrollTop=0}
+function fold(p,label){let d=node('details','yrFold');d.append(node('summary','',label));p.append(d);return d}
+function hash(s){let n=0;for(let ch of String(s))n=(31*n+ch.charCodeAt(0))>>>0;return n}
+// Старые улучшения остаются. Цена прогнозируема до покупки.
+const tiers=[2.5,4.2,7,11,18,28,40,55,72,95,125,155,190,230,285,345,415,495,590,700];
+upCost=function(u,L,id){return Math.round(u.base*(tiers[Math.min(19,Math.max(0,L))]||700)*roomMult(id)/100)*100};
+const quarters=['Открытие','Соседи','Обеденный час','Сарафанное радио','Летняя веранда','Час пик','Постоянные гости','Своя обжарка','Второй поток','Корпоративы','Кофейный клуб','Вся улица','Годовщина'];
+const briefs=[
+ ['Быстрая выдача','Очередь тянется до двери. Сколько бы ни торопили, держи темп.'],
+ ['Без крошек','Утренний стол занят весь день. Засчитываем продажи только в чистом зале.'],
+ ['Терпение','Серия выдач подряд. Недовольный гость сбрасывает сегодняшнюю серию.'],
+ ['Работа в паре','На выдаче нужны двое. Засчитываем заказы, когда в главном зале работают два сотрудника.']
+];
+function year(){let t=$day(),y=S.bcYear||(S.bcYear={start:t,n:0,marks:0,score:0,day:t,won:0});if(y.day<t){y.day=t;y.score=0}return y}
+function mission(y){let q=Math.floor(y.n/4),k=y.n%4;return {k,q,target:[8+q*3,6+q*2,4+q,8+q*2][k],limit:y.start+y.n*7}}
+function checkYear(g,b){
+ const y=year();if(y.n>=52||y.stamp===y.day)return;
+ const {k,target,limit}=mission(y);if(y.day<limit)return;
+ if(k===2&&S.c.angry>b)y.score=0;
+ else if(S.c.guests>g&&(k!==1||dirtLevel('main')<.35)&&(k!==3||workingStaff('main').filter(s=>!s.isYou&&!s.distract).length>=2))y.score+=S.c.guests-g;
+ if(y.score>=target){y.stamp=y.day;y.marks++;y.score=0;
+ if(y.marks>=3){y.n++;y.marks=0;szAdd(55,'district');if(y.n%4===0)badgeAdd('yr'+y.n,quarters[y.n/4-1],'Четыре контракта кофейни');toast('Контракт закрыт · +55 очков сезона')}
+ else toast('Печать за смену · '+y.marks+' из 3');save();structDirty=true}
+}
+const oldTick=window.bcDistrictStep;
+window.bcDistrictStep=function(dt,g,b){oldTick(dt,g,b);if(!S||HOOK.quiet||document.hidden||!S.isOpen||S.closedUntil>absNow())return;
+if(S.c.guests!==g||S.c.angry!==b){checkYear(g,b);const e=$('#yearScore');if(e)e.textContent=scoreText(year())}}
+function scoreText(y){const z=mission(y);return y.n===52?'Все контракты выполнены':y.day<z.limit?'До следующего контракта · '+(z.limit-y.day)+' дн.':y.stamp===y.day?'Печать получена. Следующая смена завтра.':'Сегодня · '+y.score+' / '+z.target+' заказов'}
+function yearly(){
+ let y=year(),z=mission(y),done=y.n===52;
+ let p=paper('ПЕРВЫЙ ГОД   /   '+y.n+' ИЗ 52',done?'Своя кофейня':quarters[z.q]+' · '+briefs[z.k][0],done?'Годовой знак откроется после полного года работы.':briefs[z.k][1]);
+ let bar=node('div','yrTrack');for(let i=0;i<13;i++){let b=node('i');b.style.setProperty('--level',Math.max(0,Math.min(4,y.n-i*4))*25+'%');bar.append(b)}p.append(bar);
+ let mark=node('b','yrScore',scoreText(y));mark.id='yearScore';p.append(mark);
+ if(!done)p.append(node('p','', 'Печати за разные дни · '+y.marks+' / 3. За контракт +55 очков сезона.'));
+ else if(!y.won&&y.day>=y.start+365)key(p,'Забрать знак «Год за стойкой»',()=>{if(y.won)return;y.won=1;badgeAdd('yr365','Год за стойкой','52 контракта и год работы');szAdd(250,'district');refresh()});
+ else p.append(node('p','',y.won?'Знак «Год за стойкой» в коллекции.':'Осталось дней до годовщины · '+(y.start+365-y.day)));
+ if(!done)decision(p,y,z);fold(p,'Правила и награды').append(node('p','','Каждые семь реальных дней открывается следующий контракт. Выполняй их по очереди в открытой игре. Пропуски не сжигают печати. Новый день в полночь по Москве. Каждые четыре контракта дают значок. За 52 контракта и полный год — знак и 250 очков сезона.'));
+ return p
+}
+const drill={
+ 'Бариста':['На выдаче два капучино, один без лактозы. Метки стёрлись.','По пенке вроде видно, где какое.','Не отдам наугад. Пересоберу оба и подпишу стаканы до приготовления.','Отставляет обе чашки, меняет питчер, просит кассу отметить переделку и предупреждает гостей о задержке.'],
+ 'Кассир':['Деньги у гостя списались, терминал выдал отказ. За спиной очередь.','Попрошу приложить ещё раз. Потом разберёмся.','Сверю последнюю операцию и позову старшего. Второй раз пока не пробиваю.','Сверяет сумму, время и статус операции. Отдаёт очередь напарнику и объясняет гостю, как проверить возврат.'],
+ 'Повар':['До открытия десять минут. На заготовке нет даты.','Пахнет нормально, поставлю сегодняшнюю.','Уберу из выдачи. Если происхождение не подтвердим, спишу.','Ставит блюдо на стоп, сообщает кассе, изолирует контейнер и запускает свежую партию.'],
+ 'Официант':['У третьего стола остыл завтрак, а твой коллега уже пробил счёт.','Сейчас узнаю, кто виноват.','Сначала извинюсь и уточню, сколько у гостя времени на замену.','Предлагает замену с точным временем, согласует счёт с кассой и возвращается к столу до готовности.'],
+ 'Мойщица':['В мойке разбился тонкий стакан, бар просит срочно отдать чашки.','Там вроде один крупный осколок, сейчас достану.','Остановлю мойку. Попрошу взять запасные чашки.','Перекрывает рабочее место, предупреждает бар и проверяет соседнюю посуду до возобновления работы.']
+};
+const signals={late:'Утром завишу от электрички. Если пропущу одну, раньше половины десятого никак.',genius:'Мне важно, чтобы рецепты обсуждали со мной. Из-за правок посреди смены могу психануть.',sleepy:'Через пару часов после открытия меня рубит. Ночные даются легче.',talker:'Я знаю, чей сын куда поступил. Иногда забываю, что за ним ещё шесть человек.',thief:'У нас списания разрешали забирать домой. А у вас кто их считает?',smoker:'Договоримся с ребятами подменять меня минут на пять каждый час?',bore:'Если человек называет лунго американо, я обычно объясняю разницу. Даже если спешит.',blogger:'Я снимаю смены. За кадром тоже бывает слышно гостей, это надо согласовать.',drinker:'В понедельник на открытие лучше не ставьте. Пару раз уже подвожу сменщика.',workaholic:'Мне проще остаться до закрытия, чем сдавать смену. Под конец иногда руки трясутся.',lover:'В прошлой кофейне мы расстались с коллегой, а в графике всё равно стояли вместе.',philo:'На прошлом месте просили поменьше говорить с гостями о смысле жизни.'};
+const intros=['Точку в бизнес-центре закрыли вместе с этажом. Я там с самого открытия.','Последний автобус в 22:40. На прошлой работе такси съедало четверть смены.','Здесь десять минут пешком от дома. Сейчас трачу три часа на дорогу.','В вакансии обещали наставника. В первый день мне выдали ключи и пропали.','Полгода работаю на подменах. Хочется знать, когда в следующий раз выходной.','У нас было триста чеков в субботу. Четверо в графике, двое по факту.'];
+function profile(c){const n=hash(c.id),intro=n%intros.length;return c.bcTalk||(c.bcTalk={asked:[],shift:intro===1?'day':c.quirk==='sleepy'||c.quirk==='late'||n%3===0?'night':'day',intro})}
+swipeDeck=function(p,id){
+ const left=Math.max(0,Math.ceil((S.candsAt-Date.now())/1000));
+ const title=node('div','h chalk','Собеседования ');const cd=node('span','cd num','новые через '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0'));cd.id='candcd';title.append(cd);p.append(title);
+ if(!S.cands.length)p.append(node('p','empty','Свежие резюме скоро появятся здесь.'));
+ for(const c of S.cands){const a=profile(c),e=paper(c.role+' • '+(c.legendId?'Легенда':STAFF_SHIFTS[a.shift].label),c.name,c.legendId?cvOf(c).join(' '):'«'+intros[a.intro]+'»');
+ e.prepend(el('<div class="spr yrPortrait" style="'+sprStyle(staffSpr(c),48)+'"></div>'));
+ key(e,c.legendId?'Условия найма':a.asked.length?'Продолжить разговор':'Пригласить на собеседование',()=>queueModal({kind:c.legendId?'interview':'bcHire',cid:c.id,room:id},true));p.append(e)}
+};
+MODAL15.bcHire=function(box,m,btn){
+ const c=S.cands.find(x=>x.id===m.cid);if(!c){box.append(btn('Кандидат уже ушёл',closeModal));return}
+ const a=profile(c),test=drill[c.role]||drill['Кассир'],real=c.realLvl||c.lvl;
+ const again=()=>{save();$('#modalRoot').replaceChildren();showModal()};
+ box.classList.add('yrInterview');box.append(node('small','yrCap',c.role+'   /   '+(a.verified?'Практика пройдена':'Со слов кандидата · ур. '+c.lvl)),node('h2','',c.name));
+ const qs=[['Почему меняете работу?',intros[a.intro]],['Что важно в графике?',STAFF_SHIFTS[a.shift].label+'. '+(signals[c.quirk]||'Если подмена нужна завтра, скажите до вечера. У меня ещё учёба.')],[test[0],test[Math.min(3,Math.max(1,real))]],['А если напарник не вышел?',c.quirk==='workaholic'?'Давайте закрою обе смены. В прошлый раз получилось.':real>2?'Сразу предупрежу зал о времени ожидания, с кассой сократим меню. Кто у вас на подмене?':'А кому здесь звонить? На прошлом месте я просто ждал'+he(c,'','а')+' старшего.']];
+ const log=node('div','yrLog');a.asked.forEach(i=>log.append(node('b','',qs[i][0]),node('p','','— '+qs[i][1])));box.append(log);
+ if(!a.offer){
+ qs.forEach(([q],i)=>{if(!a.asked.includes(i))box.append(btn(i===2?'Пробная смена · '+q:q,()=>{a.asked.push(i);if(i===2){a.verified=true;c.interviewed=true;c.claim=false;c.lvl=real}again()},'ghost'))});
+ if(a.asked.length)box.append(btn('Обсудить условия',()=>{a.offer=true;again()}))
+ }else{
+ const shift=a.pick||a.shift;box.append(node('p','', 'Просит график «'+STAFF_SHIFTS[a.shift].label+'». '+(a.verified?'Практика · ур. '+real:'Практику не проверяли.')));
+ const r=group(box);for(const [k,n] of [['day','День'],['night','Ночь'],['full','Сутки']])key(r,n,()=>{a.pick=k;again()},shift===k?'sun':'');
+ const mult=shift===a.shift?1:1.15,draft=Object.assign({},c,{rateMul:(c.rateMul||1)*mult,contract:'white',shiftWindow:shift}),fee=hireCost(draft)+(c.ivBonus||0);
+ box.append(node('p','', (mult>1?'За другой график просит доплату 15%. ':'')+fmtR(staffShiftEstimate(draft))+' за смену. Оформление отдельно.'));
+ if(shift!=='full'&&!staffIn(m.room).some(x=>!x.isYou&&x.role===c.role))box.append(node('p','yrQuote','Вторую половину суток придётся закрыть самому или позвать напарника.'));
+ const full=staffIn(m.room).filter(s=>s.role===c.role&&!s.isYou&&s.today!=='sub').length>=staffCap(c.role);
+ const yes=btn(full?'Нет свободных мест':(S.money<fee?'Не хватает денег · ':'Нанять · ')+fmtR(fee),()=>{if(!S.cands.includes(c)||full||S.money<fee)return;c.rateMul=draft.rateMul;c.shiftWindow=shift;c.bcPromise=shift;c.mood=Math.min(100,c.mood+(mult===1?8:0));closeModal();doHire(c,m.room,'white',fee)});
+ yes.disabled=full||S.money<fee;box.append(yes,btn('Вернуться к вопросам',()=>{a.offer=false;again()},'ghost'))
+ }
+ box.append(btn('Отложить',()=>{save();closeModal()},'ghost'),btn('Отказать',()=>{S.cands=S.cands.filter(x=>x!==c);closeModal();refresh()},'ghost'));
+};
+
+const sm=staffModal;
+staffModal=function(box,m,btn){
+ sm.apply(this,arguments);let s=S.staff.find(x=>x.id===m.sid),acts=box.querySelector('.acts');if(!s||!acts||s.isYou)return;
+ const message=s.distract?'«Секунду. Я уже возвращаюсь».':s.fatigue>70?'«Я уже два раза одну чашку помыл'+he(s,'','а')+'. Дай выдохнуть».':s.mood<40?'«Только без разборок при гостях, ладно?»':s.bcPromise&&staffShiftKey(s)!==s.bcPromise?'«При найме говорили про другой график. Давай сверимся».':s.promise?'«Ты про повышение помнишь?»':s.absences?'«По поводу пропусков. Давай сразу обсудим подмену».':s.shifts>8?'«Могу показать новичкам, как у нас закрывают смену».':'«Скажи, за что отвечаю сегодня, чтобы не метаться».';
+ let text=node('p','yrQuote',message),tools=node('div','yrTools');acts.before(text,tools);
+ const main=node('div','yrPrimary');tools.append(main);
+ const plan=fold(tools,'Смена и график'),growth=fold(tools,'Деньги и развитие'),issues=fold(tools,'Разбор смены и увольнение');
+ const list=Array.from(acts.children);
+ const preferred=s.distract?'Вернуть':freshFault(s)?'Поговорить':s.fatigue>=50?'На перерыв':'Похвалить';
+ const name=x=>x.firstChild?.textContent?.trim()||'';
+ for(const word of [preferred,'На перерыв','Похвалить','График']){if(main.children.length>=2)break;const x=list.find(x=>x.parentNode===acts&&!x.disabled&&name(x).startsWith(word));if(x)main.append(x)}
+ for(const x of Array.from(acts.children)){const n=name(x);if(/пиздюлей/.test(n)){x.remove();continue}
+ (/Штраф|Уволить|Поговорить|Выговор/i.test(n)?issues:/преми|повыс|обуч|оформ|бонус|плат|аванс/i.test(n)?growth:plan).append(x)}
+ box.querySelectorAll('.staff-setting').forEach(x=>(x.classList.contains('staff-pace')?plan:growth).append(x));acts.remove();
+ for(const d of [plan,growth,issues]){if(d.children.length<2)d.remove();else d.ontoggle=()=>{if(d.open)for(const x of [plan,growth,issues])if(x!==d)x.open=false}}
+ box.classList.add('yrWorker')
+};
+// Постоянные посетители узнают заведение и реагируют на обстановку
+const locals=[
+ ['Лиза, медсестра','У меня ночная через двадцать минут. Если долго, честно скажите, я возьму чай.','Я после смены. Сегодня уже не спешу.','Чай с собой','tea','В тот раз успела к пересменке. Теперь со мной вся процедурная.','В прошлый раз пришлось бежать. Сегодня сразу скажите, успею?'],
+ ['Игорь, сосед сверху','В шесть утра что-то грохочет. Я думал, ремонт. Это вы лёд делаете?','Принёс запись с телефона. Послушаем вместе?','Угостить эспрессо','espresso','Разобрались с шумом. Это у меня дома кот открывал шкаф.','В чате дома уже обсуждают вашу кофейню. Лучше бы там обсуждали голубей.'],
+ ['Ася, иллюстратор','Сижу здесь два часа. Я ещё что-то должна взять? Не хочу мешать.','Рисую сегодня вашу стойку. Бариста весь в движении, только затылок успеваю.','Принести капучино','cappuccino','Принесла тот рисунок. Смотрите, даже ценник криво висит как в жизни.','Я только с собой, помню, как мы в прошлый раз про стол спорили.'],
+ ['Рома, молодой отец','Мелкий наконец уснул. А вы громко имя заказа кричите?','Сегодня без коляски. Странно, что обе руки свободные.','Предложить чай','tea','Жена передаёт спасибо за те десять минут тишины.','Сегодня за кофе один. В прошлый раз потом час по району катались.'],
+ ['Галя из соседней пекарни','Наша машина умерла на первом заказе. Можно я к вам людей направлю?','Мастер сказал, что надо было просто воду включить. Счёт, правда, выставил.','Сварить пробный кофе','americano','К вам мои уже ходят, даже когда наша машина работает.','Мои теперь спрашивают, можно ли к вам вообще заходить.'],
+ ['Саша, ночной монтажёр','Скинул клиенту черновик. Клиент пишет «почти идеально». Это ещё четыре часа работы.','Пришла правка «сделать снег потеплее». У вас есть идеи?','Эспрессо за счёт бара','espresso','Оставил в титрах название вашей кофейни. Вы там сразу после мамы.','Сегодня посижу в другом месте. Здесь как-то неловко теперь.']
+];
+function neighbors(){return S.bcNeighbors||(S.bcNeighbors={})}
+window.bcLocal=function(g,box,btn,finish){
+ const i=+g.ask.slice(5),data=locals[i],old=neighbors()[i]||{visits:0,rapport:0};if(!data)return;
+ const [n,q,next,t,k,good,bad]=data,drink=MENU.find(x=>x.id===k),roomId=S.active;
+ const line=old.visits===0?q:old.last==='leave'?bad:old.last==='gift'?good:old.visits%2?next:q;
+ const busy=rt(roomId).queue.length>=4,dirty=dirtLevel(roomId)>.45,wait=g.wait>24;
+ box.append(node('small','yrCap',old.visits?'Знакомый гость · визит '+(old.visits+1):'У стойки'),node('h2','',n),node('p','yrQuote','«'+line+'»'));
+ const context=dirty?'На столе осталась посуда.':wait?'Уже долго ждёт заказ.':busy?'За спиной растёт очередь.':S.weather==='rain'?'Стряхивает с куртки дождь.':'Можно спокойно поговорить.';
+ box.append(node('p','',context));
+ function act(type){
+ if(modals[0]?.g!==g)return;if(!g.ask||g.state==='leave'){closeModal();return}
+ if(type==='gift'){if(!available(roomId).includes(drink)){toast('Напиток сейчас недоступен');return}takeStock(drink.need)}
+ const points=type==='leave'?-2:type==='gift'?2:1;
+ neighbors()[i]={visits:old.visits+1,last:type,rapport:clamp(old.rapport+points,-4,6),day:S.day};
+ if(type==='talk'){g.wait=Math.max(0,g.wait-15);g.patience=(g.patience||55)+12}
+ if(old.visits>=2&&Math.abs(old.rapport)>=2&&chance(.18)&&bc2ReviewSlot()){S.reviews=S.reviews||[];S.reviews.unshift({id:S.uid++,day:S.day,stars:type==='leave'?2:5,author:n,text:type==='leave'?bad:good,reply:null});S.reviews=S.reviews.slice(0,25)}
+ if(type==='gift'&&old.rapport>=2)income(120,'events','Чаевые постоянного гостя');
+ repAdd(points*.002);finish(type==='leave',type==='gift'?'Спасибо, запомню.':type==='leave'?'Ладно. Понял'+(i===0||i===2||i===4?'а':'')+'.':dirty?'Спасибо. Подожду у окна.':busy||wait?'Спасибо, что сразу сказали.':'Вот за это к вам и хожу.');
+ save()
+ }
+ box.append(btn(dirty?'Извиниться и предложить другой стол':busy||wait?'Честно назвать время ожидания':['Предложить быстрый заказ','Уточнить время шума','Разрешить остаться','Договориться о тихой выдаче','Принять соседей','Предложить стол у розетки'][i],()=>act('talk')));
+ if(drink&&available(roomId).includes(drink))box.append(btn(t+' · со склада',()=>act('gift'),'ghost'));
+ box.append(btn('Попросить уйти',()=>act('leave'),'ghost'),btn('Позже',closeModal,'ghost'))
+};
+function guestBook(){
+ const h=neighbors(),keys=Object.keys(h);if(!keys.length)return null;
+ const e=node('section','yrPeople'),d=fold(e,'Соседи · '+keys.length+' из '+locals.length);
+ for(const k of keys){const a=h[k];d.append(node('b','',locals[k][0]),node('p','',a.visits+' виз. · '+(a.rapport>2?'доверяет':a.rapport<0?'обижен':'знакомый')+' · '+({gift:'угостили',leave:'попросили уйти',talk:'поговорили'}[a.last])))}
+ return e
+}
+
+// В тестовой кофейне используется отдельный баланс. Нет счетов и переводов.
+const colors={
+ plain:['Кофейный дом','#203d35','#e9b46b','#fff5df','#893727'],
+ plum:['Чёрная смородина','#382440','#efaac5','#fff1f4','#7b2857'],
+ sea:['Балтийский лёд','#19364b','#85d6d4','#ecf6fb','#145675'],
+ clay:['Обжарка','#49251d','#edac62','#fff2dc','#933718'],
+ matcha:['Матча и рис','#263c24','#cee291','#f8f6dd','#435e23']
+};
+function wallet(){return S.bcBoutique||(S.bcBoutique={stars:1000,owned:[],log:[],theme:'plain'})}
+function paintTheme(){const a=colors[S?.bcBoutique?.theme]||colors.plain;['--board','--yrGold','--foam','--yrWine'].forEach((k,i)=>document.documentElement.style.setProperty(k,a[i+1]))}
+const game=renderGame;renderGame=function(){paintTheme();return game.apply(this,arguments)};
+const products=shop29Items;
+SHOP29_TABS.splice(0,SHOP29_TABS.length,['look','Палитры'],['styles','Залы'],['frames','Вывески'],['atm','Команда'],['pass','Сезон'],['more','Сервис'],['money','Бюджет']);
+SHOP29_TAB='look';
+openShop=function(tab){SHOP29_TAB=SHOP29_TABS.some(x=>x[0]===tab)?tab:'look';openSheet('shop')};
+function catalog(){
+ const a=products(),w=wallet();
+ a.look={list:Object.entries(colors).map(([k,[n]])=>({id:'look_'+k,k,n,stars:k==='plain'?0:45,d:'Оформление панелей, кнопок и верхней строки. Навсегда.',prev:'palette',owned:k==='plain'||w.owned.includes(k)}))};
+ a.frames.list.forEach(x=>{x.stars=125;x.d=(FRAME29_D[x.k]||x.n)+'. Можно менять в настройках.'});
+ a.atm.list.push({id:'duo',stars:145,n:'Новая смена',d:'Форма персонала и музыка в одном комплекте. Навсегда.',prev:'uniform',owned:ext34('music')&&ext34('uniform')});
+ if(ext34('music')!==ext34('uniform'))a.atm.list.pop();
+ a.more.list=a.more.list.filter(x=>x.id!=='rename');
+ a.more.list.push({id:'nameLocal',stars:35,n:'Ребрендинг',d:'Измени название этой кофейни один раз. Только в BC2.',prev:'rename'});
+ a.more.list.push({id:'cvPack',stars:25,n:'Звонок рекрутеру',d:'Сразу добавить три резюме к текущему списку. Предложения обновляются по общему таймеру.',prev:'uniform'});
+ delete a.vip;
+ return a
+}
+function allItems(){return Object.values(catalog()).flatMap(x=>x.list)}
+function equip(it){
+ if(it.prev==='palette'){wallet().theme=it.k;paintTheme()}
+ if(it.prev==='frame')S.c.signFrame=it.k;
+ if(it.prev==='style'){S.interior=S.interior||{};S.interior.main=it.k}
+ if(it.id==='uniform'||it.id==='duo')S.c.uf34='denim';
+ if(it.id==='music'||it.id==='duo')S.c.mu34='jazz'
+}
+function checkout(id,value,season){
+ const w=wallet(),it=allItems().find(x=>x.id===id);if(!it||it.owned||w.stars<it.stars)return 'Проверь баланс или коллекцию';
+ const e=S.ent=S.ent||{},add=(k,v)=>e[k]=[...new Set([...(e[k]||[]),v])];
+ const cash={cash_s:1,cash_m:3,cash_l:8,cash_xl:20};
+ if(id==='nameLocal'){if(!value||value.length<2||value.length>28||value===S.name||/[<>]/.test(value))return 'Введи новое название от 2 до 28 букв';S.name=value}
+ else if(id==='cvPack'){
+ if(S.cands.length>9||S.candsAt-Date.now()<45000)return 'Дождись следующего обновления резюме';
+ const roles=Object.keys(ROLES).filter(k=>staffCap(k)>0);for(let i=0;i<3;i++){const c=makeStaff(roles[i%roles.length]);c.lvl=RI(1,3);S.cands.push(c)}
+ }
+ else if(id==='pass'||id==='pass15'){if(season!==sezId())return 'Начался другой сезон';e.passes=e.passes||[];e.passes.push({id:'test-'+season,season,plus:id==='pass15'?15:0})}
+ else if(id==='sub_owner')e.sub=Date.now()+30*86400000;
+ else if(cash[id])income(cashPack(cash[id]),'events','BC2 · тест магазина');
+ else if(it.prev==='palette')w.owned.push(it.k);
+ else if(it.prev==='frame')add('frames',id);
+ else if(it.prev==='style')add('interiors',id);
+ else if(id==='duo'){add('extras','uniform');add('extras','music')}
+ else if(id==='music'||id==='uniform')add('extras',id);
+ else return 'Предмет недоступен';
+ w.stars-=it.stars;w.log.unshift([it.n,it.stars]);w.log=w.log.slice(0,10);equip(it);save();
+ if(it.prev==='pass'||it.prev==='pass15')passWatch(true);return ''
+}
+buyStars=function(id){
+ if(id==='rename')id='nameLocal';
+ const x=allItems().find(x=>x.id===id);if(!x)return toast('Позиция недоступна в BC2');
+ if(x.owned)return toast('Уже в коллекции');queueModal({kind:'bcCheckout',id,season:sezId()},true)
+};
+MODAL15.bcCheckout=function(box,m,btn){
+ const x=allItems().find(x=>x.id===m.id);if(!x){box.append(btn('Закрыть',closeModal));return}
+ box.append(node('small','yrCap','ПРОБНАЯ ПОКУПКА • BC2'),node('h2','',x.n),node('p','',x.d),node('p','yrQuote','Спишем '+x.stars+' тестовых звёзд из '+wallet().stars+'. Баланс Telegram не изменится.'));
+ let field;if(x.id==='nameLocal'){field=node('input','field');field.maxLength=28;field.placeholder='Новое название';box.append(field)}
+ let confirm=btn('Подтвердить · '+x.stars+' ★',()=>{if(m.busy||m!==modals[0])return;m.busy=true;const why=checkout(m.id,field?.value.trim(),m.season);if(why){m.busy=false;toast(why);return}closeModal();refresh();toast('BC2 · '+x.n+' — готово')});confirm.disabled=x.stars>wallet().stars;box.append(confirm,btn('Отмена',closeModal,'ghost'))
+};
+renderShop29=function(p){
+ const w=wallet(),a=catalog(),top=paper('BC2   /   ТЕСТОВЫЙ БАЛАНС',w.stars+' ★','В этой версии реальные звёзды Telegram не списываются.');
+ const d=fold(top,'Покупки и тестовый баланс');
+ w.log.forEach(([n,c])=>d.append(node('p','',n+' · −'+c+' ★')));
+ key(d,'Пополнить тестовый баланс до 1 000 ★',()=>{w.stars=1000;refresh()});p.append(top);
+ for(const it of (a[SHOP29_TAB]||a.look).list){
+ let c=paper(it.owned?'КОЛЛЕКЦИЯ':'БУТИК',it.n,it.d);
+ if(it.prev==='palette'){let sw=node('div','yrSwatch');colors[it.k].slice(1).forEach(color=>{let b=node('i');b.style.background=color;sw.append(b)});c.prepend(sw)}
+ else c.insertAdjacentHTML('afterbegin',shop29Prev(it));
+ let active=it.prev==='palette'&&it.k===w.theme||it.prev==='frame'&&S.c.signFrame===it.k||it.prev==='style'&&S.interior?.main===it.k;
+ let usable=['palette','frame','style','uniform','music'].includes(it.prev);
+ const b=key(c,it.owned?(active?'Выбрано':usable?'Применить':'Активно'):'Купить · '+it.stars+' ★',()=>{if(!it.owned)return buyStars(it.id);equip(it);refresh();toast('Оформление применено')},active?'sun':'');b.disabled=!!it.owned&&(active||!usable);p.append(c)
+ }
+};
+const chapters=[
+ ['Вера принесла ключи от соседнего киоска. В нём можно поставить два стула и чайник.','Сделать комнату отдыха','Открыть окно на улицу'],
+ ['Соседи просят забрать огромный фикус. Он пережил три ремонта подъезда.','Поставить за стойкой','Отдать стол у окна'],
+ ['Столовая закрылась. Половина района хочет пообедать между двенадцатью и двенадцатью пятнадцать.','Оставить обед для своих','Принять весь отдел'],
+ ['Фотограф готов снять кофейню бесплатно. За один день до съёмки увольняется модель.','Снять портреты команды','Позвать завсегдатаев'],
+ ['На веранде течёт крыша. Денег хватит на один тент.','Накрыть выдачу','Укрыть гостей'],
+ ['Начался ливень. У двери мокрые курьеры и один очень сухой начальник.','Освободить проход для смены','Пустить всех греться'],
+ ['Старый гость подарил коробку винила. Сверху пластинка с надписью «Сторона Б лучше».','Отдать пульт бариста','Устроить вечер заявок'],
+ ['Обжарщик предлагает назвать лот в честь того, кто спас первую партию. У каждого своя версия.','Назвать в честь смены','Устроить дегустацию'],
+ ['В здании освободился кабинет с отдельным входом. Владелец дал неделю на пробу.','Перенести туда заготовки','Открыть вторую выдачу'],
+ ['Заказ на корпоратив разросся до двух этажей. Отдел кадров потерял список гостей.','Разделить выдачу по сменам','Принять всех разом'],
+ ['Первое заседание клуба. Единственная тема — зачем кому-то вообще созывать кофейный клуб.','Разобрать рецепты с командой','Устроить открытый стол'],
+ ['На улице поменяли названия остановок. Люди заходят спросить дорогу и остаются на кофе.','Разгрузить кассу','Позвать пассажиров'],
+ ['Сева нашёл первый чек и пригласил всех, кто тогда был в зале. Пришли даже те, кто ушёл из очереди.','Закрыться на час для своих','Отпраздновать всем районом']
+];
+function decision(p,y,z){
+ const a=chapters[z.q];if(!a)return;
+ const chosen=y.route?.[z.q];p.append(node('p','',a[0]));
+ if(chosen){p.append(node('b','',a[chosen]+' · '+(chosen===1?'команда быстрее на 5%':'гостей больше на 12%')));return}
+ const d=fold(p,'Решение на четыре контракта');d.append(node('p','','До конца главы первый вариант ускоряет команду на 5%, второй увеличивает поток на 12%. Выбор сохраняется. Можно играть без бонуса.'));
+ const r=group(d);for(let n of [1,2])key(r,a[n],()=>{if(Math.floor(year().n/4)!==z.q||y.route?.[z.q])return;(y.route||(y.route={}))[z.q]=n;refresh()},n===2?'sun':'')
+}
+function branch(){let y=S?.bcYear;return y?.route?.[Math.floor(y.n/4)]}
+const prevSpeed=staffSpeed;
+staffSpeed=function(s){return prevSpeed(s)*(branch()===1?1.05:1)}
+
+const ns=newState;
+newState=function(name,city,carry){let out=ns.apply(this,arguments);if(carry&&S){
+ for(let k of ['bcYear','bcBoutique','ent','passSeen','sz','szHist','szStyles','renamesUsed','badgeList','bc2OwnerGrant20261217'])if(S[k]!=null)out[k]=S[k]
+ }return out};
+const currentPrice=itemPrice,currentWeight=promoW,mod=modMul;
+itemPrice=function(m,id){return Math.round(currentPrice(m,id)*(1+(S?.bcPrices?.[m.id]||0)/100))};
+promoW=function(m){return currentWeight(m)*(1-(S?.bcPrices?.[m.id]||0)*.023)};
+modMul=function(k){const x=mod(k);return k==='traffic'?x*(S?.bcPriceFlow||1)*(branch()===2?1.12:1):x};
+function reprice(m,v){
+ const a=S.bcPrices||(S.bcPrices={});a[m.id]=v;
+ let n=0,f=0;for(let it of MENU){if(it.side||!isUnlocked(it.id)||(!it.coffee&&it.id!=='tea'))continue;n+=it.w;f+=it.w*(a[it.id]||0)}
+ S.bcPriceFlow=clamp(1-.012*f/Math.max(1,n),.82,1.12);refresh()
+}
+function prices(p){
+ for(let e of p.querySelectorAll('.menu-item')){
+ const m=MENU.find(x=>x.n===e.querySelector('.t')?.textContent?.trim());if(!m||!isUnlocked(m.id)||m.side||(!m.coffee&&m.id!=='tea'))continue;
+ const v=S.bcPrices?.[m.id]||0,margin=Math.round(itemPrice(m,S.active)-needCost(m.need));
+ const d=fold(e,'Цена · '+(v>0?'+':'')+v+'%'),r=group(d);
+ for(const pct of [-10,0,10,15])key(r,(pct>0?'+':'')+pct+'%',()=>reprice(m,pct),pct===v?'sun':'');
+ d.append(node('p','', 'После сырья остаётся около '+fmtR(margin)+' за порцию. Дорогие напитки выбирают реже. Рост средней цены снижает общий поток гостей.'))
+ }
+}
+const speak=roleLine;roleLine=function(s){
+ if(S&&s&&!s.isYou&&chance(.4)){
+ const r=rt(s.room||'main'),len=r.queue.length,friend=S.staff.find(x=>x.id!==s.id&&!x.isYou&&x.room===s.room&&staffOnDuty(x));
+ const list=[];
+ if(s.fatigue>68)list.push('Я читаю один чек третий раз. Подмените на пять минут.');
+ if(s.mood<38)list.push('Давайте после закрытия поговорим. Только без гостей.');
+ if(len>=4)list.push(friend?friend.name+', возьми очередь, я закрою выдачу.':'У меня очередь до двери. Кто на подхвате?');
+ if(s.role==='Бариста'&&stockQty('milk')<750)list.push('Молока на пару чашек. Латте пока не советуем.');
+ if(s.role==='Кассир'&&stockQty('cups')<16)list.push('Стаканы на исходе. Предлагай в зале, в чашке.');
+ if(s.bcPromise&&staffShiftKey(s)!==s.bcPromise)list.push('А график на собеседовании мы для красоты обсуждали?');
+ if(s.promise)list.push('Ты про повышение не забыл? Я вот помню.');
+ if(dirtLevel(s.room||'main')>.4)list.push('Там у окна кроссовок прилип. Чей, пока не выяснили.');
+ if(S.bcSerial?.dish&&len<2){const m=MENU.find(x=>x.id===S.bcSerial.dish);if(m&&hasStock(m.need))list.push(m.n+' на витрине. Всем советовать или через одного?')}
+ if(list.length)return pickLine(list,'bcHere'+s.id)
+ }
+ return speak.apply(this,arguments)
+};
+
+const sheetBefore=renderSheet;renderSheet=function(){
+ const out=sheetBefore.apply(this,arguments);if(!S||!sheet)return out;
+ const p=$('#panel');if(!p)return out;let st=p.scrollTop;
+ if(sheet==='hall'&&hallTab==='owner')p.prepend(yearly());if(sheet==='hall'&&hallTab==='menu')prices(p);
+ if(sheet==='hall'&&hallTab==='guests'){const e=guestBook();if(e)p.prepend(e)}
+ if(sheet==='hall'&&hallTab==='tasks'&&window.bcShiftView?.()==='story'){
+ const nav=node('div','yrRow yrQuick');key(nav,'Год · '+year().n+'/52',()=>jump('owner'));key(nav,'Магазин ★',()=>openShop());p.insertBefore(nav,p.querySelector('.serial')||null)
+ }
+ if(sheet==='set'){
+ const c=p.querySelector('.shopc');if(c){c.querySelector('.d').textContent='Палитры, вывески, форма и пропуск. Тестовые звёзды BC2.';p.prepend(c)}
+ }
+ if(sheet==='hall'&&hallTab==='season'){p.querySelectorAll('button').forEach(b=>{if(/^Пропуск.*★/.test(b.textContent)){b.disabled=false;b.onclick=()=>buyStars(b.textContent.includes('+15')?'pass15':'pass')}})}
+ p.scrollTop=st;return out
+};
+const skin=node('style');skin.textContent=`
+:root{--yrGold:#e9b46b;--yrWine:#893727;--board:#203d35;--ink:#271e19;--foam:#fff5df;--body:'Golos Text',-apple-system,system-ui,sans-serif;--disp:'Golos Text',system-ui,sans-serif}
+html body #app .top{background:var(--board);padding:7px 12px!important;border-bottom:2px solid #0003}
+html body #app .top .money{color:var(--yrGold)!important;text-shadow:none!important;font:700 clamp(16px,4.7vw,21px)/1.16 var(--body)!important;font-variant-numeric:tabular-nums;letter-spacing:-.4px}
+html body #app .top .cafe{color:#fff8e9;font:700 16px/1.2 var(--body)!important;letter-spacing:-.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html body #app .top #clk{color:#e5e1ce!important;font:500 12px/1.35 var(--body)!important}
+body .sheet,.sheethead{background-color:var(--board)}
+body .sheethead .sheettitle.chalk{font:800 21px/1.2 var(--body)!important;letter-spacing:-.45px;color:#fff4db}
+body .sheet .card:not(.chalkboard):not(.legend) .d{font:400 14px/1.4 var(--body)}
+body .sheet .card:not(.chalkboard) .t{font-family:var(--body);letter-spacing:-.2px}
+html body nav.dock .dockb{font:700 clamp(11px,3vw,14px)/1.12 var(--body);color:#322116;min-height:50px;background:#d7b889}
+html body nav.dock .dockb.on{background:var(--foam);color:var(--yrWine);box-shadow:inset 0 -4px var(--yrWine)}
+#panel .serial,#panel .districtOrder{background:var(--foam);border-color:var(--yrGold);color:var(--ink)}
+#panel .serial small,#panel .districtOrder small{color:var(--yrWine)}
+#panel .serialTabs .bcKey.gold,.yearBtn.sun{background:var(--yrGold);color:#251c15}
+#shopnav{display:grid!important;grid-template-columns:repeat(4,1fr);gap:5px!important;overflow:visible!important}
+#shopnav button.chipbtn{font:700 12px var(--body)!important;min-width:0;min-height:39px;margin:0!important;padding:5px 0!important}
+#shopnav .chipbtn[aria-pressed=true]{background:var(--yrGold);color:#231b18}
+.yearPaper,.yrPeople{color:var(--ink);background:var(--foam);padding:14px;box-shadow:0 4px #0004;border-top:4px solid var(--yrGold);margin:2px 0 6px;overflow-wrap:anywhere;line-height:1.4}
+.yearPaper>small,.yrCap{font:700 11px/1.4 var(--body);letter-spacing:1px;color:var(--yrWine)}
+.yearPaper h3{margin:5px 0;font:700 21px/1.16 var(--body);letter-spacing:-.45px}
+.yearPaper p,.yrPeople p,.yrInterview p{font:400 14px/1.4 var(--body);margin:5px 0 11px}
+.yrRow,.yrPrimary{display:flex;flex-wrap:wrap;gap:6px;align-items:stretch}
+.yearBtn{padding:10px 9px 13px;border:none;background:var(--board);font:700 14px/1.2 var(--body);width:100%;min-height:44px;color:#fff6e3;cursor:pointer;box-shadow:inset 0 -4px #0003;touch-action:manipulation}
+.yrQuick .yearBtn{background:#ffffff16;border:1px solid #ffffff45;box-shadow:none;color:#fff2dc}
+.yrRow>.yearBtn,.yrPrimary>.btn{flex:1 1 0;min-width:0;white-space:normal}
+.yrPrimary .btn small,.yrTools .btn small{display:block;font:400 12px/1.3 var(--body);margin-top:4px}
+.yrFold{border-top:1px dashed #7f624773;margin-top:8px;font:500 14px var(--body)}
+.yrFold summary{display:flex;align-items:center;justify-content:space-between;font-weight:700;min-height:43px;cursor:pointer}
+.yrFold summary:after{content:'＋';color:var(--yrWine);font-size:20px}.yrFold[open] summary:after{content:'−'}
+.yrFold summary::-webkit-details-marker{display:none}
+.yrFold .btn,.yrInterview .btn,.yrTools .btn{min-height:44px;white-space:normal;line-height:1.25}
+.yrQuote{border-left:3px solid var(--yrWine);background:#855c2711;padding:9px 12px;margin:10px 0;font-size:14px}
+.yrLog{max-height:24vh;overflow-y:auto;font-size:13px}.yrLog p{margin:4px 0 9px}
+.yrPortrait,.yearPaper>.sp29{float:right;margin:0 0 8px 10px}
+.yrTrack,.yrSwatch{display:flex;gap:3px;margin:9px 0}
+.yrTrack i,.yrSwatch i{height:9px;flex:1;background:linear-gradient(to top,var(--board) var(--level),#b69a702f var(--level))}
+.yrSwatch{float:right;width:30%;border:1px solid #0002;gap:0;margin:0 0 6px 6px}.yrSwatch i{height:39px}
+.yrScore{display:block;color:var(--board);font-size:14px}
+@media (max-width:358px){.yearPaper{padding:11px}#shopnav button.chipbtn{font-size:11px!important}.yrPrimary{display:block}}
+`;document.head.append(skin);
 })();
 /* ---------- запуск: в самом конце, когда всё объявлено ---------- */
 boot(loadLocal());
