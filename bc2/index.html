@@ -1494,7 +1494,7 @@ function taskProg(kind, v, item){
     if(t.done || t.failed || t.kind !== kind) continue;
     if(kind==='sell' && t.item !== item) continue;
     t.prog += v;
-    if(t.prog >= t.goal){ t.prog = t.goal; t.done = true; if(!szActivePlay()) t.seasonOffline = true; income(t.reward); HOOK.toast('Задание выполнено: +'+fmtR(t.reward)); HOOK.sfx('level'); addXp(30); }
+    if(t.prog >= t.goal){ t.prog = t.goal; t.done = true; income(t.reward); HOOK.toast('Задание выполнено: +'+fmtR(t.reward)); HOOK.sfx('level'); addXp(30); }
   }
 }
 function fmtR(n){ n = Math.round(n); return (n<0?'−':'')+Math.abs(n).toLocaleString('ru-RU').replace(/ |,/g,' ')+' ₽'; }
