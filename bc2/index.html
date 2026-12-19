@@ -6590,12 +6590,12 @@ function renderStart(){
   const ref = startParam();
   const w = el(`<div class="start">
     <div class="logo">Brew Crew</div>
-    <div class="note kraft"><p>Ты снял пустое помещение на первом этаже. Голые стены, розетка и запах чужого ремонта. Денег — ${fmt(START_CAPITAL)} ₽. Дальше всё сам.</p>${ref?'<p class="gift">Тебя позвал друг: +100 000 ₽ к стартовому капиталу.</p>':''}</div>
-    <div class="h chalk">Как назовёшь</div>
-    <div class="namegen"><div class="bigname" id="bn"></div><button class="btn ghost" id="dice">Другое</button></div>
-    <input class="field" id="own" maxlength="28" placeholder="Или впиши своё" autocomplete="off">
+    <div class="note kraft"><p>Ключи у тебя. В зале одна розетка, за дверью уже спрашивают про туалет. Сначала поставь стойку, потом собери команду. На всё — ${fmt(START_CAPITAL)} ₽. Дальше всё сам.</p>${ref?'<p class="gift">Тебя позвал друг: +100 000 ₽ к стартовому капиталу.</p>':''}</div>
+    <div class="h chalk">Название кофейни</div>
+    <div class="namegen"><div class="bigname" id="bn"></div><button class="btn ghost" id="dice">Ещё вариант</button></div>
+    <input class="field" id="own" maxlength="28" placeholder="Своё название" autocomplete="off">
     <div class="d" id="nmst" style="min-height:16px"></div>
-    <button class="btn big" id="go">Дальше: обставить зал</button>
+    <button class="btn big" id="go">Обставить зал</button>
     <div class="empty" style="font-size:12px">Кофейня работает круглосуточно, даже когда игра закрыта. Только для 18+. <a href="privacy.html" target="_blank" rel="noopener">Политика конфиденциальности</a></div>
   </div>`);
   app.appendChild(w);
@@ -6738,7 +6738,7 @@ function renderSheet(){
   if(sheet==='up') renderUpgrades(p, id);
   else if(sheet==='set') renderSettings(p);
   else {
-    const f = {team:()=>renderTeam(p,id), tasks:()=>{ renderTasks(p); salesCards(p); }, stock:()=>renderStock(p,id), money:()=>renderFin(p), menu:()=>renderMenu(p), guests:()=>renderGuests(p), district:()=>renderDistrict(p), rooms:()=>{ sub='rooms'; renderMore(p); }, story:()=>renderStory(p), owner:()=>renderOwner(p)}[hallTab];
+    const f = {team:()=>renderTeam(p,id), tasks:()=>{ renderTasks(p); if(window.bcShiftView?.()==="work")salesCards(p); }, stock:()=>renderStock(p,id), money:()=>renderFin(p), menu:()=>renderMenu(p), guests:()=>renderGuests(p), district:()=>renderDistrict(p), rooms:()=>{ sub='rooms'; renderMore(p); }, story:()=>renderStory(p), owner:()=>renderOwner(p)}[hallTab];
     (f || (()=>renderTeam(p,id)))();
   }
   p.scrollTop = st;
@@ -15462,10 +15462,25 @@ const issues=[
 ['Родительский чат','Родители пришли обсудить подарок учителю. Через минуту образовали ещё три чата.','Удержи очередь без скандала','calm','Подарили учителю тишину. Он просил именно её.'],
 ['Большая пересменка','В соседнем кафе сломалась машина. Их бариста встали в твою очередь и молча смотрят на помол.','Обслужи коллег до конца перерыва','speed','Один попросил работу. Второй унёс его обратно.']
 ];
+issues.push(
+['Тайный Санта вскрылся','Курьер сдал все подарки одному Серёже. Серёжа позвал отдел делить добычу. Один уже надел чужой халат.','Обслужи отдел без скандала','calm','Халат оказался Серёжин. Сам себе дарил.'],
+['Ёлка в лифт не влезла','Соседи временно занесли ёлку в зал. Слово «временно» они произнесли, уже вызывая такси.','Закончи с чистым залом','clean','Ёлку забрали. В совке хватит на вторую.'],
+['Стоянка саней','У театра аншлаг. На обед выбежали сразу семь Дедов Морозов. У всех через пять минут выход.','Успей к началу спектакля','speed','Все успели. Один играл сугроб и мог особо не спешить.'],
+['Столик на двоих','У бухгалтерии корпоратив. Бронь на двоих оказалась на два отдела. Все уже здесь.','Не дай очереди разругаться','calm','Бухгалтерия закрыла год. Счёт закрывал один стажёр.'],
+['Хлопушка','Кто-то открыл хлопушку над стойкой. Конфетти везде, даже под наклейкой «не вскрывать».','Убери зал до конца заказа','clean','Последнюю блёстку торжественно сняли с директора.'],
+['Фото на календарь','Фотограф собрал весь двор на общее фото. Пока заряжается вспышка, все пошли за кофе.','Выдай напитки до съёмки','speed','На фото все с твоими стаканами. Бесплатная реклама на год.'],
+['Две Снегурочки','Два агентства прислали по Снегурочке. Обе требуют позвать старшего Деда.','Удержи очередь без жалоб сверх лимита','calm','Дед пришёл один. Оказалось, работает в обоих агентствах.'],
+['Обмен подарками','В зале меняют неудачные подарки. Кто-то уже три раза обменял одну и ту же свечу.','Закончи с чистым залом','clean','Свеча досталась тебе. Пахнет кофе. Издеваются.'],
+['Вечно последний','У пункта выдачи пропал интернет. Очередь временно переехала к твоему терминалу.','Выдай заказы до восстановления связи','speed','Связь вернулась. Один мужчина по привычке разделся перед зеркалом.'],
+['Самая длинная ночь','Смена охраны торгового центра наконец-то закончилась. Ребята хотят кофе и минуту тишины.','Проследи за настроением гостей','calm','Никто не шумел. Начальник охраны уснул с открытыми глазами.'],
+['До курантов','Осталось забрать торт, купить горошек и заскочить к тебе. Город решил сделать это одновременно.','Обслужи праздничный поток','speed','Кто-то забыл горошек. Похоже, твой оливье спасён.'],
+['Первое января','Один гость сел у окна. За ним молча вошли ещё десять в одинаковых свитерах. Никто не понимает, откуда они знакомы.','Сдай чистый зал','clean','Нашлась общая фотография. На ней ты тоже в этом свитере.']);
+const winterStart=Date.UTC(2026,11,21)/86400000;
+function issueFor(d){return d>=winterStart&&d<winterStart+12?7+d-winterStart:((d%7)+7)%7}
 const today=()=>Math.floor((Date.now()+10800000)/86400000);
 function daily(){
  let a=S.bcDistrict;if(a?.live)return a;const d=today();
- if(!a||(!a.live&&a.day<d))a=S.bcDistrict={day:d,i:((d%7)+7)%7,tries:0,count:0};
+ if(!a||(!a.live&&a.day<d))a=S.bcDistrict={day:d,i:issueFor(d),tries:0,count:0};
  return a;
 }
 function begin(a,hard){
@@ -15508,7 +15523,7 @@ window.bcDistrictStep=function(dt,g,bad){
  elapsed+=dt;if(elapsed>.45){elapsed=0;paint();}
 };
 const tasks=renderTasks;renderTasks=function(p){
- tasks.apply(this,arguments);const a=daily(),[title,story,goal,type]=issues[a.i];
+ if(window.bcShiftView?.()==="work"){tasks.apply(this,arguments);return}if(window.bcShiftView?.()==="story")return;const a=daily(),[title,story,goal,type]=issues[a.i];
  const box=el('<section class="districtOrder"><small>РАЙОННАЯ ГАЗЕТА · '+(a.won?'ЗАКАЗ ЗАКРЫТ':'СЕГОДНЯ')+'</small><h3>'+title+'</h3><p>'+story+'</p><strong>'+goal+'</strong><p>'+(type==='clean'?'В конце главный зал должен быть чистым. Если грязно, успей убрать до конца таймера.':type==='calm'?'Обычный заказ допускает одного недовольного, большой — ни одного.':'Каждая продажа идёт в зачёт. Большой заказ сильнее увеличивает поток гостей.')+'</p><div id="bcOrderProgress"></div><div class="bcChoices"></div><p class="bcOutcome"></p></section>');
  const msg=box.querySelector('.bcOutcome');msg.textContent=a.reason||'Две попытки в сутки. Отсчёт идёт, пока игра открыта и кофейня работает.';
  if(!a.live&&!a.won)msg.textContent+=' За три и семь побед — особые значки.';
@@ -15584,11 +15599,11 @@ function chapter(){
  button(p,'Вернуться в зал',()=>openSheet(null));
  }else{
  const fee=a.ok?a.fee:Math.round(a.fee*.2);
- p.append(el('<p>'+(a.ok?'Справились':'План сорвался')+' · '+meterText(a)+'</p><p>Для своих — настроение всей команды +'+(a.ok?12:4)+', репутация +'+(a.ok?'0,03':'0,01')+'. За деньги — '+fmtR(fee)+'.</p>'));
+ p.append(el('<p>'+(a.ok?'Справились':'План сорвался')+' · '+meterText(a)+'<br>За главу +'+(a.ok?(a.bold?35:20):5)+' очков сезона</p><p>Для своих — настроение всей команды +'+(a.ok?12:4)+', репутация +'+(a.ok?'0,03':'0,01')+'. За деньги — '+fmtR(fee)+'.</p>'));
  const r=row(p);[true,false].forEach(home=>button(r,d[home?8:9],()=>{
  if(b.active!==a)return;b.active=null;b.past.push({id:i,home,ok:a.ok,bold:a.bold});
  if(home){S.staff.forEach(s=>s.mood=Math.min(100,s.mood+(a.ok?12:4)));repAdd(a.ok?.03:.01)}else income(fee,'events',d[1]);
- if(b.past.length===stories.length)badgeAdd('serialFriends','Все свои','Восемь историй за стойкой');
+ szAdd(a.ok?(a.bold?35:20):5,'district');if(b.past.length===stories.length)badgeAdd('serialFriends','Все свои','Восемь историй за стойкой');
  redraw(d[home?10:11]);},home?'':'gold'))
  }
  return p
@@ -15630,10 +15645,27 @@ function archive(){
  const e=el('<details class="serial"><summary>Знакомые района · '+past.length+'</summary></details>');
  past.slice().reverse().forEach(x=>{const d=stories[x.id];e.append(el('<p><b>'+d[0]+'</b><br>'+d[x.bold?3:4]+' · '+(x.ok?'справились':'сорвалось')+'<br>'+d[x.home?8:9]+'. '+d[x.home?10:11]+'</p>'))});return e
 }
+function shortcuts(p){
+ const cards=Array.from(p.children).filter(x=>x.querySelector('.t')||x.matches('.h'));
+ if(cards.length<4)return;
+ const e=el('<details class="serial"><summary>Быстрый переход</summary></details>'),r=row(e);
+ for(const x of cards){const name=(x.querySelector('.t')||x).textContent.trim().slice(0,42);if(!name)continue;button(r,name,()=>{e.open=false;p.scrollTop+=x.getBoundingClientRect().top-p.getBoundingClientRect().top-10})}
+ p.prepend(e);
+}
+function priority(p){
+ const items=Array.from(p.querySelectorAll('.card.up')).filter(x=>x.parentElement===p);
+ if(!items.length)return;
+ const opts=items.map(x=>[x,Number(x.querySelector('button[data-cost]')?.dataset.cost)]).filter(([x,c])=>c>0&&c<=S.money&&x.querySelector('button')?.dataset.lock!=='1').sort((a,b)=>a[1]-b[1]);
+ const e=panel('УЛУЧШЕНИЯ • БЮДЖЕТ',opts.length?'Сейчас по карману':'Копим на улучшения',opts.length?'Первыми идут самые доступные варианты. Нажми, чтобы посмотреть эффект перед покупкой.':'Проверь требования к следующему уровню ниже.');
+ if(opts.length){const r=row(e);for(const [x,c] of opts.slice(0,3))button(r,(x.querySelector('.t')?.textContent||'Перейти').split(' (')[0]+' · '+fmtR(c),()=>{p.scrollTop+=x.getBoundingClientRect().top-p.getBoundingClientRect().top-8})}
+ p.prepend(e)
+}
 let page='story',memory=false;
+window.bcShiftView=()=>page;
 const draw=renderSheet;renderSheet=function(){
  const out=draw.apply(this,arguments),p=$('#panel');if(!p||!S)return out;
  const st=p.scrollTop;
+ if(sheet==='up')priority(p);if(sheet==='set')shortcuts(p);
  const sec=$('.sheethead');if(sec&&!sec.querySelector('.serialClose')){
  button(sec,'×',()=>openSheet(null),'serialClose').setAttribute('aria-label','Закрыть панель');
  }
@@ -15648,6 +15680,7 @@ const draw=renderSheet;renderSheet=function(){
  else {p.replaceChildren(chapter(),mode());const low=lowStock();if(low.length)button(p,'Пополнить склад · '+low.map(k=>STOCK[k].n).join(', '),()=>go('stock'),'red')}
  p.prepend(tabs)
  }
+ if(hallTab==='owner'){const e=panel('ЛЮДИ ЗА СТОЙКОЙ','Глав завершено · '+book().past.length+' из 8','Закончи все восемь историй, чтобы получить значок «Все свои».');button(e,book().past.length===8?'Знакомые района':'К истории',()=>{page='story';go(book().past.length===8?'guests':'tasks')});p.prepend(e)}
  if(hallTab==='menu'){p.prepend(feature());p.querySelectorAll('.menu-item').forEach(c=>{const n=c.querySelector('.t')?.textContent,m=MENU.find(x=>x.n===n);if(m&&isUnlocked(m.id))c.append(el('<p class="yieldNote">'+esc(supplies(m))+'</p>'))})}
  if(hallTab==='team'){const e=care();if(e)p.prepend(e)}
  if(hallTab==='guests'){const e=archive();if(e){e.open=memory;e.ontoggle=()=>{if(e.isConnected)memory=e.open};p.prepend(e)}}
