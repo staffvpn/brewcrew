@@ -15572,9 +15572,9 @@ window.bcDistrictStep=function(dt,g,bad){
  step(dt,g,bad);const a=live();if(!a||a.phase!==1||HOOK.quiet||document.hidden||!S.isOpen||S.closedUntil>absNow())return;
  a.count+=Math.max(0,S.c.guests-g);a.bad+=Math.max(0,S.c.angry-bad);
  if(a.bad>a.limit||a.count>=a.goal){
- page='story';a.phase=2;a.ok=a.bad<=a.limit;save();structDirty=true;toast(stories[a.id][0].split(' •')[0]+' ждёт ответа в «Смене»');
+ if(page!=='daily'||!S.bcDistrict?.live)page='story';a.phase=2;a.ok=a.bad<=a.limit;save();structDirty=true;toast(stories[a.id][0].split(' •')[0]+' ждёт ответа в «Смене»');
  }
- const meter=document.getElementById('serialMeter');if(meter&&meter.textContent!==meterText(a))meter.textContent=meterText(a);
+ if(S.c.guests===g&&S.c.angry===bad)return;const meter=document.getElementById('serialMeter');if(meter&&meter.textContent!==meterText(a))meter.textContent=meterText(a);
 };
 const meterText=a=>'Выдано '+Math.min(a.goal,a.count)+' из '+a.goal+' · недовольных '+a.bad+' из '+a.limit;
 function redraw(msg){save();renderSheet();renderHud();if(msg)toast(msg)}
@@ -15689,7 +15689,7 @@ const draw=renderSheet;renderSheet=function(){
  p.scrollTop=st;return out
 };
 window.bcDayPanel=()=>{page='daily';op('hall','tasks');$('#panel').scrollTop=0};
-const op=openSheet;openSheet=function(k,t){if(k==='hall'&&live()?.phase===2&&(!t||t==='tasks'))page='story';return op.apply(this,arguments)};
+const op=openSheet;openSheet=function(k,t){if(k==='hall'&&live()?.phase===2&&(!t||t==='tasks')){page='story';return op.call(this,k,'tasks')}return op.apply(this,arguments)};
 const style=document.createElement('style');style.textContent=`
 #panel{scroll-padding-bottom:28px;overscroll-behavior:contain}
 #panel>*{flex-shrink:0;min-width:0}
@@ -15708,7 +15708,7 @@ const style=document.createElement('style');style.textContent=`
 .sheethead .serialClose{position:absolute;right:9px;top:0;width:38px;min-height:34px;padding:0 0 4px;background:#ffffff14;font:25px/1 var(--body);color:#fff3dc}
 #panel .yieldNote{font-size:12px;color:#68472a;margin:9px 0 0;border-top:1px dashed #bc9e79;padding-top:6px}
 html body .sheet[data-k="hall"] #hallnav .chipbtn[data-t="season"]{grid-column:span 2;flex-direction:row}
-html body .sheet[data-k="hall"] #hallnav .chipbtn[aria-pressed="true"]{color:#ffdc91!important;outline:2px solid #f6c471;outline-offset:-2px}
+html body .sheet[data-k="hall"] #hallnav .chipbtn[aria-pressed="true"]{background-color:#214d40!important;color:#ffedc5!important;outline:2px solid #f6c471;outline-offset:-2px}
 html body #panel .btn:not(.sm){min-height:42px;white-space:normal;line-height:1.2}
 #panel .card .d{line-height:1.4}#panel .card{overflow-wrap:anywhere}
 #panel button:active,.dock button:active{transform:translateY(2px)}
