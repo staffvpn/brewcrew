@@ -7477,6 +7477,7 @@ function frame(t){
   hideBoot();
   try{
   if(S && $('#sMoney')){
+    const districtBefore=S.c.guests,districtAngry=S.c.angry;
     gAcc += dt*1000 / REAL_PER_GMIN; const whole = Math.floor(gAcc); if(whole){ gAcc -= whole; const wasOpen = S.isOpen, d0 = S.day; advanceGameMinutes(whole); if(wasOpen !== S.isOpen || d0 !== S.day){ for(const r of S.rooms) syncScene(r.id); structDirty = true; } if(d0 !== S.day && S.fin.hist[0] && !document.hidden) queueModal({kind:'receipt', f:S.fin.hist[0]}); }
     const id = S.active;
     if(!room(id)){ S.active = 'main'; }
@@ -7484,6 +7485,7 @@ function frame(t){
     simRoom('main', dt); if(room('hall2')) simRoom('hall2', dt); if(S.active!=='main' && S.active!=='hall2' && room(S.active)) simRoom(S.active, dt);
     // остальные залы считаются по средним
     if(S.isOpen && S.closedUntil <= absNow()) for(const r of S.rooms){ if(r.id===S.active || r.id==='main' || r.id==='hall2') continue; const rr = rt(r.id); const st = stats(r.id); rr.acc += Math.min(st.lambda + st.lambdaD, st.through) * dt * 0.9; while(rr.acc >= 1){ rr.acc -= 1; const res = sellOne(r.id); if(res.fail){ S.c.angry++; } } }
+    window.bcDistrictStep(dt,districtBefore,districtAngry);
     maybeDistract(); bubblesTick(dt);
     if(Date.now() > (S.candsAt||0)){ refreshCands(); structDirty = true; }
     scheduleEvents(Date.now());
@@ -15360,7 +15362,12 @@ var _bt=bubblesTick; bubblesTick=function(dt){ _bt.apply(this,arguments); try{ i
   };
   /* Награды из основы, которых не было в BC2: конкуренты и события пути. */
   try{
-    def('rp_flyers',{cat:'normal',t:'Листовки про тараканов',x:'У входа разложены листовки: «В кофейне напротив видели таракана размером с круассан». Внизу мелко: «{s}».',pre:rv,o:[
+    function rv(inc){const rival=pick(RIVALS);inc.sname=rival.n;inc.rid=rival.id;return true;}
+function win(){S.c.districtRevenge=(S.c.districtRevenge||0)+1;}
+function M(b){return Math.round(b*(1+.25*(Math.max(1,S.level)-1))/50)*50;}
+function G(a,b,p=.5){return ()=>{const [fx,out]=chance(p)?a:b;return {fx:{...fx},out};};}
+function P(path){return state=>state.path===path;}
+def('rp_flyers',{cat:'normal',t:'Листовки про тараканов',x:'У входа разложены листовки: «В кофейне напротив видели таракана размером с круассан». Внизу мелко: «{s}».',pre:rv,o:[
  {t:'Повесить ответ: «Наш таракан — талисман, гладить можно»',fx:function(){ win(); return {fx:{soul:2,mod:['traffic',1.08,6,'Ответные листовки: гостей +8%']},out:'Гостям смешно, листовки фотографируют. Кто-то спросил, где таракана можно погладить.'}; }},
  {t:'Выкинуть их листовки им под дверь',fx:G([{chaos:2,pathos:1},'Выкинули. Утром листовок у них под дверью стало вдвое больше. Это была ошибка.'],[{chaos:1},'Ночью листовки унёс ветер. Прямо к ним в окно. Справедливость.'])},
  {t:'Позвать санэпид к себе и повесить акт проверки',fx:function(){ return {fx:{m:-M(800),rep:2},out:'Акт «Нарушений нет» висит у входа в рамке. Таракан на листовках выглядит неубедительно.'}; }}]});
@@ -15432,6 +15439,85 @@ def('pt_ch2',{cat:'normal',cond:P('chaos'),t:'Самое бардачное ме
 (function(){
   try{ const i=HALL_TABS.findIndex(x=>x[0]==='money'); if(i>=0)HALL_TABS.splice(i,1); }catch(e){}
   const css=document.createElement('style');css.textContent='.hall-tabs [data-tab="money"],.hall-tabs [data-s="money"]{display:none!important}.owner-xp,.experience-counter,.xp-counter{display:none!important}';document.head.appendChild(css);
+})();
+(function(){
+const issues=[
+['Последняя электричка','Электричку отменили. На платформе остались сорок человек и один термос. Термос уже пуст.','Успей обслужить очередь','speed','Водитель забрал кофе и спросил, как отсюда уехать.'],
+['Чистая пятница','Уборщица бизнес-центра отмечает выходной. Всем отделом. У вас.','Сохрани чистоту к концу заказа','clean','На столе оставили записку «Нормально». У них это высшая оценка.'],
+['Свадьба на вынос','Жених забыл заказать банкет. Пока невеста паркуется, он решил начать с кофе.','Не дай гостям уйти злыми','calm','Букет поймал курьер. Теперь переживает.'],
+['Ночная печать','Типография печатает меню для соседей. Всем цехом пришли узнать, что такое «флэт уайт».','Успей до запуска тиража','speed','Напечатали «флэт Вадик». Вадик с третьей смены счастлив.'],
+['Белые перчатки','Съёмочная группа снимает рекламу салфеток. Нужен идеальный стол. Режиссёр уже трогает подоконник.','Закончи заказ с чистым залом','clean','В титрах указали мойщицу. Режиссёра забыли.'],
+['Родительский чат','Родители пришли обсудить подарок учителю. Через минуту образовали ещё три чата.','Удержи очередь без скандала','calm','Подарили учителю тишину. Он просил именно её.'],
+['Большая пересменка','В соседнем кафе сломалась машина. Их бариста встали в твою очередь и молча смотрят на помол.','Обслужи коллег до конца перерыва','speed','Один попросил работу. Второй унёс его обратно.']
+];
+const today=()=>Math.floor((Date.now()+10800000)/86400000);
+function daily(){
+ let a=S.bcDistrict;if(a?.live)return a;const d=today();
+ if(!a||(!a.live&&a.day<d))a=S.bcDistrict={day:d,i:((d%7)+7)%7,tries:0,count:0};
+ return a;
+}
+function begin(a,hard){
+ if(a!==daily()||a.live||a.won||a.tries>=2)return;
+ if(!S.isOpen||S.closedUntil>absNow()){toast('Дождись открытия кофейни');return;}
+ const n=Math.min(8,3+Math.floor(S.level/6));
+ Object.assign(a,{live:true,hard,goal:n+(hard?3:0),time:hard?240:300,count:0,angry:0,tries:a.tries+1,reason:'',prize:Math.round(dayBase()*(hard?.28:.12)/100)*100});
+ save();openSheet(null);toast('Заказ принят · '+issues[a.i][0]);
+}
+function finish(a,ok,reason){
+ if(!a.live)return;
+ a.live=false;a.won=ok;a.reason=reason;
+ if(ok){
+ income(a.prize,'events',issues[a.i][0]);szAdd(a.hard?45:20,'district');
+ S.bcWins=(S.bcWins||0)+1;
+ if(S.bcWins===3)badgeAdd('district3','Свой в районе','Три заказа района');
+ if(S.bcWins===7)badgeAdd('district7','Вывезли всем залом','Семь заказов района');
+ }
+ save();structDirty=true;toast(ok?'Заказ сдан · +'+fmtR(a.prize):reason);
+}
+const mul=modMul;modMul=function(k){const v=mul.apply(this,arguments),a=S&&S.bcDistrict;return k==='traffic'&&a?.live&&!HOOK.quiet&&!document.hidden&&S.isOpen&&S.closedUntil<=absNow()?v*(a.hard?1.55:1.25):v;};
+function label(a){return a.live?a.count+'/'+a.goal+' · '+Math.ceil(a.time)+' с':a.won?'Заказ сдан':a.tries>=2?'Итоги смены':a.tries?'Повторить заказ':'Заказ района';}
+function paint(){
+ const a=daily(),row=document.querySelector('.pillrow')||$('#pills');if(!row)return;
+ let b=$('#districtAction');if(!b){b=el('<button id="districtAction"></button>');b.onclick=()=>openSheet('hall','tasks');row.prepend(b);}
+ const val=label(a);if(b.textContent!==val)b.textContent=val;
+ b.classList.toggle('running',!!a.live);
+ const meter=$('#bcOrderProgress');if(meter&&a.live)meter.textContent=val+' · '+(issues[a.i][3]==='clean'?(dirtLevel('main')<.35?'чисто':'нужна уборка'):issues[a.i][3]==='calm'?'недовольных '+a.angry:'очередь ждёт');
+}
+let elapsed=0;
+window.bcDistrictStep=function(dt,g,bad){
+ const a=S.bcDistrict||daily();
+ if(a.live&&!HOOK.quiet&&S.isOpen&&S.closedUntil<=absNow()&&!document.hidden&&!(modals.length)){
+ a.time=Math.max(0,a.time-dt);a.count+=Math.max(0,S.c.guests-g);a.angry+=Math.max(0,S.c.angry-bad);
+ const type=issues[a.i][3];
+ if(type==='calm'&&a.angry>(a.hard?0:1))finish(a,false,'Слишком много недовольных');
+ else if(a.count>=a.goal&&(type!=='clean'||dirtLevel('main')<.35))finish(a,true,issues[a.i][4]);
+ else if(!a.time)finish(a,false,a.count>=a.goal?'Не успели убрать зал':'Не успели выдать заказ');
+ }
+ elapsed+=dt;if(elapsed>.45){elapsed=0;paint();}
+};
+const tasks=renderTasks;renderTasks=function(p){
+ tasks.apply(this,arguments);const a=daily(),[title,story,goal,type]=issues[a.i];
+ const box=el('<section class="districtOrder"><small>РАЙОННАЯ ГАЗЕТА · '+(a.won?'ЗАКАЗ ЗАКРЫТ':'СЕГОДНЯ')+'</small><h3>'+title+'</h3><p>'+story+'</p><strong>'+goal+'</strong><p>'+(type==='clean'?'В конце главный зал должен быть чистым. Если грязно, успей убрать до конца таймера.':type==='calm'?'Обычный заказ допускает одного недовольного, большой — ни одного.':'Каждая продажа идёт в зачёт. Большой заказ сильнее увеличивает поток гостей.')+'</p><div id="bcOrderProgress"></div><div class="bcChoices"></div><p class="bcOutcome"></p></section>');
+ const msg=box.querySelector('.bcOutcome');msg.textContent=a.reason||'Две попытки в сутки. Отсчёт идёт, пока игра открыта и кофейня работает.';
+ if(!a.live&&!a.won)msg.textContent+=' За три и семь побед — особые значки.';
+ if(a.won)msg.textContent+='  +'+fmtR(a.prize)+' и '+(a.hard?45:20)+' очков сезона. Новый заказ завтра.';
+ else if(a.live)box.querySelector('#bcOrderProgress').textContent=label(a);
+ else if(a.tries<2){[false,true].forEach(h=>{const n=Math.min(8,3+Math.floor(S.level/6))+(h?3:0);const b=el('<button><b>'+(h?'Большой':'Обычный')+'</b><span>'+n+' продаж за '+(h?4:5)+' мин</span><em>+'+fmtR(Math.round(dayBase()*(h?.28:.12)/100)*100)+'</em></button>');b.onclick=()=>begin(a,h);box.querySelector('.bcChoices').append(b);});}
+ else msg.textContent+=' · Новый заказ завтра.';
+ p.prepend(box);
+};
+const css=document.createElement('style');css.textContent=`
+#districtAction{flex:none!important;color:#ffdf9a;background:#263f35;border:1px solid #aa8751;padding:7px 10px;font:700 12px var(--body);min-height:34px;white-space:nowrap;box-shadow:inset 0 -3px #162b25}
+#districtAction.running{background:#9e3829;color:#fff4d9;border-color:#ffc972}
+.sheetbody>*{flex-shrink:0}.districtOrder{background:#f5e9d1;color:#32231c;padding:15px 14px;border-top:4px solid #bd4934;box-shadow:3px 4px #151c16;line-height:1.35}
+.districtOrder small{font:700 10px var(--mono);letter-spacing:1.4px;color:#8f3827}
+.districtOrder h3{margin:6px 0;font:800 21px/1.14 var(--disp);letter-spacing:-.7px;overflow-wrap:anywhere}
+.districtOrder p{margin:6px 0 10px;font-size:13px}.districtOrder strong{display:block;border-top:1px dashed #a58c64;padding-top:9px;font-size:14px}
+.bcChoices{display:grid;grid-template-columns:1fr 1fr;gap:7px}.bcChoices button{border:0;background:#214936;color:#fff7e2;display:grid;gap:4px;padding:10px 4px;box-shadow:inset 0 -3px #0003}.bcChoices button+button{background:#913b2b}.bcChoices span{font-size:11px}.bcChoices em{font:700 13px var(--mono);color:#ffdc91}.districtOrder .bcOutcome{margin:10px 0 0;color:#694733;font-size:12px}#bcOrderProgress{font-weight:bold;color:#993321}
+`;document.head.append(css);
+GUEST_LINES14.push('Я у вас зонт оставил. Нет, в другой кофейне. А вдруг?','Можно два капучино в один? Мы пока вместе.','Пароль от вайфая всё ещё на чеке? Я чек в бухгалтерию сдал.','Скажите, что я уже ушёл. Если что, я за фикусом.','Можно погорячее? Мне до примирения ещё две остановки.','Я просто понюхаю круассан. Ладно, пробивайте оба.','Если он спросит, я здесь с девяти.','Кофе в свою кружку. Кружку я у вас вчера забрал.');
+ROLE_LINES14['Бариста'].push('Кто подписал овсяное «лошадь»?','Питчер в мойке. Второй тоже. Третий я придумал.','Он попросил нарисовать на пенке его ИП.','Я на минуту в подсобку. Если что, я в отпуске.');
+ROLE_LINES14['Кассир'].push('Он оплатил за всех. Кто все, не уточнил.','Чек на почту ушёл. Я тоже хочу.','У нас очередь или уже собрание жильцов?','Скидка за то, что вы рядом живёте, у нас называется самовывоз.');
 })();
 /* ---------- запуск: в самом конце, когда всё объявлено ---------- */
 boot(loadLocal());
