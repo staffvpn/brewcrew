@@ -15244,7 +15244,19 @@ var ASKS={
   treat:[['Угостили печеньем. Гость сфотографировал его с девяти ракурсов и выложил с отметкой кофейни',-40,0.006,0,'Это пойдёт в сторис']],
   kick:[['Попросили на выход. Ушёл, но обещал вернуться. Звучало угрожающе',0,0,1,'Я ещё вернусь']]}
 };
-var KEYS=['laptop','loud','ownfood','regular','date','complain','kid'];
+[
+['Роман с удлинителем','Под столом уже три ноутбука. Роман протягивает вилку от принтера.','Нашли розетку. Роман напечатал меню с нормальными ценами.','Мне только одну страницу. В трёх томах.','Роман оставил распечатку с паролем от соседского Wi-Fi.','Счёт пришлю факсом.'],
+['Аня с зеркалом','Тренирует фразу «нам надо поговорить». Просит сыграть Диму.','Ты сыграл Диму. Аня сказала, что настоящий молчит убедительнее.','Дим, ну хоть ты-то не начинай.','Аня решилась. Дима, оказывается, её начальник.','Ладно. Уволюсь письмом.'],
+['Федя, местный поэт','Предлагает оплатить заказ четверостишием. Первые две строчки про тебя.','За третью строчку заплатил соседний стол. За четвёртую — чтобы её не было.','Капучино, мимо, мимо…','Федя посвятил пирожному оду. Пирожное кончилось раньше.','Уйду в закат. А где метро?'],
+['Лена из цветочного','Хочет оставить букет в холодильнике до свидания. Он размером с мойщицу.','Разобрали букет по кружкам. Теперь свидание у всех.','Скажите, что это интерьер.','Лена вплела в букет печенье. Сказала, что это на случай неловкой паузы.','Я обратно через дверь не пролезу.'],
+['Артур с рулеткой','Меряет столы. Один уже обвёл мелом.','Собирает дома точную копию твоей кофейни. Кота зовут Кассир.','У вас плинтус родной?','Артур добавил в смету гостеприимство.','А высоту потолка на глаз?'],
+['Тётя Рая','Объявила, что очередь живая, и выдала всем номерки.','В очереди идеальный порядок. Ты теперь номер восемь.','Молодой человек, вы за мной.','Рая угощение поделила на всех. Тебе досталась салфетка.','Отлично, я за хлебом. Место держите.'],
+['Пётр, тайный покупатель','Диктует в телефон «я вошёл незаметно». Диктофон на громкой связи.','Пётр работает в магазине дверей. Оценивал доводчик.','Закройте ещё раз, пожалуйста.','В отчёте появилась фраза «за дверью кормят».','Выход тоже проверю.'],
+['Кирилл с гитарой','Спрашивает, можно ли сыграть одну песню. Уточняет, что у неё восемь частей.','Договорились на припев. Зал внезапно знает слова.','Погнали со второго куплета!','С набитым ртом Кирилл играет инструментал.','Ладно, спою у входа.']
+].forEach(([t,d,res,voice,gift,bye],i)=>{
+ ASKS['local'+i]={ic:i%2?'!':'?',who:i%2?'sit':'queue',t,d,talk:[[res,80,.003,0,voice]],treat:[[gift,-60,.007,0,'Буду заходить почаще!']],kick:[['Гость ушёл. За соседним столом стало тише.',0,-.002,1,bye]]};
+});
+var KEYS=['local0','local1','local2','local3','local4','local5','local6','local7','laptop','loud','ownfood','regular','date','complain','kid'];
 var cur=null, askT=120;
 function eligible(g,who){ if(!g||g.hidden||g.reg||g.weird||g.arch||g.secret||g.bc2Manual||g.askDone||g.state==='leave'||g.kicked||g.vip||g.ask) return false; var r=rt(S.active); if(g===r.queue[0]) return false; if(g.state==='wait'||g.state==='toPick') return false; if(who==='sit') return g.state==='sit'; return g.state==='sit'||g.state==='queue'; }
 function assign(){ var r=rt(S.active); if(!r||cur) return false; var k=pick(KEYS), a=ASKS[k]; var pool=r.guests.filter(function(g){ return eligible(g,a.who); }); if(!pool.length) return false; var g=pick(pool); g.ask=k; g.askAt=Date.now(); cur=g; return true; }
@@ -15478,7 +15490,7 @@ const mul=modMul;modMul=function(k){const v=mul.apply(this,arguments),a=S&&S.bcD
 function label(a){return a.live?a.count+'/'+a.goal+' · '+Math.ceil(a.time)+' с':a.won?'Заказ сдан':a.tries>=2?'Итоги смены':a.tries?'Повторить заказ':'Заказ района';}
 function paint(){
  const a=daily(),row=document.querySelector('.pillrow')||$('#pills');if(!row)return;
- let b=$('#districtAction');if(!b){b=el('<button id="districtAction"></button>');b.onclick=()=>openSheet('hall','tasks');row.prepend(b);}
+ let b=$('#districtAction');if(!b){b=el('<button id="districtAction"></button>');b.onclick=()=>window.bcDayPanel();row.prepend(b);}
  const val=label(a);if(b.textContent!==val)b.textContent=val;
  b.classList.toggle('running',!!a.live);
  const meter=$('#bcOrderProgress');if(meter&&a.live)meter.textContent=val+' · '+(issues[a.i][3]==='clean'?(dirtLevel('main')<.35?'чисто':'нужна уборка'):issues[a.i][3]==='calm'?'недовольных '+a.angry:'очередь ждёт');
@@ -15518,6 +15530,168 @@ const css=document.createElement('style');css.textContent=`
 GUEST_LINES14.push('Я у вас зонт оставил. Нет, в другой кофейне. А вдруг?','Можно два капучино в один? Мы пока вместе.','Пароль от вайфая всё ещё на чеке? Я чек в бухгалтерию сдал.','Скажите, что я уже ушёл. Если что, я за фикусом.','Можно погорячее? Мне до примирения ещё две остановки.','Я просто понюхаю круассан. Ладно, пробивайте оба.','Если он спросит, я здесь с девяти.','Кофе в свою кружку. Кружку я у вас вчера забрал.');
 ROLE_LINES14['Бариста'].push('Кто подписал овсяное «лошадь»?','Питчер в мойке. Второй тоже. Третий я придумал.','Он попросил нарисовать на пенке его ИП.','Я на минуту в подсобку. Если что, я в отпуске.');
 ROLE_LINES14['Кассир'].push('Он оплатил за всех. Кто все, не уточнил.','Чек на почту ушёл. Я тоже хочу.','У нас очередь или уже собрание жильцов?','Скидка за то, что вы рядом живёте, у нас называется самовывоз.');
+})();
+/* BC2 — Люди за стойкой */
+(function(){
+const stories=[
+['Вера • диспетчер','До конечной','Вера ставит на стойку шесть термосов. «Водителям. У нас перерыв семь минут, две из них автобус делает вид, что закрывает двери».','Позвать весь парк','Начать с первой смены','Под окнами встали три автобуса. На табло одного бежит название твоей кофейни.','На дне термоса записка. «Если зайдёт Палыч, он без сахара. И без сдачи, мы за него скинулись».','Палыч уехал с пустым термосом. Вера звонит с конечной. «Он всё равно за тебя заступается».','Оставить термос для Палыча','Взять заказ депо','Вера теперь придерживает последний автобус для твоих ребят.','В путевом листе появилась остановка «За кофе».'],
+['Гоша • звукорежиссёр','Тихо, пишем','Гоша ищет звук кофейни для кино. «У вас идеально. Только попросите холодильник не кряхтеть».','Снять час пик','Записать один стол','В микрофон попало «кто опять выбросил закваску». Режиссёр требует продолжение.','Гоша поймал, как ложка упала в чашку и двое одновременно сказали «на счастье».','Вся дорожка забита руганью из очереди. Гоша говорит, что годится для фестивалей.','Подарить запись ребятам','Продать звук студии','У команды теперь свой рингтон. Вздрагивают все.','В трейлере твою кофемолку озвучили как запуск ракеты.'],
+['Лида • невеста','Стол у двери','Лида просит два столика в разных углах. «Мои родители развелись девятнадцать лет назад. Сегодня у нас репетиция свадьбы».','Посадить за общий стол','Развести по углам','Отец отдал маме пенку. Она до сих пор любит именно так. Лида тихо снимает на телефон.','Они ходят за сахаром по очереди. На третий круг сахар приходится спрятать.','Папа хлопнул дверью. Через стекло показывает, что забыл куртку.','Угостить родителей','Обсудить банкет','На салфетке оставили два номера. Оба подписаны «если ей что-то надо».','В договоре на банкет отдельный пункт про сахар.'],
+['Руслан • курьер','Заказ самому себе','На пакете адрес твоей кофейни. Получатель — сам Руслан. «До конца смены один заказ. Я очень хочу домой».','Позвать остальных курьеров','Пустить его за стойку','Рюкзаки стоят ровным рядом. Руслан первым делом зарядил чужой телефон.','Руслан перепутал стороны стойки и по привычке назвал тебе код выдачи.','Телефон орёт «Вы на месте?». Руслан уже не уверен.','Выделить полку для зарядок','Открыть окно выдачи','На полке теперь шесть проводов и один совершенно чужой домофон.','Окно работает. Первым зашёл человек через дверь спросить, где окно.'],
+['Инга • бухгалтер','Чек длиной в год','Инга принесла коробку чеков. «Я брала у вас по два кофе. Теперь мы с ним расстались. Хочу знать, сколько он мне должен».','Поднять весь архив','Сверить последние чеки','Выяснилось, что он оплачивал завтраки. Инга попросила уничтожить расчёты.','Среди чеков — билет в театр на завтра. Инга долго смотрит на дату.','Очередь уже сама предлагает скинуться, лишь бы Инга отошла от кассы.','Закрыть коробку','Взять их офис на питание','Коробку пустили под забытые варежки. К вечеру она полная.','Инга согласовала завтраки на весь отдел. Предоплата до копейки.'],
+['Миша • пианист','Продам пианино','Миша оставил объявление месяц назад. Сегодня у дверей грузчики. «А я думал, вы разрешили тут его поставить».','Устроить концерт','Проверить одну клавишу','На третьей песне из кухни вышел повар. Никто не знал, что он умеет брать верхнее до.','Клавиша заела. Зато дверь на кухню теперь скрипит точно в тон.','Сосед сверху спустился с табуреткой. Судя по хвату, сидеть не собирается.','Сыграть для своих','Сдать зал под репетиции','После закрытия ребята учат собачий вальс в восемь рук.','Грузчики вернулись с контрабасом. На этот раз с предоплатой.'],
+['Нина • почтальон','Письмо из завтра','Конверт адресован «тому, кто откроет смену». Внутри деньги на кофе для первого, кто сегодня скажет «тяжёлый день».','Повесить объявление','Слушать у кассы','Очередь дружно жалуется. Первой замолчала девушка у окна. Она и написала письмо.','Первым это сказал кассир. Нина молча подвинула ему чашку.','Все торопятся. Нина прячет конверт и сама произносит нужную фразу.','Продолжить цепочку','Предложить подписку офису','Утром конвертов уже два. В одном вместо денег смешной рисунок.','Бухгалтер попросил отдельную строку «поддержка штанов».'],
+['Сева • бывший бариста','Ключ от подсобки','Сева открыл дверь своим ключом. «Просто мимо шёл». В кармане фартук, в руках своя сменка.','Поставить на поток','Дать один питчер','К концу очереди Сева снова помнит всех по именам. Даже тех, кто пришёл впервые.','На дне питчера нацарапаны инициалы. Сева нашёл свои и рядом ещё одни.','Сева садится на ящик. «Я забыл, как у вас тут весело. Ноги вот помнят».','Оставить ключ ему','Устроить мастер-класс','Ключ вернулся на крючок. Под ним записка «подменю в любой вторник».','На мастер-класс пришли все бывшие. Получилось собрание выпускников.']
+];
+function book(){return S.bcSerial||(S.bcSerial={past:[],active:null,care:{},pace:0})}
+const live=()=>S&&S.bcSerial?.active, focus=()=>S&&S.bcSerial?.dish;
+const weight=promoW,price=itemPrice,speed=staffSpeed,mult=modMul;
+promoW=function(m){return weight(m)*(focus()===m.id?2.1:1)};
+itemPrice=function(m,id){return Math.round(price(m,id)*(focus()===m.id?.90:1))};
+staffSpeed=function(s){const v=speed(s),b=S?.bcSerial;return v*(b?.pace===1?1.16:b?.pace===2?.94:1)*(b?.mentor===s.id&&b?.mentorDay===S.day?1.12:1)};
+modMul=function(k){const v=mult(k),b=S?.bcSerial;if(!b)return v;
+if(k==='traffic')return v*(b.pace===2?.86:1)*(b.active?.phase===1&&b.active.bold&&!HOOK.quiet&&!document.hidden?1.35:1);
+if(k==='check')return v*(b.pace===1?.90:b.pace===2?1.08:1);return v};
+const step=window.bcDistrictStep;
+window.bcDistrictStep=function(dt,g,bad){
+ step(dt,g,bad);const a=live();if(!a||a.phase!==1||HOOK.quiet||document.hidden||!S.isOpen||S.closedUntil>absNow())return;
+ a.count+=Math.max(0,S.c.guests-g);a.bad+=Math.max(0,S.c.angry-bad);
+ if(a.bad>a.limit||a.count>=a.goal){
+ page='story';a.phase=2;a.ok=a.bad<=a.limit;save();structDirty=true;toast(stories[a.id][0].split(' •')[0]+' ждёт ответа в «Смене»');
+ }
+ const meter=document.getElementById('serialMeter');if(meter&&meter.textContent!==meterText(a))meter.textContent=meterText(a);
+};
+const meterText=a=>'Выдано '+Math.min(a.goal,a.count)+' из '+a.goal+' · недовольных '+a.bad+' из '+a.limit;
+function redraw(msg){save();renderSheet();renderHud();if(msg)toast(msg)}
+function button(parent,name,fn,cls=''){
+ const e=el('<button class="bcKey '+cls+'">'+esc(name)+'</button>');e.onclick=()=>{if(e.isConnected){sfx('tap');fn()}};parent.append(e);return e
+}
+function panel(k,h,t){return el('<section class="serial"><small>'+esc(k)+'</small><h3>'+esc(h)+'</h3><p>'+esc(t)+'</p></section>')}
+function row(p){const r=el('<div class="serialRow"></div>');p.append(r);return r}
+function chapter(){
+ const b=book(),a=b.active,i=a?a.id:b.past.length,d=stories[i];
+ if(!d){const p=panel('ФИНАЛ • ЛЮДИ ЗА СТОЙКОЙ','Все свои',b.past.filter(x=>x.home).length>=4?'После закрытия у двери остались друзья. Каждый принёс по стулу.':'На открытие теперь записываются заранее. Даже поставщик.');button(p,'Вспомнить встречи',()=>go('guests'));return p}
+ const n=4+Math.min(6,Math.floor(S.level/5)+Math.floor(i/2));
+ const p=panel('ГЛАВА '+(i+1)+' / '+stories.length+' • '+d[0],d[1],!a?d[2]:a.phase===1?(a.bold?d[3]:d[4]):a.ok?d[a.bold?5:6]:d[7]);
+ if(!a){
+ p.append(el('<p>Большой поток — '+(n+4)+' заказов без жалоб, гостей на 35% больше. Спокойно — '+n+' заказов, можно расстроить одного гостя.</p>'));
+ const r=row(p);[true,false].forEach(bold=>button(r,d[bold?3:4],()=>{
+ if(b.active||b.past.length!==i)return;
+ b.active={id:i,phase:1,bold,limit:bold?0:1,goal:n+(bold?4:0),count:0,bad:0,fee:Math.round(dayBase()*(bold?.17:.08)/100)*100};save();openSheet(null);toast(S.isOpen?'История началась':'Открой кофейню, чтобы начать');
+ },bold?'red':''));
+ }else if(a.phase===1){
+ p.append(el('<strong id="serialMeter">'+meterText(a)+'</strong><p>Считаются заказы при открытой игре. '+(a.bold?'Одно недовольство изменит финал.':'Вторая жалоба изменит финал.')+'</p>'));
+ button(p,'Вернуться в зал',()=>openSheet(null));
+ }else{
+ const fee=a.ok?a.fee:Math.round(a.fee*.2);
+ p.append(el('<p>'+(a.ok?'Справились':'План сорвался')+' · '+meterText(a)+'</p><p>Для своих — настроение всей команды +'+(a.ok?12:4)+', репутация +'+(a.ok?'0,03':'0,01')+'. За деньги — '+fmtR(fee)+'.</p>'));
+ const r=row(p);[true,false].forEach(home=>button(r,d[home?8:9],()=>{
+ if(b.active!==a)return;b.active=null;b.past.push({id:i,home,ok:a.ok,bold:a.bold});
+ if(home){S.staff.forEach(s=>s.mood=Math.min(100,s.mood+(a.ok?12:4)));repAdd(a.ok?.03:.01)}else income(fee,'events',d[1]);
+ if(b.past.length===stories.length)badgeAdd('serialFriends','Все свои','Восемь историй за стойкой');
+ redraw(d[home?10:11]);},home?'':'gold'))
+ }
+ return p
+}
+
+function go(k){openSheet('hall',k);$('#panel').scrollTop=0}
+const titles={tasks:'Смена',menu:'Меню',owner:'Карьера'};
+Object.assign(TAB_N,titles);
+if(!HALL_TABS.some(x=>x[0]==='menu'))HALL_TABS.splice(HALL_TABS.findIndex(x=>x[0]==='guests'),0,['menu','Меню']);
+HALL_TABS.forEach(t=>{if(titles[t[0]])t[1]=titles[t[0]]});
+const ico='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3h14v18l-4-2-3 2-3-2-4 2zM8 8h8M8 12h8M8 16h4"/></svg>';
+function mode(){
+ const b=book(),p=panel('ПЛАН СМЕНЫ',['Обычная подача','На вынос','Медленный бар'][b.pace],['Работаем в привычном темпе. Режим можно сменить в любой момент.','Команда быстрее на 16%. Цены ниже на 10%.','Цены выше на 8%. Поток меньше на 14%, команда медленнее на 6%.'][b.pace]);
+ const r=row(p);['Обычно','На вынос','Медленно'].forEach((t,i)=>button(r,t,()=>{b.pace=i;redraw()},i===b.pace?'gold':'').setAttribute('aria-pressed',String(i===b.pace)));return p
+}
+function supplies(m){
+ const list=Object.entries(m.need||{}).filter(([k,q])=>q>0&&STOCK[k]).map(([k,q])=>[STOCK[k].n,Math.floor(stockQty(k)/q)]).sort((a,b)=>a[1]-b[1]);
+ return list.length?'Хватит на '+list[0][1]+' порц. • первым закончится '+list[0][0].toLowerCase():''
+}
+function feature(){
+ const b=book(),m=MENU.find(x=>x.id===b.dish);
+ const p=panel('ВИТРИНА • ВЫБОР БАРИСТА',m?m.n+' · '+fmtR(itemPrice(m,S.active)):'Что ставим на витрину?',m?supplies(m):'Выбери напиток. Гости будут чаще выбирать его. Скидка 10% сложится с остальными акциями.');
+ if(m)p.append(el('<p>На витрине действует скидка 10%. '+(available(S.active).includes(m)?'':'Сейчас недоступно. Проверь склад и оборудование.')+'</p>'));
+ const r=row(p);available(S.active).filter(x=>x.coffee||x.id==='tea').forEach(x=>button(r,x.n,()=>{b.dish=x.id;redraw()},b.dish===x.id?'gold':''));
+ if(m)button(r,'Снять',()=>{b.dish=null;redraw()},'red');return p
+}
+function care(){
+ const b=book(),crew=S.staff.filter(s=>!s.isYou&&s.today==='work').sort((x,y)=>y.fatigue-x.fatigue||x.mood-y.mood);
+ const s=crew.find(x=>b.care[x.id]!==S.day);
+ if(!s)return null;
+ const tired=s.fatigue>=45,p=panel('РАЗГОВОР • '+s.role,s.name,tired?'«Можно я хоть поем сидя? Вчера пришлось пить суп из кружки».':'«Покажи пару приёмов, а в следующую запару я подстрахую».');
+ const r=row(p),cost=Math.max(300,Math.round(dayBase()*.008));
+ button(r,'Обед · '+fmtR(cost),()=>{if(S.money<cost)return toast('Не хватает на обед');spend(cost,'other','Обед команды');s.mood=Math.min(100,s.mood+14);s.fatigue=Math.max(0,s.fatigue-25);b.care[s.id]=S.day;redraw(s.name+' снова в строю')});
+ if(b.mentorDay!==S.day&&s.fatigue<=80)button(r,'Обучить',()=>{s.fatigue+=12;b.mentor=s.id;b.mentorDay=S.day;b.care[s.id]=S.day;redraw(s.name+' работает быстрее до конца дня')});
+ p.append(el('<p>Обед снимает 25 усталости и даёт 14 настроения.'+(r.children.length>1?' Учёба даёт 12% скорости до конца дня ценой 12 усталости. Один ученик в день.':'')+'</p>'));return p
+}
+function archive(){
+ const past=book().past;if(!past.length)return null;
+ const e=el('<details class="serial"><summary>Знакомые района · '+past.length+'</summary></details>');
+ past.slice().reverse().forEach(x=>{const d=stories[x.id];e.append(el('<p><b>'+d[0]+'</b><br>'+d[x.bold?3:4]+' · '+(x.ok?'справились':'сорвалось')+'<br>'+d[x.home?8:9]+'. '+d[x.home?10:11]+'</p>'))});return e
+}
+let page='story',memory=false;
+const draw=renderSheet;renderSheet=function(){
+ const out=draw.apply(this,arguments),p=$('#panel');if(!p||!S)return out;
+ const st=p.scrollTop;
+ const sec=$('.sheethead');if(sec&&!sec.querySelector('.serialClose')){
+ button(sec,'×',()=>openSheet(null),'serialClose').setAttribute('aria-label','Закрыть панель');
+ }
+ if(sheet==='hall'){
+ const mi=$('#hallnav [data-t="menu"]');if(mi&&!mi.querySelector('svg'))mi.insertAdjacentHTML('afterbegin',ico);
+ if(hallTab==='tasks'){
+ p.querySelectorAll('.bc2-main-links').forEach(x=>x.remove());
+ const d=p.querySelector('.districtOrder'),tabs=el('<div class="serialRow serialTabs"></div>');
+ const a=live();[['story',a?.phase===2?'Ответить!':'История'],['daily',S.bcDistrict?.live?'Заказ •':'Район'],['work','Дела']].forEach(([k,n])=>button(tabs,n,()=>{page=k;renderSheet();$('#panel').scrollTop=0},page===k?'gold':'').setAttribute('aria-pressed',String(page===k)));
+ if(page==='work'){d?.remove()}
+ else if(page==='daily'&&d)p.replaceChildren(d);
+ else {p.replaceChildren(chapter(),mode());const low=lowStock();if(low.length)button(p,'Пополнить склад · '+low.map(k=>STOCK[k].n).join(', '),()=>go('stock'),'red')}
+ p.prepend(tabs)
+ }
+ if(hallTab==='menu'){p.prepend(feature());p.querySelectorAll('.menu-item').forEach(c=>{const n=c.querySelector('.t')?.textContent,m=MENU.find(x=>x.n===n);if(m&&isUnlocked(m.id))c.append(el('<p class="yieldNote">'+esc(supplies(m))+'</p>'))})}
+ if(hallTab==='team'){const e=care();if(e)p.prepend(e)}
+ if(hallTab==='guests'){const e=archive();if(e){e.open=memory;e.ontoggle=()=>{if(e.isConnected)memory=e.open};p.prepend(e)}}
+ if(hallTab==='stock'){const m=MENU.find(x=>x.id===focus())||MENU.find(x=>x.id==='cappuccino');if(m){const e=panel('ПРОВЕРКА ЗАПАСОВ',m.n,supplies(m));button(e,'Выбрать напиток',()=>go('menu'));p.prepend(e)}}
+ }
+ p.scrollTop=st;return out
+};
+window.bcDayPanel=()=>{page='daily';op('hall','tasks');$('#panel').scrollTop=0};
+const op=openSheet;openSheet=function(k,t){if(k==='hall'&&live()?.phase===2&&(!t||t==='tasks'))page='story';return op.apply(this,arguments)};
+const style=document.createElement('style');style.textContent=`
+#panel{scroll-padding-bottom:28px;overscroll-behavior:contain}
+#panel>*{flex-shrink:0;min-width:0}
+.sheethead{position:relative}.sheethead .sheettitle{padding-right:44px}
+.serial,.districtOrder{position:relative;background:#fff2d9;color:#302217;padding:14px;border:0;border-top:4px solid #db573d;box-shadow:0 4px #151e19;margin:2px 0 7px;font:14px/1.44 var(--body);overflow-wrap:anywhere}
+.serial+.serial{border-color:#d6a049;background:#f4dfb9}
+.serial h3,.districtOrder h3{margin:5px 0 8px;font:800 21px/1.12 var(--disp);letter-spacing:-.55px}
+.serial small,.districtOrder small{font:800 11px/1.3 var(--mono);letter-spacing:.7px;color:#903a24}
+.serial p,.districtOrder p{margin:7px 0 11px;font-size:14px;line-height:1.38}
+.serial strong,.serial summary{display:block;color:#1c523d;font-weight:800;border-top:1px dashed #bb9c70;padding-top:9px}
+.serial summary{border:0;cursor:pointer;padding:0}.serial summary:after{content:'＋';float:right}.serial[open] summary:after{content:'−'}
+.serialRow{display:flex;gap:6px;flex-wrap:wrap}
+.bcKey,.bcChoices button{border:0;min-height:44px;background:#1f4b3b;color:#fff4dc;box-shadow:inset 0 -4px #0003;padding:10px 8px 12px;font:750 14px/1.18 var(--body);cursor:pointer;touch-action:manipulation;white-space:normal;overflow-wrap:anywhere}
+.serialRow>.bcKey{flex:1 1 80px}.bcKey.red{background:#a23628}.bcKey.gold{background:#ffcb6b;color:#302014}
+.serialTabs{padding:0 0 5px}.serialTabs .bcKey{background:#385348}.serialTabs .gold{background:#ffcf74}
+.sheethead .serialClose{position:absolute;right:9px;top:0;width:38px;min-height:34px;padding:0 0 4px;background:#ffffff14;font:25px/1 var(--body);color:#fff3dc}
+#panel .yieldNote{font-size:12px;color:#68472a;margin:9px 0 0;border-top:1px dashed #bc9e79;padding-top:6px}
+html body .sheet[data-k="hall"] #hallnav .chipbtn[data-t="season"]{grid-column:span 2;flex-direction:row}
+html body .sheet[data-k="hall"] #hallnav .chipbtn[aria-pressed="true"]{color:#ffdc91!important;outline:2px solid #f6c471;outline-offset:-2px}
+html body #panel .btn:not(.sm){min-height:42px;white-space:normal;line-height:1.2}
+#panel .card .d{line-height:1.4}#panel .card{overflow-wrap:anywhere}
+#panel button:active,.dock button:active{transform:translateY(2px)}
+button:focus-visible,summary:focus-visible{outline:3px solid #ed922b;outline-offset:1px}
+@media(max-height:700px){html body .sheet[data-k="hall"] #hallnav .chipbtn{min-height:38px;padding:4px 1px!important}html body .sheet[data-k="hall"] #hallnav .chipbtn svg{display:none!important}.serial{padding:10px}.serial h3{font-size:18px}}
+`;document.head.append(style);
+
+GUEST_LINES14.push('У меня карта вашего соседа. Вы же дружите?','Дайте то же, что ему. Нет, я не видел, что ему.','Вы не видели тут мужчину с цветами? Слава богу.','Можно без крышки? Мне ещё дуть на него до метро.','Тут свободно? А эмоционально?','Чек в стакан не кладите. В прошлый раз я допил до ИНН.','Я возьму маленький. В большой стакан. И долейте.','А какой у вас кофе на вкус, если убрать вкус кофе?','Пропустите, я только спросить, почему так долго.','В прошлый раз у вас играл дождь. Включите опять.','Два прибора. Торт я один съем, просто неудобно.','Сделайте покрепче. Мне сейчас на родительское.','А у вас можно разменять отпуск на два выходных?','Мне советовали попробовать ваш туалет. Ой. Раф.','Посижу у окна. Если придёт начальник, я на встрече.','Это мой стакан? Там написано «не отдавать».');
+const lines={
+Бариста:['Латте для Саши! Подошло трое. Все с трубочкой.','У меня молоко уже само при виде очереди вспенивается.','Кто переставил весы? Теперь я взвешиваю решения.','Попросили нарисовать корги. Пока получился батон.','Ещё один «не горячий, а тёплый» — и я достану градусник.'],
+Кассир:['«Я с ним» — это за вас платят или вы угрожаете?','Он уже третий раз прикладывает пропуск с работы.','Чей тут ребёнок мне смену закрывает?','Заказ на имя «Я». Гениально.','Монету из тележки мы не принимаем. Даже две.'],
+Повар:['Где половина груши? И почему на второй отпечаток зубов?','Он вернул пашот. Говорит, внутри яйцо.','Кто подписал контейнер «вчера»? Какого числа вчера?','Сырники под крышкой. Крышка под сырниками.','Бриошь поджарил. Грушу спас. Себя пока нет.'],
+Мойщица:['В мойке кто-то замочил бейдж. Похоже, больше не выйдет.','Если ложку унесли домой, пусть хоть пришлют фото.','Поставьте сверху. Я всё равно строю башню.','Нашла поднос. За ним ещё лето.','Чистая чашка! Загадайте желание.'],
+Официант:['Третий стол просит счёт. Они ещё меню не видели.','Стол у окна попросил окно закрыть. Это рисунок.','Несу два кофе и чужую семейную тайну.','Гость машет. Помахал в ответ. Зря.','Они поменялись местами, именами и заказами.']};
+Object.entries(lines).forEach(([k,v])=>ROLE_LINES14[k]?.push(...v));
+RUSH_LINES14.push('Где второй я? Он сегодня до шести!','Выдача! Заберите хотя бы своё!','У нас очередь загнулась обратно в зал!','Кто крикнул «я последний»? Не сглазь!');
 })();
 /* ---------- запуск: в самом конце, когда всё объявлено ---------- */
 boot(loadLocal());
