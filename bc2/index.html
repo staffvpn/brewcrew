@@ -16523,7 +16523,15 @@ html body #panel .yrFold .yearBtn{font-size:13px;padding:10px 3px}
  html body #app .top{grid-template-columns:minmax(0,1fr) auto 34px!important;grid-template-areas:"name money gear" "clk status gear"!important;gap:3px 8px!important;padding:7px 10px!important}
  .mvpGear{grid-area:gear;min-width:34px;min-height:44px;background:transparent;color:var(--foam);border:1px solid #ffffff36;display:grid;place-items:center}
  .mvpGear svg{width:21px;height:21px}
- html body nav.dock{grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:4px!important}
+ /* Explicit grid placement: the optional activity strip may disappear, but must
+    never shift the scene or bottom dock into another grid track. */
+ html body #app.game{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto auto minmax(0,1fr) auto!important}
+ html body #app.game>.top{grid-column:1;grid-row:1;min-width:0}
+ html body #app.game>.pillrow,html body #app.game>#pills{grid-column:1;grid-row:2;min-width:0}
+ html body #app.game>.scene{grid-column:1;grid-row:3;min-height:0;min-width:0;align-self:stretch}
+ html body #app.game>nav.dock{grid-column:1;grid-row:4;align-self:end;height:58px!important;min-height:58px!important;max-height:58px!important;grid-auto-rows:minmax(0,1fr);grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:4px!important}
+ html body #app.game>nav.dock>.dockb{height:100%!important;max-height:58px!important;min-height:0!important;box-sizing:border-box}
+
  html body nav.dock .dockb{min-height:57px!important;font:700 clamp(9px,2.4vw,12px)/1.1 var(--body)!important;padding:5px 1px!important;letter-spacing:-.25px}
  html body nav.dock .dockb svg{width:21px;height:21px}
  html body nav.dock .dockb span{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
