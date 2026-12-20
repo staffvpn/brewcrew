@@ -1430,6 +1430,10 @@ function stats(roomId){
   let lambda = (1/158) * (1+0.012*u.sign) * (1+0.008*u.decor) * (1+0.004*u.pets) * (1+0.006*tableCount(u.tables)) * (0.4+0.2*S.rep) * wf * hourCurve(h) * city().traffic * modMul('traffic') * (1+0.03*perk('word'));
   if(S.path==='chaos') lambda *= 1.2;
   lambda *= 1 + Math.min(.38,.012*(S.level-1));
+  // Healthy staffed cafe: ~50–120k turnover per game day, depending on development.
+  // Saturation at higher levels; no guaranteed or artificially credited revenue.
+  const marketMaturity=(u.sign+u.decor+u.menu+u.tables)/4;
+  lambda *= 1.55/(1+.13*Math.max(0,marketMaturity-3));
   lambda *= pathTraffic();
   if(S.loyalty) lambda *= 1.1;
   lambda *= interiorMul(roomId, 'traffic');
@@ -2150,7 +2154,9 @@ function resolveIncident(inc, i, auto){
   const d = evDef(inc); const o = d&&d.o&&d.o[i];
   if(!o||(!auto&&o.req&&!o.req(S,inc))||(!auto&&o.cond&&!o.cond(inc.sid?S.staff.find(s=>s.id===inc.sid):null)))return {out:'Условия изменились. Открой событие ещё раз.',chips:[],title:'Ситуация изменилась'};
   inc.bcResolved=true;
-  if(/^g_(intro|sabotage|deadline)$/.test(inc.id)&&(!S.story.gen||!GEN_VILLAINS[S.story.gen.v])){S.incidents=S.incidents.filter(x=>x!==inc);return {out:'Эта история уже закончилась.',chips:[],title:fillText(d.t,inc)};}
+  for(let j=modals.length-1;j>=0;j--)if(modals[j].kind==='inc'&&modals[j].uid===inc.uid&&!(j===0&&document.getElementById('modalRoot')?.firstElementChild))modals.splice(j,1);
+  EV_SPOTS=EV_SPOTS.filter(x=>x.uid!==inc.uid);
+    if(/^g_(intro|sabotage|deadline)$/.test(inc.id)&&(!S.story.gen||!GEN_VILLAINS[S.story.gen.v])){S.incidents=S.incidents.filter(x=>x!==inc);return {out:'Эта история уже закончилась.',chips:[],title:fillText(d.t,inc)};}
   S.incidents = S.incidents.filter(x=>x!==inc);
   let out = o.out || '';
   let fx = o.fx || {};
@@ -12874,10 +12880,13 @@ const pickPair = r => { const hh = S.hid || {}; if(hh.wc >= 60 && chance(0.4)) r
 
 /* ---------- тап по особому гостю: действия ---------- */
 function act(g, title, text, opts){
-  if(document.getElementById('gAct')) return;
+  if(g.bcGuestResolved||document.getElementById('gAct')||document.getElementById('modalRoot')?.firstElementChild) return;
   const d = document.createElement('div'); d.id = 'gAct';
   d.innerHTML = `<div class="in"><div class="tg">${esc(ARCH[g.arch] ? ARCH[g.arch].tag : 'Гость')}</div><h3>${esc(title)}</h3><p>${esc(text)}</p><div class="op"></div></div>`;
-  opts.forEach(([t, f])=>{ const b = document.createElement('button'); b.textContent = t; b.onclick = () => { d.remove(); try{ sfx('tap'); }catch(e){} f(); }; d.querySelector('.op').appendChild(b); });
+  opts.forEach(([t, f])=>{ const b = document.createElement('button'); b.textContent = t; b.onclick = () => {
+    if(g.bcGuestResolved)return;g.bcGuestResolved=true;d.remove();
+    try{sfx('tap');f()}finally{g.ask=null;g.askDone=true;g.bcGuestOldArch=g.arch;g.arch=null;if(g.kind==='karen')g.kind='norm';structDirty=true;save();renderHud()}
+  }; d.querySelector('.op').appendChild(b); });
   d.onclick = e => { if(e.target === d) d.remove(); };
   document.body.appendChild(d);
 }
@@ -12890,6 +12899,7 @@ css.textContent = `#gAct{position:fixed;inset:0;z-index:85;background:rgba(15,10
 document.head.appendChild(css);
 const leaveCalm = (id, g) => { const r = rt(id); r.queue = r.queue.filter(x=>x!==g); r.pickup = r.pickup.filter(x=>x!==g); r.pickup.forEach((x,i)=>x.pi=i); r.jobs = r.jobs.filter(j=>j.g!==g); if(g.seat!=null && r.seats[g.seat]===g) r.seats[g.seat] = null; g.state = 'leave'; g.hidden = false; };
 function tapGuest(id, g){
+  if(g.bcGuestResolved||g.state==='leave')return;
   const r = rt(id);
   if(g.arch==='karen' && g.kind==='karen') return act(g, '«Позовите управляющего!»', 'Пенка, видите ли, «грустная». Вся очередь стоит и смотрит, как ты выкрутишься.', [
     ['Извиниться и переделать', ()=>{ g.kind = 'norm'; income(-180); meter('soul', 1); meter('chaos', -2); say(g, 'Ну хоть кто-то тут нормальный'); remember(g, 1, 'defended'); }],
@@ -12934,7 +12944,7 @@ cv.addEventListener('pointerdown', e => {
 const _drawG = draw;
 draw = function(){ const out = _drawG.apply(this, arguments); try{
   const r = rt(S.active); ctx.setTransform(scale,0,0,scale,-OX*scale,0);
-  for(const g of r.guests){ if(g.hidden || g.state==='leave') continue; let a = g.arch && ARCH[g.arch]; if(!a) continue;
+  for(const g of r.guests){ if(g.hidden || g.state==='leave'||g.bcGuestResolved) continue; let a = g.arch && ARCH[g.arch]; if(!a) continue;
     let tag = a.tag; if(g.arch==='karen' && g.kind!=='karen') continue; if(g.arch==='laptop' && g.state!=='sit') tag = 'НОУТБУК'; if(g.freeSit) tag = 'ХАЛЯВЩИК';
     if(g.face) tag = (g.arch==='revenge' ? (gFem(g) ? 'ВЕРНУЛАСЬ: ' : 'ВЕРНУЛСЯ: ') : '') + g.name.toUpperCase();
     ctx.font = '800 6.5px system-ui,sans-serif'; const w = ctx.measureText(tag).width + 6, y = g.y - g.h - 13;
@@ -13110,11 +13120,11 @@ const POPQ = [];
 function pop(o){ POPQ.push(o); if(!document.getElementById('gAct')) nextPop(); else setTimeout(nextPop, 1500); }
 function nextPop(){
   if(document.getElementById('gAct')) return;
-  if(POPQ.length && POPQ[0].calm && window.__bc2calm && !window.__bc2calm()){ setTimeout(nextPop, 3000); return; }
+  if(POPQ.length && POPQ[0].calm && (window.bc2IsQuiet?.()||(window.__bc2calm&&!window.__bc2calm()))){ setTimeout(nextPop, 3000); return; }
   const o = POPQ.shift(); if(!o) return;
   const d = document.createElement('div'); d.id = 'gAct';
   d.innerHTML = `<div class="in"><div class="tg">${esc(o.tag||'')}</div><h3>${esc(o.title)}</h3><p>${esc(o.text)}</p><div class="op" ${o.grid?'style="display:grid;grid-template-columns:1fr 1fr;gap:6px"':''}></div></div>`;
-  let done = false; const close = () => { if(done) return; done = true; d.remove(); setTimeout(nextPop, 600); };
+  let done = false; const close = () => { if(done) return; done = true; d.remove(); if(o.calm)window.bc2PauseNotices?.();setTimeout(nextPop, 600); };
   o.opts.forEach(([t, f, sub])=>{ const b = document.createElement('button'); b.innerHTML = esc(t) + (sub ? `<div style="font:500 11px system-ui;opacity:.7;margin-top:2px">${esc(sub)}</div>` : ''); if(o.grid) b.style.padding = '9px 8px';
     b.onclick = () => { close(); try{ sfx('tap'); }catch(e){} try{ f(); }catch(e){ console.error(e); } }; d.querySelector('.op').appendChild(b); });
   d.onclick = e => { if(e.target === d){ close(); if(o.dismiss) try{ o.dismiss(); }catch(err){} } };
@@ -13546,7 +13556,7 @@ const UNLOCK = {
 };
 let lastShown = null;
 setInterval(()=>{ try{ if(!S || !S.isOpen) return; const n = S.day - d0(); if(n < 1 || n > 3) return; S.bc2un = S.bc2un || {}; if(S.bc2un[n] || lastShown===n || !window.__bc2calm()) return; lastShown = n; S.bc2un[n] = 1;
-  const [t, x] = UNLOCK[n]; const d = document.createElement('div'); d.id = 'gAct'; d.innerHTML = `<div class="in"><div class="tg">НОВОЕ</div><h3>${esc(t)}</h3><p>${esc(x)}</p><div class="op"><button>Понял</button></div></div>`; d.querySelector('button').onclick = () => d.remove(); document.body.appendChild(d);
+  const [t,x]=UNLOCK[n];queueModal({kind:'note',title:t,text:x});
 }catch(e){} }, 2000);
 })();
 
@@ -13554,7 +13564,7 @@ setInterval(()=>{ try{ if(!S || !S.isOpen) return; const n = S.day - d0(); if(n 
 (function(){
   const BOOT_AT = performance.now(), SOFT = ['streak','ver','promo','tips','duelnew','duelres','gift29','giftin29','focus','lzask','lzrev','view34','rival','vip','vipres'];
   let lastClosed = 0;
-  const allowed = m => { if(SOFT.indexOf(m.kind) < 0) return true; const t = performance.now(); return t - BOOT_AT > 20000 && !sheet && t - lastClosed > 45000; };
+  const allowed = m => { if(m.bcManual||SOFT.indexOf(m.kind) < 0) return true; const t = performance.now(); return t - BOOT_AT > 20000 && !sheet && t - lastClosed > 45000; };
   const _show = showModal;
   showModal = function(){ try{ const root = document.getElementById('modalRoot'); if(root && !root.firstChild && modals.length){ const i = modals.findIndex(allowed); if(i < 0) return; if(i > 0) modals.unshift(modals.splice(i,1)[0]); } }catch(e){} return _show.apply(this, arguments); };
   const _close = closeModal;
@@ -15197,7 +15207,7 @@ MODAL15.mk=function(box,m,btn){ var st=m.st||(m.st={o:mkOrder(), stage:0, ask:pi
     else { toast('Не совсем то, что просили'); try{ if(g) bubble2(0,0,pick(GRUMBLE),2600,g); }catch(e){} }
     try{ S.fun=S.fun||{c:{}}; S.fun.c.mk=(S.fun.c.mk||0)+1; }catch(e){} save(); }
   draw(); box.append(btn('Пусть команда соберёт',closeModal,'ghost')); };
-function mkTry(){ if(!S||!S.isOpen||HOOK.quiet||modals.length||sheet||document.hidden||(S.rush&&S.rush.until>absNow())) return false; const g=mkGuest();if(!g)return false;const request=bcRequest(S.active);if(!request)return false;g.bc2Manual=true;manualGuest=g;queueModal({kind:'mk', st:{o:request, stage:0, ask:pick(ASK),g:g,room:S.active}},false); return true; }
+function mkTry(){ if(window.bc2IsQuiet?.()||!S||!S.isOpen||HOOK.quiet||modals.length||sheet||document.hidden||(S.rush&&S.rush.until>absNow())) return false; const g=mkGuest();if(!g)return false;const request=bcRequest(S.active);if(!request)return false;g.bc2Manual=true;manualGuest=g;queueModal({kind:'mk', st:{o:request, stage:0, ask:pick(ASK),g:g,room:S.active}},false); return true; }
 
 /* ---------- новые места для тапов: монетка, телефон, птица ---------- */
 var COINS=[], PHONE=null, BIRD=null, phT=150, brT=220, seenLeave=new WeakSet();
@@ -15249,7 +15259,7 @@ const css=document.createElement('style');css.textContent='.mk-say{background:#f
 (function(){
 function M(b){return Math.round(b/10)*10}
 function GH(g){ return 62*((g.h||56)/56); }
-function kick(g,line){ var r=rt(S.active); r.queue=r.queue.filter(function(x){ return x!==g; }); r.pickup=(r.pickup||[]).filter(function(x){ return x!==g; }); if(g.seat!=null&&r.seats&&r.seats[g.seat]===g) r.seats[g.seat]=null; g.state='leave'; g.kicked=true; g.hidden=false; try{ S.c.kicked=(S.c.kicked||0)+1; }catch(e){} if(line) try{ bubble2(0,0,line,2600,g); }catch(e){} }
+function kick(g,line){ var r=rt(S.active); r.queue=r.queue.filter(function(x){ return x!==g; }); r.pickup=(r.pickup||[]).filter(function(x){ return x!==g; });r.pickup.forEach((x,i)=>x.pi=i);r.jobs=(r.jobs||[]).filter(j=>j.g!==g); if(g.seat!=null&&r.seats&&r.seats[g.seat]===g) r.seats[g.seat]=null; g.state='leave'; g.kicked=true; g.hidden=false; try{ S.c.kicked=(S.c.kicked||0)+1; }catch(e){} if(line) try{ bubble2(0,0,line,2600,g); }catch(e){} }
 function say(g,t){ try{ bubble2(0,0,t,2800,g); }catch(e){} }
 /* исходы: [текст, деньги(+/-), репутация, выгнать?, реплика гостя] */
 var ASKS={
@@ -15305,19 +15315,19 @@ function eligible(g,who){ if(!g||g.hidden||g.reg||g.weird||g.arch||g.secret||g.b
 function assign(){ var r=rt(S.active); if(!r||cur) return false; var k=chance(.44)?'near_'+RI(0,5):pick(KEYS), a=ASKS[k]; var pool=r.guests.filter(function(g){ return eligible(g,a.who)&&(!k.startsWith('near_')||g.h!==SPR_KID); }); if(!pool.length) return false; var g=pick(pool); g.ask=k; g.askAt=Date.now(); cur=g; return true; }
 window.GMENU_WEIRD=function(g,name){ if(!g||g.state==='leave'||g.askDone) return; g.ask='weird'; g.askName=name; g.askAt=Date.now(); openMenu(g); };
 function openMenu(g){ if(modals.length||sheet) return; queueModal({kind:'gmenu', gid:g.gid, g:g},true); }
-MODAL15.gmenu=function(box,m,btn){ var g=m.g; if(!g||g.state==='leave'||!g.ask){ setTimeout(closeModal,0); return; } if(g.ask.startsWith('near_'))return window.bcLocal(g,box,btn,function(leave,line){g.ask=null;g.askDone=true;if(cur===g)cur=null;closeModal();if(leave)kick(g,line);else say(g,line);});var a=ASKS[g.ask]||ASKS.weird;
+MODAL15.gmenu=function(box,m,btn){ var g=m.g; if(!g||g.state==='leave'||!g.ask){ setTimeout(closeModal,0); return; } if(g.ask.startsWith('near_'))return window.bcLocal(g,box,btn,function(leave,line){g.ask=null;g.askDone=true;g.bcGuestResolved=true;if(cur===g)cur=null;if(leave)kick(g,line);else say(g,line);structDirty=true;closeModal();});var a=ASKS[g.ask]||ASKS.weird;
   box.append(el('<div class="eyebrow">Гость</div>'));
   box.append(el('<h2>'+esc(g.ask==='weird'?(g.askName||'Странный гость'):a.t)+'</h2>'));
   box.append(el('<p>'+esc(g.ask==='weird'?'Ведёт себя необычно. Остальные гости уже косятся.':a.d)+'</p>'));
-  function go(kind){ if(!g.ask||g.state==='leave'){closeModal();return;} var o=pick(a[kind]); closeModal(); g.ask=null; g.askDone=true; if(cur===g) cur=null;
+  function go(kind){ if(modals[0]?.g!==g)return;if(!g.ask||g.state==='leave'){closeModal();return;} var o=pick(a[kind]); g.ask=null;g.askDone=true;g.bcGuestResolved=true;if(cur===g)cur=null;
     if(o[1]>0) income(M(o[1]),'events','Гость'); else if(o[1]<0) spend(M(-o[1]),'other','За счёт заведения');
     if(o[2]) repAdd(o[2]); if(o[3]) kick(g,o[4]); else say(g,o[4]);
-    toast(o[0]+(o[1]>0?'. +'+fmt(M(o[1]))+' ₽':'')); try{ S.fun=S.fun||{c:{}}; S.fun.c.gmenu=(S.fun.c.gmenu||0)+1; }catch(e){} save(); }
+    toast(o[0]+(o[1]>0?'. +'+fmt(M(o[1]))+' ₽':'')); try{ S.fun=S.fun||{c:{}}; S.fun.c.gmenu=(S.fun.c.gmenu||0)+1; }catch(e){} structDirty=true;save();closeModal(); }
   box.append(btn('Поговорить',function(){ go('talk'); }), btn('Угостить за счёт заведения',function(){ go('treat'); },'ghost'), btn('Выгнать',function(){ go('kick'); },'ghost'));
-  box.append(btn('Не трогать',function(){ closeModal(); },'ghost')); };
+  box.append(btn('Оставить в покое',function(){if(!g.ask)return;g.ask=null;g.askDone=true;g.bcGuestResolved=true;if(cur===g)cur=null;structDirty=true;save();closeModal();},'ghost')); };
 /* значок над головой */
 var _sup=sceneUpgradeProps; sceneUpgradeProps=function(st,u,items,now,r){ _sup.apply(this,arguments); try{ if(st.outdoor||!S) return; var rr=rt(S.active);
-  rr.guests.forEach(function(g){ if(!g.ask||g.hidden||g.state==='leave') return; var a=ASKS[g.ask]||ASKS.weird; items.push({y:g.y+0.6,f:function(){ var x=g.x, y=g.y-GH(g)-7+Math.sin(now/260)*1.2;
+  rr.guests.forEach(function(g){ if(!g.ask||g.hidden||g.state==='leave'||g.bcGuestResolved) return; var a=ASKS[g.ask]||ASKS.weird; items.push({y:g.y+0.6,f:function(){ var x=g.x, y=g.y-GH(g)-7+Math.sin(now/260)*1.2;
     ctx.fillStyle='rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x+0.6,y+0.8,6.4,5.4,0,0,7); ctx.fill();
     ctx.fillStyle=a.ic==='!'?'#e2553e':'#fff8ea'; ctx.beginPath(); ctx.ellipse(x,y,6,5,0,0,7); ctx.fill(); ctx.beginPath(); ctx.moveTo(x-2,y+4); ctx.lineTo(x,y+7.5); ctx.lineTo(x+2,y+4); ctx.fill();
     ctx.strokeStyle='#2a1a10'; ctx.lineWidth=0.7; ctx.beginPath(); ctx.ellipse(x,y,6,5,0,0,7); ctx.stroke();
@@ -16235,7 +16245,7 @@ const CAFE_RATES={
 };
 function bcSalary(s){
  const total=(CAFE_RATES.pay12[s.role]||3600)*(CAFE_RATES.payrollFactor[S.city]||1)*CAFE_RATES.grades[Math.min(3,s.rank||0)]*(s.contract==='grey'?0.9:1)*(s.legendId===4?0.5:1)*(s.rateMul||1);
- return Math.round(total/10)*10
+ return Math.round(total/10)*10+1000
 }
 function bcUtility(id){return id==='main'?850:550}
 function bcRent(id){return Math.round(roomDef(id).rent*city().rent*modMul('rent'))}
@@ -16483,6 +16493,8 @@ html body #panel .yrFold .yearBtn{font-size:13px;padding:10px 3px}
   const g=group(),t=tab();
   head.querySelector('.mvpNav')?.remove();
   head.querySelector('.sheettitle').textContent=names[g];
+  if(!head.querySelector('.bc2SheetClose')){const b=el('<button class="bc2SheetClose" type="button" aria-label="Закрыть панель">×</button>');b.onclick=()=>openSheet(null);head.append(b)}
+  if(g==='district'&&t==='work'&&window.bc2InboxPanel)window.bc2InboxPanel(p);
   if(groups[g]){
    const nav=el('<nav class="mvpNav" aria-label="'+names[g]+'"></nav>');
    const a=attention(),keys={work:'tasks',daily:'district'};
@@ -16516,12 +16528,23 @@ html body #panel .yrFold .yearBtn{font-size:13px;padding:10px 3px}
  html body nav.dock .dockb svg{width:21px;height:21px}
  html body nav.dock .dockb span{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
  html body .sheet[data-k="hall"] #hallnav[hidden],html body #attn[hidden]{display:none!important}
- .mvpNav{display:flex;gap:5px;flex-wrap:wrap;margin:2px 0 8px}
+ .sheetwrap .sheetbg{background:transparent!important}
+ .mvpNav{display:flex;gap:5px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 0 4px}
+ .mvpNav::-webkit-scrollbar{display:none}
+ .mvpNav button{flex:0 0 auto!important;min-width:76px}
+ .sheethead{position:relative}
+ .sheethead .sheettitle{padding-right:36px}
+ .bc2SheetClose{position:absolute;right:9px;top:3px;width:34px;height:34px;display:grid;place-items:center;background:transparent;color:var(--foam);font:800 22px/1 system-ui;border:1px solid #ffffff44;z-index:2}
+ .bc2Inbox{background:var(--foam);color:var(--ink);padding:10px 12px;border-top:3px solid var(--yrGold)}
+ .bc2Inbox summary{cursor:pointer;font:700 14px/1.3 var(--body);padding:5px 0}
+ .bc2Inbox .d{color:#675340;margin:5px 0;font:13px/1.35 var(--body)}
+ .bc2Inbox article{padding:9px 0;border-top:1px solid #6c4a2926}
+ 
  .mvpNav button{flex:1 1 28%;padding:8px 3px;min-height:39px;background:#ffffff0b;border:1px solid #ffffff33;color:var(--foam);font:650 13px/1.1 var(--body);position:relative}
  .mvpNav button[aria-pressed=true]{color:#2c2119;background:var(--yrGold);border-color:#f8e5bb}
  .mvpDot{position:absolute;top:2px;right:3px;background:#ba382d;color:white;font:700 10px/13px var(--body);padding:0 3px}
  .sheethead .sheettitle{font:800 21px/1.16 var(--body)!important;letter-spacing:-.45px;margin:6px 0 9px}
- html body .sheet{height:min(78dvh,calc(100% - var(--safe-top,0px) - 30px))!important;max-height:calc(100% - 12px);overflow:hidden}
+ html body .sheet{height:min(52dvh,calc(100% - var(--safe-top,0px) - 30px))!important;max-height:calc(100% - 12px);overflow:hidden}
  html body .sheethead{flex-shrink:0;padding:7px 13px 4px!important}
  html body .sheetbody{min-height:0;gap:9px!important;padding:9px 13px 22px!important;overscroll-behavior:contain}
  #panel>*{flex-shrink:0;min-width:0;max-width:100%;overflow-wrap:break-word}
@@ -16540,8 +16563,69 @@ html body #panel .yrFold .yearBtn{font-size:13px;padding:10px 3px}
  #panel .mvpReset{background:#fff0df;color:#96392e}
  #shopnav{grid-template-columns:repeat(4,minmax(0,1fr))!important}
  @media(max-width:360px){html body #app .top{grid-template-columns:minmax(0,1fr) auto 30px!important;gap:3px 5px!important}.mvpGear{min-width:30px}.mvpNav button{font-size:12px}.mvpMoney{font-size:12px}}
- @media(max-height:700px){html body .sheet{height:min(82dvh,calc(100% - 12px))!important}.mvpNav button{min-height:34px;padding:6px 2px}}
+ @media(max-height:700px){html body .sheet{height:min(53dvh,calc(100% - 12px))!important}.mvpNav button{min-height:34px;padding:6px 2px}}
  `;document.head.append(css)
+})();
+
+/* BC2: never build a stack of notices on arrival. Notifications remain in shift tasks. */
+(function(){
+ const passive=new Set(['away','z','level','ach','note','result','news','streak','ver','path','giftin29','vipres','lzrev']);
+ const action=new Set(['focus','streakfix','poach','harc','bfplan','bc2_lera']);
+ const q=queueModal,oldClose=closeModal;
+ let quietAt=performance.now()+45000;
+ const getChoices=()=>S.c.bc2Choices||(S.c.bc2Choices=[]);
+ const bootPrev=boot;boot=function(){quietAt=performance.now()+45000;return bootPrev.apply(this,arguments)};
+ window.bc2IsQuiet=()=>performance.now()<quietAt||!!document.getElementById('gAct')||!!document.getElementById('modalRoot')?.firstElementChild;
+ window.bc2PauseNotices=()=>{quietAt=Math.max(quietAt,performance.now()+25000)};
+ function inbox(){return S.c.bc2Inbox||(S.c.bc2Inbox=[])}
+ function describe(m){
+   if(m.kind==='away')return ['Пока тебя не было',fmt(m.guests||0)+' гостей · '+(m.money>=0?'+':'')+fmtR(m.money||0)+(m.gone?' · ушло сотрудников: '+m.gone:'')+(m.events?' · события: '+m.events:'')];
+   if(m.kind==='z')return ['Смена закрыта · день '+m.day,(m.z?.lines||[]).map(([a,b])=>a+': '+b).join(' · ')];
+   if(m.kind==='level')return ['Уровень '+m.lvl,(m.bonus?'Награда '+fmtR(m.bonus)+'. ':'')+(Array.isArray(m.perks)?m.perks.map(String).join(' · '):'')];
+   if(m.kind==='ach')return ['Достижение: '+m.n,m.d||''];
+   if(m.kind==='news')return ['Новости квартала · '+m.n,(m.items||[]).map(i=>typeof i==='string'?i:i.t||i.title||i.x||'').filter(Boolean).join(' · ')];
+   if(m.kind==='result'){const d=m.inc&&evDef(m.inc);return [d?fillText(d.t,m.inc):'Последствия',d?fillText(d.x,m.inc):'Событие завершилось.']}
+   if(m.kind==='streak')return ['С возвращением: '+m.n+' дн. подряд',m.d||m.t||(m.bonus?'Бонус '+fmtR(m.bonus):'')];
+   if(m.kind==='ver')return ['Обновление игры',[m.v?.title,m.v?.text].filter(Boolean).join(' · ')];
+   if(m.kind==='path')return ['Характер кофейни',PATHS[S.path]||'Выбран'];
+   if(m.kind==='giftin29')return ['Получен подарок',m.n||m.item||''];
+   if(m.kind==='vipres'||m.kind==='lzrev')return ['Особый гость','Итог визита доступен в карточках гостей.'];
+   return [m.title||'Событие',m.text|| (m.chips||[]).map(x=>x[0]).join(' · ')];
+ }
+ function record(m){const [title,detail]=describe(m);const a=inbox();a.unshift({title:String(title),detail:String(detail||''),day:S.day});if(a.length>25)a.length=25;structDirty=true;}
+ function choiceLabel(m){return {focus:'Выбрать цель смены',streakfix:'Восстановить серию посещений',poach:'Переговоры с сотрудником',harc:'Продолжить разговор',bfplan:'План команды на неделю',bc2_lera:'Разговор с Лерой'}[m.kind]||'Решение'}
+ function choiceKey(m){return [m.kind,m.sid,m.rid,m.st,m.v].join(':')}
+ queueModal=function(m,front){
+   if(!S||!m?.kind)return;
+   if(!front&&passive.has(m.kind)){record(m);return}
+   if(!front&&action.has(m.kind)){
+      const choices=getChoices(),k=choiceKey(m);if(!choices.some(x=>choiceKey(x.m)===k))choices.push({m,day:S.day});if(choices.length>15)choices.shift();structDirty=true;return
+   }
+   // Incidents already have their own clickable cards, timers and guest in the hall.
+   if(m.kind==='inc'&&m.auto&&!front){structDirty=true;return}
+   if(front)m.bcManual=true;return q.call(this,m,front)
+ };
+ // User-opened dialogs must not be delayed by the old soft-modal scheduler.
+ const originalShow=showModal;
+ showModal=function(){
+   if(document.getElementById('gAct')&&!document.getElementById('modalRoot')?.firstElementChild)return;
+   return originalShow.apply(this,arguments)
+ };
+ closeModal=function(){quietAt=Math.max(quietAt,performance.now()+18000);return oldClose.apply(this,arguments)};
+ // Handles brief popups after a fresh start as well as a reload.
+ const rg=renderGame;renderGame=function(){quietAt=Math.max(quietAt,performance.now()+45000);return rg.apply(this,arguments)};
+ window.bc2InboxPanel=function(p){
+   if(!S||!p)return;
+   const choices=S.c.bc2Choices=getChoices().filter(x=>!(x.m.kind==='focus'&&(x.day!==S.day||S.focus?.day===S.day))&&!(x.m.kind==='poach'&&!S.staff.some(s=>s.id===x.m.sid))&&!(x.m.kind==='streakfix'&&streakState().last===mskDayStr()));
+   const a=inbox(),c=el('<details class="bc2Inbox"><summary>Уведомления смены</summary></details>');
+   if(choices.length){
+      c.open=true;
+      for(const x of choices){const b=el('<button class="btn ghost">'+esc(choiceLabel(x.m))+'</button>');b.onclick=()=>{S.c.bc2Choices=getChoices().filter(y=>y!==x);openSheet(null);queueModal(x.m,true)};c.append(b)}
+   }
+   if(a.length){for(const x of a){const r=el('<article><b>'+esc(x.title)+'</b><p class="d">'+esc(x.detail||'')+'</p><small>День '+x.day+'</small></article>');c.append(r)}}
+   else if(!choices.length)c.append(el('<p class="d">Новых уведомлений нет.</p>'));
+   p.prepend(c)
+ };
 })();
 
 /* ---------- запуск: в самом конце, когда всё объявлено ---------- */
