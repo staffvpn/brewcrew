@@ -10,6 +10,12 @@
 (function(){
   var P = 'bc2old:';
   var sp = Storage.prototype, gI = sp.getItem, sI = sp.setItem, rI = sp.removeItem;
+  window.bc20Source=function(){
+    const read=k=>gI.call(localStorage,k), id=Number(window.Telegram?.WebApp?.initDataUnsafe?.user?.id)||0;
+    const owner=JSON.parse(read('bc_save_choice')||'null');
+    if(!id||Number(owner?.user)!==id||owner.resetPending)return null;
+    return JSON.parse(read('brewcrew_max13')||'null');
+  };
   sp.getItem = function(k){ return gI.call(this, P+k); };
   sp.setItem = function(k,v){ return sI.call(this, P+k, v); };
   sp.removeItem = function(k){ return rI.call(this, P+k); };
@@ -5163,7 +5169,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const el = h => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstElementChild; };
 const fmt = n => { n = Math.round(n); const a = Math.abs(n); let s; if(a >= 1e9) s = (a/1e9).toFixed(a>=1e10?0:1)+' млрд'; else if(a >= 1e6) s = (a/1e6).toFixed(a>=1e7?0:1)+' млн'; else s = a.toLocaleString('ru-RU').replace(/ |,/g,' '); return (n<0?'−':'')+s.replace('.',','); };
-const KEY = 'brewcrew_v3';
+let KEY = 'brewcrew_v3';
 const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
 
 /* ---------- спрайты ---------- */
@@ -5348,8 +5354,8 @@ function sceneMachine(st, L, now, busy){
   const tier = L<1?0:L<5?1:L<10?2:L<15?3:L<20?4:5;
   const x = 52, base = BACK_Y - 2;
   const w = [40,48,56,62,66,70][tier], h = [24,30,34,38,40,42][tier];
-  const body = tier>=5 ? '#e6c45a' : tier===4 ? '#2a2a2e' : st.neon ? '#2a2a32' : st.light ? '#f2efe8' : '#c9ced4';
-  const acc = tier>=5 ? '#fff2c0' : tier===4 ? '#d4a84a' : st.neon ? '#b46a93' : st.brick ? '#3a3634' : st.light ? '#9fb8a8' : '#c0573f';
+  const body = S.bcFounder&&!S.bcHideFounder?'#b66b3d':tier>=5 ? '#e6c45a' : tier===4 ? '#2a2a2e' : st.neon ? '#2a2a32' : st.light ? '#f2efe8' : '#c9ced4';
+  const acc = S.bcFounder&&!S.bcHideFounder?'#ffde87':tier>=5 ? '#fff2c0' : tier===4 ? '#d4a84a' : st.neon ? '#b46a93' : st.brick ? '#3a3634' : st.light ? '#9fb8a8' : '#c0573f';
   RR(x, base-h, w, h, 4, body); rect(x, base-h, w, 5, acc); rect(x+3, base-10, w-6, 3, 'rgba(0,0,0,.25)');
   const groups = Math.max(1, Math.min(3, tier));
   for(let i=0;i<groups;i++){ const gx = x + 6 + i*((w-12)/groups) + ((w-12)/groups - 13)/2; RR(gx, base-20, 13, 6, 2, '#3a3a3a'); rect(gx+3, base-14, 7, 4, '#4a4a4a'); rect(gx-2, base-24, 17, 2, '#888'); }
@@ -5546,6 +5552,10 @@ function drawRoom(id){
   ctx.setTransform(scale,0,0,scale,-OX*scale,0);
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = LOWFX?'low':'medium';
   sceneWall(st, id, u, now);
+  if(S.bcFounder&&!S.bcHideFounder&&id==='main'){
+   ctx.save();ctx.textAlign='center';rect(99,1,110,17,'#ac7337');rect(101,3,106,13,'#133b32');ctx.fillStyle='#ffdc87';ctx.font='bold 8px sans-serif';ctx.fillText('★ '+S.name.toUpperCase()+' ★',154,12,101);
+   rect(13,20,30,20,'#5e3d25');rect(15,22,26,16,'#e1ae5e');ctx.fillStyle='#492c1f';ctx.font='bold 7px sans-serif';ctx.fillText('№ 01',28,33);ctx.restore()
+  }
   // задняя стойка
   if(st.outdoor){ rect(0,BACK_Y-4,W,6,'#a87a50'); rect(0,BACK_Y+2,W,36,'#7a5233'); for(let x=0;x<W;x+=12) rect(x,BACK_Y+2,1,36,'rgba(0,0,0,.12)'); }
   else { rect(0,BACK_Y-4,W,6,st.top); rect(0,BACK_Y+2,W,1,st.topEdge); rect(0,BACK_Y+3,W,35,st.panel); for(let x=0;x<W;x+=36){ rect(x+2,BACK_Y+7,32,27,'rgba(255,255,255,.05)'); rect(x+16,BACK_Y+19,4,2,'rgba(0,0,0,.25)'); } }
@@ -16723,13 +16733,77 @@ function bcMisconduct(s,k){
  `;document.head.append(css)
 })();
 
+const BC20=(()=>{
+ const uid=Number(window.Telegram?.WebApp?.initDataUnsafe?.user?.id)||0;
+ const pref='trial20.'+uid+'.', active=pref+'mode';
+ const get=k=>{try{return localStorage.getItem(k)}catch{return null}};
+ const mode=get(active),trial=['copy','fresh','demo'].includes(mode);
+ const slot=k=>pref+k+'.brewcrew_v3';
+ const valid=d=>d?.v===3&&d.rooms?.some(x=>x.id==='main')&&Array.isArray(d.staff)&&d.fin?.today&&Number.isFinite(d.money)&&typeof d.name==='string';
+ function source(){try{const d=window.bc20Source?.();return valid(d)?d:null}catch{return null}}
+ function converted(n){return n>0?Math.round(n*1.5):n}
+ function write(k,v){localStorage.setItem(k,v);if(get(k)!==v)throw Error('storage')}
+ function switchTo(k){write(active,k);location.reload()}
+ function choose(){
+ const d=source(),app=$('#app');app.className='startapp';app.innerHTML='';
+ const w=el('<div class="start launch20"></div>');app.append(w);
+ w.innerHTML='<div class="hero20"><small>BREW CREW　 /　 ТЕСТ BC2</small><h1>Снова за стойкой</h1><p>Знакомый зал, новые цены и команда, за которой теперь нужен глаз да глаз.</p><div class="pin20">★　ОСНОВАТЕЛЬ　·　2.0</div></div>';
+ const note=t=>w.append(el('<p>'+esc(t)+'</p>'));
+ const button=(t,fn,ghost=false)=>{const b=el('<button class="btn '+(ghost?'ghost':'big')+'">'+esc(t)+'</button>');b.onclick=()=>{try{fn()}catch{b.textContent='Не удалось сохранить. Проверь место на устройстве'}};w.append(b)};
+ if(d){
+ w.append(el('<section><small>ИЗ ОСНОВНОЙ ИГРЫ · ДЕНЬ '+esc(String(d.day))+'</small><h2>'+esc(d.name)+'</h2><strong>'+fmtR(d.money)+' → '+fmtR(converted(d.money))+'</strong><p>Команда · '+d.staff.filter(s=>!s.isYou).length+'　 Достижения · '+Object.keys(d.ach||{}).length+'</p></section>'));
+ note('Пробный курс по стартовому капиталу ×1,5. Долги без изменений. Второй зал останется в архиве. Компенсации пока не рассчитаны.');
+ }else note('На этом устройстве нет доступной копии основы. Можно попробовать переход на примере кофейни «Первая смена».');
+ note('Подарки в тесте · значок «Основатель», латунная кофемашина, вывеска, золотая рамка и памятная табличка.');
+ function opt(k,label){
+ const key=slot(k),old=get(key);
+ button(old?'Продолжить · '+label:label,()=>{
+ if(!old){
+ if(k==='copy'&&!d)return;
+ const x=k==='copy'?JSON.parse(JSON.stringify(d)):{};
+ if(k==='copy'){write(key+'.original',JSON.stringify(d));x.money=converted(x.money);x.savedAt=Date.now();x.bcFounder=true;x.bcOriginalBalance=d.money;write(key,JSON.stringify(x))}
+ else if(k==='fresh'&&d)write(key+'.rights',JSON.stringify({ent:d.ent||{},skinOwned:d.skinOwned||{}}));
+ }
+ switchTo(k)
+ })
+ }
+ if(d||get(slot('copy')))opt('copy','Копия моей кофейни');
+ if(!d||get(slot('demo')))opt('demo','Демо · 1 млн → 1,5 млн ₽');
+ opt('fresh','Новая кофейня');
+ button(get('brewcrew_v3')?'Вернуться в мой BC2':'Открыть обычный BC2',()=>switchTo('base'),true);
+ note('Профили раздельные. Покупки берём только из местного сохранения, без сверки с Telegram. Переключение доступно в настройках.');
+ const more=el('<details><summary>Что изменилось в 2.0</summary><p>В зал вернулась пиксельная графика. Если бариста ушёл курить, очередь ждёт. Поставщик влияет на себестоимость и цену чашки. Гости могут развернуться у кассы.</p><p>В тесте деньги пересчитываются один раз. Основная игра остаётся без изменений.</p></details>');w.append(more)
+ }
+ function back(p){const b=el('<button class="btn" style="width:100%">Brew Crew 2.0 · Выбор кофейни</button>');b.onclick=()=>{try{if(S)save();switchTo('choose')}catch{toast('Не удалось переключить профиль')}};p.append(b)}
+ const settings=renderSettings;renderSettings=function(p){back(p);settings.apply(this,arguments)};
+ const start=renderStart;renderStart=function(){start.apply(this,arguments);const p=$('#app .start');if(p)back(p)};
+ const broken=renderBroken;renderBroken=function(){broken.apply(this,arguments);back($('#app .start')||$('#app'))};
+ const init=initState;initState=function(){init.apply(this,arguments);if(trial){S.bcFounder=true;const rights=JSON.parse(get(slot(mode)+'.rights')||'{}');if(rights.ent)S.ent=rights.ent;if(rights.skinOwned)S.skinOwned=rights.skinOwned}};
+ const inv=renderInv;renderInv=function(p){if(S.bcFounder){const b=el('<button class="btn" style="width:100%">★ Основатель · '+(S.bcHideFounder?'Надеть комплект':'Снять комплект')+'</button>');b.onclick=()=>{S.bcHideFounder=!S.bcHideFounder;save();renderSheet()};p.append(b)}inv.apply(this,arguments)};
+ const style=el('<style></style>');style.textContent=`
+ #app .launch20{display:flex;flex-direction:column;gap:12px;width:100%;max-width:480px;margin:auto;padding:16px 16px 40px;color:#ffefd6;text-align:left;overflow-y:auto;max-height:100%;box-sizing:border-box}
+ .launch20>*{flex:none}.launch20 p{font:400 14px/1.45 var(--body);margin:4px 0}.launch20 .hero20{background:#1e463c;padding:20px;border-bottom:5px solid #123028}.launch20 h1{margin:12px 0 6px;font-size:28px;line-height:1.12;color:#fff4db}.launch20 small{font-weight:800;letter-spacing:1px}.pin20{border:2px solid #e8b363;color:#ffd689;padding:9px;margin-top:16px;text-align:center;font-weight:800}.launch20 section{background:#ffefd6;color:#35251d;padding:15px}.launch20 h2{margin:6px 0}.launch20 strong{font-size:20px;color:#23604d}.launch20 .btn{width:100%;margin:0;white-space:normal}.launch20 summary{padding:10px 0}.launch20 .ghost{color:#ffefd6;border-color:#ffefd6}
+ body.founder20 #app.game .top{box-shadow:inset 0 0 0 2px #dbac62!important}body.founder20 #app.game .top #cafe:before{content:'★ ';color:#f3be66}
+ `;document.head.append(style);
+ const hud=renderHud;renderHud=function(){const r=hud.apply(this,arguments);document.body.classList.toggle('founder20',!!(S?.bcFounder&&!S.bcHideFounder));return r};
+ function run(go){
+ if(!trial&&mode!=='base')return ageGate(choose);
+ if(trial){KEY=slot(mode);cloudOK=()=>false}
+ if(mode==='demo'&&!get(KEY)){S=newState('Первая смена','msk');applyBuild(Object.fromEntries(BUILD.map(v=>[v.id,1])));initState();S.staff.push(makeStaff('Бариста'));S.money=converted(1000000);S.bcOriginalBalance=1000000;save()}
+ go()
+ }
+ return {run,converted,choose,source}
+})();
+
 /* ---------- запуск: в самом конце, когда всё объявлено ---------- */
+BC20.run(()=>{
 boot(loadLocal());
 loadConfig();
 if(S){ streakCheck(); refreshEntitlements(); loadFriends(); setTimeout(()=>track(), 1500); }
 loadCloud(cloud=>{ if(cloud && cloud.v===3 && (!S || (cloud.savedAt||0) > (S.savedAt||0) + 5000)){ for(const k in RT) delete RT[k]; modals = []; $('#modalRoot').innerHTML=''; boot(cloud); refreshEntitlements(); } });
 document.addEventListener('pointerdown', unlockAudio, {once:true});
 requestAnimationFrame(frame);
+});
 
 </script>
 </body>
