@@ -1775,7 +1775,7 @@ function closeDay(){
 function pickTwo(a){ const x = pick(a); const y = pick(a.filter(z=>z!==x)); return [x,y]; }
 function removeStaff(id){ const s=S.staff.find(x=>x.id===id); if(s&&!s.isYou){ const due=bc2PayrollDue(s); if(due) spend(due,'wages','Расчёт при уходе: '+s.name); } S.staff = S.staff.filter(s=>s.id!==id); S.incidents = S.incidents.filter(i=>i.sid!==id && i.sid2!==id); HOOK.struct(); }
 // налог ступенями: 5% до 1 млн, 6,5% до 3 млн, 7,5% сверху; не больше 6,75% от всей выручки (максимум +35% к старому)
-function taxCalc(rev){ const t = Math.min(rev,1e6)*0.05 + Math.max(0,Math.min(rev,3e6)-1e6)*0.065 + Math.max(0,rev-3e6)*0.075; return Math.min(t, rev*0.0675); }
+function taxCalc(rev){ const t = Math.min(rev,1e6)*0.05 + Math.max(0,Math.min(rev,3e6)-1e6)*0.065 + Math.max(0,rev-3e6)*0.075; return Math.min(t, rev*0.065); }
 const TURNOVER_TAX_REASON = 'Налог: повышенная ставка с большого оборота';
 const TURNOVER_RENT_REASON = 'Аренда: индексация от оборота';
 function econ2TurnoverRate(revenue){
@@ -14857,7 +14857,7 @@ function weekEnd(){ var b=B(), p=b.plan; if(!p) return; var cs=crewAll();
 
 /* ---------- вечер: фонд, долг, отгулы, план ---------- */
 var _cd=closeDay; closeDay=function(){ if(!S||!S.isOpen)return; var r=_cd.apply(this,arguments); try{ if(!on()) return r; var b=B(), f=(S.fin.hist||[])[0]; if(b.closedDay===S.day)return r;b.closedDay=S.day;
-  if(f){ var p=opProfit(f); if(p>0&&b.pct>0){ var add=Math.round(p*b.pct/100/100)*100; if(b.debt>0){ var rep=Math.min(b.debt,add,Math.max(0,S.money)); if(rep>0){spend(rep,'other','Возврат долга по премиям');b.debt-=rep;add-=rep;} } b.fund+=add; }
+  if(f){ var p=opProfit(f); if(p>0&&b.pct>0){ var add=Math.round(p*b.pct/100/100)*100; if(b.debt>0){ var rep=Math.min(b.debt,add); b.debt-=rep; add-=rep; } b.fund+=add; }
     if(b.plan) b.plan.rev+=(f.rev||0); }
   if(S.day%7===0&&b.plan) weekEnd(); }catch(e){console.error('BC2 bonus close',e);} return r; };
 var _midBF=midnight;midnight=function(){var r=_midBF.apply(this,arguments);try{if(on()&&S&&S.day%7===1)weekStart();}catch(e){console.error('BC2 weekly plan',e);}return r;};
@@ -15275,9 +15275,9 @@ function M(b){ var l=Math.max(1,(S&&S.level)||1); return Math.round(b*(1+0.25*(l
 function chat(n,t){try{if(!S)return;const life=S.bc2Life||(S.bc2Life={});life.chat=Array.isArray(life.chat)?life.chat:[];life.chat.unshift({day:S.day,name:n,line:t});life.chat=life.chat.slice(0,5);structDirty=true;}catch(e){}}
 
 /* ---------- чаевые: команда делит сама в конце дня ---------- */
-var _cd=closeDay; closeDay=function(){ var j=(S&&S.tips&&S.tips.jar)||0, msg=null; if(j>0&&S&&S.isOpen&&S.staff.some(s=>!s.isYou)){ try{ msg=tipsGive(); }catch(e){} } var r=_cd.apply(this,arguments); if(msg&&!HOOK.quiet) setTimeout(function(){ chat('Управляющий', msg); },1500); return r; };
+var _cd=closeDay; closeDay=function(){ var j=(S&&S.tips&&S.tips.jar)||0, msg=null; if(j>0&&S&&S.isOpen){ try{ msg=tipsGive(); }catch(e){} } var r=_cd.apply(this,arguments); if(msg&&!HOOK.quiet) setTimeout(function(){ chat('Управляющий', msg); },1500); return r; };
 var _qm=queueModal; queueModal=function(m,front){ if(m&&m.kind==='tips'){ toast('Чаевые команда делит сама в конце дня. Сейчас в банке '+fmt((S.tips&&S.tips.jar)||0)+' ₽'); return; } return _qm.apply(this,arguments); };
-var _nt=newTasks; newTasks=function(){ var r=_nt.apply(this,arguments); try{ (S.tasks||[]).forEach(function(t){if(t.kind==='tips'&&!t.done){t.kind='serve';t.goal=15;t.prog=0;t.label='Обслужить 15 гостей';t.hint=TASK_HINT.serve;}}); }catch(e){} return r; };
+var _nt=newTasks; newTasks=function(){ var r=_nt.apply(this,arguments); try{ S.tasks=(S.tasks||[]).filter(function(t){return t.kind!=='tips';}); }catch(e){} return r; };
 try{ if(S&&S.tasks) S.tasks=S.tasks.filter(function(t){ return t.kind!=='tips'||t.done; }); }catch(e){}
 
 /* ---------- личные чаевые: тебе лично, когда сам обслужил ---------- */
@@ -16073,8 +16073,18 @@ const products=shop29Items;
 SHOP29_TABS.splice(0,SHOP29_TABS.length,['look','Палитры'],['styles','Залы'],['frames','Вывески'],['atm','Команда'],['pass','Сезон'],['more','Сервис'],['money','Бюджет']);
 SHOP29_TAB='look';
 openShop=function(tab){SHOP29_TAB=SHOP29_TABS.some(x=>x[0]===tab)?tab:'look';openSheet('shop')};
+const mainCashPacks={cash_s:3000000,cash_m:10000000,cash_l:25000000,cash_xl:65000000,weekend:12000000};
+function mainWeekendStart(ts=Date.now()){
+ const m=new Date(ts+3*3600000),d=m.getUTCDay(),h=m.getUTCHours();
+ if(!(d===5&&h>=18||d===6||d===0))return 0;
+ return Date.UTC(m.getUTCFullYear(),m.getUTCMonth(),m.getUTCDate()-(d===5?0:d===6?1:2),18)-3*3600000;
+}
 function catalog(){
  const a=products(),w=wallet();
+ const ws=mainWeekendStart();
+ if(ws&&!a.money.list.some(x=>x.id==='weekend'))a.money.list.unshift({id:'weekend',n:'Набор выходных',stars:249,prev:'cash',owned:S.mnWk===ws});
+ for(const item of a.money.list)if(mainCashPacks[item.id]){item.d='+'+fmt(mainCashPacks[item.id])+' ₽ без налога и гостей +20% на сутки.';item.k=fmt(mainCashPacks[item.id])+' ₽';}
+
  a.look={list:Object.entries(colors).map(([k,[n]])=>({id:'look_'+k,k,n,stars:k==='plain'?0:palettePrices[k]||45,d:'Оформление панелей, кнопок и верхней строки. Навсегда.',prev:'palette',owned:k==='plain'||w.owned.includes(k)}))};
  a.frames.list.forEach(x=>{x.stars=125;x.d=(FRAME29_D[x.k]||x.n)+'. Можно менять в настройках.'});
  a.atm.list.push({id:'duo',stars:145,n:'Новая смена',d:'Форма персонала и музыка в одном комплекте. Навсегда.',prev:'uniform',owned:ext34('music')&&ext34('uniform')});
@@ -16102,7 +16112,7 @@ function equip(it){
 function checkout(id,value,season){
  const w=wallet(),it=allItems().find(x=>x.id===id);if(!it||it.owned||w.stars<it.stars||(it.rub&&S.money<it.rub))return 'Проверь баланс или коллекцию';
  const e=S.ent=S.ent||{},add=(k,v)=>e[k]=[...new Set([...(e[k]||[]),v])];
- const cash={cash_s:1,cash_m:3,cash_l:8,cash_xl:20};
+ const cash=mainCashPacks;
  if(id==='nameLocal'){if(!value||value.length<2||value.length>28||value===S.name||/[<>]/.test(value))return 'Введи новое название от 2 до 28 букв';S.name=value}
  else if(id==='cvPack'){
  if(S.cands.length>9||S.candsAt-Date.now()<45000)return 'Дождись следующего обновления резюме';
@@ -16110,7 +16120,7 @@ function checkout(id,value,season){
  }
  else if(id==='pass'||id==='pass15'){if(season!==sezId())return 'Начался другой сезон';e.passes=e.passes||[];e.passes.push({id:'test-'+season,season,plus:id==='pass15'?15:0})}
  else if(id==='sub_owner')e.sub=Date.now()+30*86400000;
- else if(cash[id])income(cashPack(cash[id]),'events','BC2 · тест магазина');
+ else if(cash[id]){if(id==='weekend'){const ws=mainWeekendStart();if(!ws||S.mnWk===ws)return 'Набор уже недоступен';S.mnWk=ws;}income(cash[id],'donate',it.n);}
  else if(it.prev==='palette')w.owned.push(it.k);
  else if(it.prev==='frame')add('frames',id);
  else if(it.prev==='style')add('interiors',id);
@@ -16954,6 +16964,30 @@ body.founder20 #app.game>header.top #cafe:before{color:#ffce7d}
 html body #app.game>header.top #bcStatus{padding:5px;max-width:35vw}html body #app.game>header.top #clk{font-size:10px!important}}
 `;
 document.head.append(style);
+})();
+
+/* BC2: parity with main economy, 21.12. Preserve existing save data. */
+(function(){
+ wear931=function(){return 100;};
+ wearDay931=function(){};
+ wearCard931=function(){return el('<div></div>');};
+ const rentBase=landlordSet937;
+ landlordSet937=function(mul,why){
+  if(mul>1){const last=S.c.rentUp939??-999;if(S.day-last<30)return why+' В этот раз аренду не поднял.';S.c.rentUp939=S.day;}
+  return rentBase.apply(this,arguments);
+ };
+ const tipBase=tipDrop;
+ tipDrop=function(amount){const j0=S.tips?.jar||0;const out=tipBase.apply(this,arguments);const d=new Date(Date.now()+3*3600000).getUTCDay();if((d===0||d===6)&&S.tips?.jar>j0)S.tips.jar=Math.min(tipJarCap(),j0+2*(S.tips.jar-j0));return out;};
+ const earnBase=income;
+ income=function(v,cat,why){
+  if(window.__econ2&&why==='Договор с «Галактикой»')v=Math.round(v*.5/100)*100;
+  const out=earnBase.call(this,v,cat,why);
+  if(cat==='donate'&&v>=100000)addMod('traffic',1.2,24,'Конверт: гостей +20% на сутки');
+  return out;
+ };
+ avgRev=function(){const a=(S.fin?.hist||[]).slice(0,7).map(x=>Number(x?.rev)||0).filter(v=>v>0);return a.length?a.reduce((p,c)=>p+c,0)/a.length:0;};
+ const oldMigrate=migrate;
+ migrate=function(){const out=oldMigrate.apply(this,arguments);if(S&&Array.isArray(S.tasks))S.tasks=S.tasks.filter(t=>t.kind!=='tips'||t.done);return out;};
 })();
 
 /* ---------- запуск: в самом конце, когда всё объявлено ---------- */
