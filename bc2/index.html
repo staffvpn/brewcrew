@@ -926,7 +926,7 @@ input,textarea,select{font-size:16px!important}
 .cat-card .badge{position:static;display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px}
 </style>
 <div id="boot"><div class="btit">Brew <span>Crew</span></div><div class="bcup"><div class="body"><div class="fill"></div></div><div class="handle"></div><div class="st st1"></div><div class="st st2"></div></div><div class="bbar"><i></i></div><div class="bline" id="bootline">Будим бариста</div></div>
-<script>(function(){var L=["Будим бариста","Ищем ключ от подсобки","Считаем недостачу","Объясняем гостю, что раф — это не фамилия","Отмываем питчеры после вчерашнего","Уговариваем мойщицу положить трубку","Прячем просрочку в дальний угол","Кассир клянётся мамой, что не брал","Греем кофемашину и нервы"];var i=0,e=document.getElementById("bootline");setInterval(function(){i=(i+1)%L.length;if(e)e.textContent=L[i];},900);})();</script>
+<script>(function(){var L=["Будим бариста","Ищем ключ от подсобки","Считаем недостачу","Объясняем гостю, что раф — это не фамилия","Отмываем питчеры после вчерашнего","Уговариваем мойщицу положить трубку","Прячем просрочку в дальний угол","Кассир клянётся мамой, что не брал","Греем кофемашину и нервы"];var i=0,e=document.getElementById("bootline");var timer=setInterval(function(){if(!e||!e.isConnected){clearInterval(timer);return;}i=(i+1)%L.length;if(e)e.textContent=L[i];},900);})();</script>
 </head>
 <body>
 <div id="app"></div>
@@ -7689,7 +7689,7 @@ function rushFx(){
   if(on){ const rr = RT[S.active]; const full = rr && (rr.queue.length >= 6 || rr.outside > 0); sc.classList.toggle('panic', !!full); if(performance.now() - sirenT > (full ? 5200 : 9000)){ sirenT = performance.now(); sfx('siren'); } }
   else sc.classList.remove('panic');
 }
-function hideBoot(){ const b = document.getElementById('boot'); if(!b || b.dataset.out) return; if(!atlasReady || performance.now() < 1800) return; b.dataset.out = '1'; b.classList.add('out'); setTimeout(()=>b.remove(), 500); }
+function hideBoot(){ const b = document.getElementById('boot'); if(!b || b.dataset.out) return; if(!atlasReady && performance.now()<4500) return; b.dataset.out = '1'; b.classList.add('out'); setTimeout(()=>b.remove(), 500); }
 function draw(){
   if(!cv.width) resizeCanvas();
   ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,cv.width,cv.height);
@@ -15853,9 +15853,9 @@ const draw=renderSheet;renderSheet=function(){
  const out=draw.apply(this,arguments),p=$('#panel');if(!p||!S)return out;
  const st=p.scrollTop;
  if(sheet==='up')priority(p);if(sheet==='set')shortcuts(p);
- const sec=$('.sheethead');if(sec&&!sec.querySelector('.serialClose')){
- button(sec,'×',()=>openSheet(null),'serialClose').setAttribute('aria-label','Закрыть панель');
- }
+
+
+
  if(sheet==='hall'){
  const mi=$('#hallnav [data-t="menu"]');if(mi&&!mi.querySelector('svg'))mi.insertAdjacentHTML('afterbegin',ico);
  if(hallTab==='tasks'){
@@ -15892,7 +15892,7 @@ const style=document.createElement('style');style.textContent=`
 .bcKey,.bcChoices button{border:0;min-height:44px;background:#1f4b3b;color:#fff4dc;box-shadow:inset 0 -4px #0003;padding:10px 8px 12px;font:750 14px/1.18 var(--body);cursor:pointer;touch-action:manipulation;white-space:normal;overflow-wrap:anywhere}
 .serialRow>.bcKey{flex:1 1 80px}.bcKey.red{background:#a23628}.bcKey.gold{background:#ffcb6b;color:#302014}
 .serialTabs{padding:0 0 5px}.serialTabs .bcKey{background:#385348}.serialTabs .gold{background:#ffcf74}
-.sheethead .serialClose{position:absolute;right:9px;top:0;width:38px;min-height:34px;padding:0 0 4px;background:#ffffff14;font:25px/1 var(--body);color:#fff3dc}
+
 #panel .yieldNote{font-size:12px;color:#68472a;margin:9px 0 0;border-top:1px dashed #bc9e79;padding-top:6px}
 html body .sheet[data-k="hall"] #hallnav .chipbtn[data-t="season"]{grid-column:span 2;flex-direction:row}
 html body .sheet[data-k="hall"] #hallnav .chipbtn[aria-pressed="true"]{background-color:#214d40!important;color:#ffedc5!important;outline:2px solid #f6c471;outline-offset:-2px}
@@ -16635,7 +16635,7 @@ html body #panel .yrFold .yearBtn{font-size:13px;padding:10px 3px}
   const g=group(),t=tab();
   head.querySelector('.mvpNav')?.remove();
   head.querySelector('.sheettitle').textContent=names[g];
-  if(!head.querySelector('.bc2SheetClose')){const b=el('<button class="bc2SheetClose" type="button" aria-label="Закрыть панель">×</button>');b.onclick=()=>openSheet(null);head.append(b)}
+  if(!head.querySelector('.bc2SheetClose')){const b=el('<button class="bc2SheetClose" type="button" aria-label="Закрыть панель"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18"><path d="M4 4L14 14M14 4L4 14" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></svg></button>');b.onclick=()=>openSheet(null);head.append(b)}
   if(g==='district'&&t==='work'&&window.bc2InboxPanel)window.bc2InboxPanel(p);
   if(groups[g]){
    const nav=el('<nav class="mvpNav" aria-label="'+names[g]+'"></nav>');
@@ -16684,7 +16684,7 @@ html body #panel .yrFold .yearBtn{font-size:13px;padding:10px 3px}
  .mvpNav button{flex:0 0 auto!important;min-width:76px}
  .sheethead{position:relative}
  .sheethead .sheettitle{padding-right:36px}
- .bc2SheetClose{position:absolute;right:9px;top:3px;width:34px;height:34px;display:grid;place-items:center;background:transparent;color:var(--foam);font:800 22px/1 system-ui;border:1px solid #ffffff44;z-index:2}
+ .sheethead button.bc2SheetClose{position:absolute;right:5px;top:0;width:44px;height:44px;min-height:44px;display:grid;place-items:center;padding:0;border:0;background:transparent;box-shadow:none;color:#fff4db;z-index:3;touch-action:manipulation}.bc2SheetClose:active{background:#ffffff1a}
  .bc2Inbox{background:var(--foam);color:var(--ink);padding:10px 12px;border-top:3px solid var(--yrGold)}
  .bc2Inbox summary{cursor:pointer;font:700 14px/1.3 var(--body);padding:5px 0}
  .bc2Inbox .d{color:#675340;margin:5px 0;font:13px/1.35 var(--body)}
@@ -16919,7 +16919,7 @@ const BC20=(()=>{
  `;document.head.append(style);
  const hud=renderHud;renderHud=function(){const r=hud.apply(this,arguments);document.body.classList.toggle('founder20',!!(S?.bcFounder&&!S.bcHideFounder));return r};
  function run(go){
- if(!trial&&mode!=='base')return ageGate(choose);
+ if(!trial&&mode!=='base'){document.getElementById('boot')?.remove();return ageGate(choose)}
  if(trial){KEY=slot(mode);cloudOK=()=>false}
  if(mode==='demo'&&!get(KEY)){S=newState('Первая смена','msk');applyBuild(Object.fromEntries(BUILD.map(v=>[v.id,1])));initState();S.staff.push(makeStaff('Бариста'));S.money=converted(1000000);S.bcOriginalBalance=1000000;save()}
  go()
