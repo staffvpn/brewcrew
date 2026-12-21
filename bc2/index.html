@@ -32,6 +32,21 @@
     try{ Object.defineProperty(tg, 'CloudStorage', {value:cs, configurable:true}); }catch(e){ tg.CloudStorage = cs; }
   }
   var f0 = window.fetch;
+  // Explicit read of the signed-in player's original backup. Never call this
+  // from a branch preview or use it to bypass the sandbox for writes/payments.
+  if(location.origin === 'https://brewcrew.pages.dev' && tg?.initData){
+    window.bc20Recover = async function(){
+      const res = await f0.call(window, '/api/recovery', {
+        method:'POST', headers:{'content-type':'application/json'},
+        body:JSON.stringify({initData:tg.initData}), cache:'no-store',
+        signal:AbortSignal.timeout(15000)
+      });
+      if(!res.ok) throw Error('recovery');
+      const data = await res.json();
+      if(!data.ok || data.lab || !Array.isArray(data.saves)) throw Error('recovery');
+      return { exists:data.exists===true, saves:data.saves.slice(0,2) };
+    };
+  }
   window.fetch = function(u, o){
     var s = typeof u === 'string' ? u : (u && u.url) || '';
     if((s.indexOf('/api/') === 0 || s.indexOf(location.origin+'/api/') === 0) && s.indexOf('/api/bc2badges') < 0)
@@ -1737,9 +1752,16 @@ function closeDay(){
   if(S.staffMeal){ const n = Object.values(bc2PayrollEnsure().staff).filter(s=>s.minutes>0).length; if(n) spend(250*n, 'other', 'Стафф-питание'); }
   if(stockQty('desserts') >= 3 && chance(0.3)) HOOK.event('writeoff', {});
   // кредит
-  if(S.debt.loan > 0){ const pay = Math.round(S.debt.loan*0.04); spend(pay, 'other', 'Кредит: платёж 4% в день'); S.debt.loan = Math.max(0, S.debt.loan - pay*0.4); }
+  if(S.debt.loan > 0){
+    const pay = Math.round(S.debt.loan*0.04);
+    const principal = Math.min(S.debt.loan, Math.round(pay*0.4));
+    spend(principal,'loan','Кредит: основной долг');
+    spend(pay-principal,'interest','Кредит: проценты');
+    S.debt.loan = Math.max(0, S.debt.loan-principal);
+  }
   }
   bankDue();
+  roastDay();
   bcShiftTax();
   // ежедневные проверки
   if(f.rev > S.c.maxDayRev) S.c.maxDayRev = f.rev;
@@ -1981,7 +2003,7 @@ Object.keys(EQ).forEach(k=>def('break_'+k, {cat:'break', t:'Сломалась �
 ]}));
 
 /* ---------- проверки ---------- */
-const FINES = {san:[5000,15000], tax:[10000,0], fire:[10000,30000], labor:[10000,0]};;
+const FINES = {san:[30000,50000], tax:[10000,0], fire:[40000,60000], labor:[10000,0]};;
 /*bc2cfg*/BC2_CFG("FINES",FINES);
 def('inspect_san', {cat:'inspect', t:'Роспотребнадзор', x:'Пришла санитарная проверка. Инспектор надевает перчатки и идёт к холодильнику.', o:[
   {t:'Показать всё как есть', fx:{inspect:'san', mode:'honest'}},
@@ -2009,7 +2031,7 @@ function inspectionResult(kind, mode){
   if(kind==='labor'){ const grey = S.staff.filter(s=>s.contract==='grey'); if(grey.length){ viol += grey.length; why.push('неоформленные: '+grey.map(s=>s.name).join(', ')); } if(S.staff.some(s=>s.sched==='every')){ viol += 0.5; why.push('без выходных'); } }
   
   let fine = 0, txt = '', fx = {};
-  const base = kind==='tax' ? Math.max(10000, S.fin.noCheck*0.5) : kind==='labor' ? 10000*Math.max(1, Math.round(viol)) : Math.min(FINES[kind][1],FINES[kind][0]*Math.max(1,Math.ceil(viol)));
+  const base = kind==='tax' ? Math.max(10000, S.fin.noCheck*0.5) : kind==='labor' ? 10000*Math.max(1, S.staff.filter(s=>s.contract==='grey').length) : RI(FINES[kind][0]/1000, FINES[kind][1]/1000)*1000;
   const lawyer = 1 - 0.1*perk('lawyer');
   if(mode==='bribe'){
     if(chance(0.5)){ fine = Math.round(base*0.35); txt = 'Инспектор взял конверт и ушёл, не глядя по сторонам.'; fx.chaos = 2; }
@@ -11411,15 +11433,22 @@ function roastWorks(){ return rel10On() && S && S.roast && !S.roast.broken; }
 function roastDay(){ const r = S.roast; if(!r || !rel10On() || !bc2DailyOnce('roast')) return;
   spend(ROAST_WAGE, 'wages', 'Обжарщик: смена');
   if(r.broken){ return; }
-  const rev = (S.fin.hist[0] || {}).rev || 0;
+  const rev = S.fin.today.rev || 0;
   r.cond = Math.max(0, r.cond - RI(3, 6));
   if(chance(0.06)){ spend(15000, 'other', 'Пережжённая партия'); HOOK.modal({kind:'note', title:'Пережжённая партия', text:'Обжарщик отвлёкся на телефон, и партия ушла в угли. Зерно в мусор, в цеху пахнет пожаром, пачек навынос сегодня не будет.', chips:[['−15 000 ₽', false]]}); }
-  else { const packs = Math.min(50000, Math.round(rev * 0.03 / 100) * 100); if(packs > 0) income(packs, 'sales', 'Пачки своей обжарки навынос'); }
+  else {
+    const packs = Math.min(50000, Math.round(rev * 0.03 / 100) * 100);
+    if(packs > 0){
+      income(packs,'sales','Пачки своей обжарки навынос');
+      S.fin.today.rev += packs;
+      S.fin.taxAcc += packs*0.05;
+      S.c.earnedRun = (S.c.earnedRun||0)+packs;
+    }
+  }
   if(r.cond < 40 && chance((40 - r.cond) / 100)){ r.broken = true; HOOK.modal({kind:'note', title:'Ростер сломался', text:'Ростер задымил и остановился. Пока не починишь, зерно покупаешь как раньше, а обжарщик пьёт чай за твой счёт.', chips:[['Ремонт '+fmt(ROAST_REPAIR)+' ₽', false]]}); } }
 const _closeDay32 = closeDay;
 closeDay = function(){ const r = _closeDay32.apply(this, arguments);
   try{ if(rel10On()){ const f = S.fin.hist[0]; const w = lgWeek(); if(!S.lg || S.lg.w !== w) S.lg = {w, p:0}; if(f) S.lg.p += opProfit(f); lgPush(); } }catch(e){ console.error(e); }
-  try{ roastDay(); }catch(e){ console.error(e); }
   try{ kkTick(); }catch(e){ console.error(e); }
   try{ nyTick(); }catch(e){ console.error(e); }
   return r; };
@@ -16878,17 +16907,22 @@ const BC20=(()=>{
  const uid=Number(window.Telegram?.WebApp?.initDataUnsafe?.user?.id)||0;
  const pref='trial20.'+uid+'.', active=pref+'mode';
  const get=k=>{try{return localStorage.getItem(k)}catch{return null}};
- const mode=get(pref+'economySeen')?get(active):null,trial=['copy','fresh','demo','oldcopy','oldfresh','olddemo'].includes(mode);
+ const mode=get(pref+'economySeen')?get(active):null,trial=['copy','cloudcopy','fresh','demo','oldcopy','oldfresh','olddemo'].includes(mode);
  const slot=k=>pref+(k.startsWith('old')?k.slice(3):'baseRates.'+k)+'.brewcrew_v3';
- const valid=d=>d?.v===3&&d.rooms?.some(x=>x.id==='main')&&Array.isArray(d.staff)&&d.fin?.today&&Number.isFinite(d.money)&&typeof d.name==='string';
+ const valid=d=>d?.v===3&&Array.isArray(d.rooms)&&d.rooms.some(x=>x?.id==='main'&&x.upg)&&Array.isArray(d.staff)&&d.fin?.today&&d.c&&d.stock&&Number.isFinite(d.money)&&typeof d.name==='string';
  function source(){try{const d=window.bc20Source?.();return valid(d)?d:null}catch{return null}}
  function converted(n){return n}
  function write(k,v){localStorage.setItem(k,v);if(get(k)!==v)throw Error('storage')}
  function switchTo(k){write(active,k);write(pref+'economySeen','1');location.reload()}
+ function writeCopy(key,d){
+   const x=JSON.parse(JSON.stringify(d));
+   x.money=converted(x.money);x.savedAt=Date.now();x.bcFounder=true;x.bcOriginalBalance=d.money;
+   write(key+'.original',JSON.stringify(d));write(key,JSON.stringify(x));
+ }
  function choose(){
  const d=source(),app=$('#app');app.className='startapp';app.innerHTML='';
  const w=el('<div class="start launch20"></div>');app.append(w);
- w.innerHTML='<div class="hero20"><small>BREW CREW　 /　 ТЕСТ BC2</small><h1>Снова за стойкой</h1><p>Знакомый зал, новые цены и команда, за которой теперь нужен глаз да глаз.</p><div class="pin20">★　ОСНОВАТЕЛЬ　·　2.0</div></div>';
+ w.innerHTML='<div class="hero20"><small>BREW CREW　 /　 ТЕСТ BC2</small><h1>Снова за стойкой</h1><p>Знакомый зал, цены из основной игры и команда, за которой теперь нужен глаз да глаз.</p><div class="pin20">★　ОСНОВАТЕЛЬ　·　2.0</div></div>';
  const note=t=>w.append(el('<p>'+esc(t)+'</p>'));
  const button=(t,fn,ghost=false)=>{const b=el('<button class="btn '+(ghost?'ghost':'big')+'">'+esc(t)+'</button>');b.onclick=()=>{try{fn()}catch{b.textContent='Не удалось сохранить. Проверь место на устройстве'}};w.append(b)};
  if(d){
@@ -16901,14 +16935,43 @@ const BC20=(()=>{
  button(old?'Продолжить · '+label:label,()=>{
  if(!old){
  if(k==='copy'&&!d)return;
- const x=k==='copy'?JSON.parse(JSON.stringify(d)):{};
- if(k==='copy'){write(key+'.original',JSON.stringify(d));x.money=converted(x.money);x.savedAt=Date.now();x.bcFounder=true;x.bcOriginalBalance=d.money;write(key,JSON.stringify(x))}
+ if(k==='copy')writeCopy(key,d);
  else if(k==='fresh'&&d)write(key+'.rights',JSON.stringify({ent:d.ent||{},skinOwned:d.skinOwned||{}}));
  }
  switchTo(k)
  })
  }
  if(d||get(slot('copy')))opt('copy','Копия моей кофейни');
+ const cloudKey=slot('cloudcopy');
+ if(get(cloudKey))button('Продолжить · Копия с сервера',()=>switchTo('cloudcopy'));
+ else if(uid&&window.bc20Recover){
+   const lookup=el('<button class="btn ghost">Найти сохранение на сервере</button>');
+   const status=el('<p role="status"></p>');
+   const choices=el('<div></div>');
+   lookup.onclick=async()=>{
+     lookup.disabled=true;choices.replaceChildren();status.textContent='Ищем резервную копию твоей кофейни…';
+     try{
+       const r=await window.bc20Recover(), saves=r.saves.filter(valid);
+       if(!saves.length){
+         status.textContent=r.exists?'Кофейня найдена, но доступная резервная копия не открылась. Основная игра не изменена.':'На сервере нет доступной резервной копии. Основная игра не изменена.';
+         return;
+       }
+       status.textContent='Выбери копию для теста. Это не меняет основную игру или другие профили BC2.';
+       for(const [i,d] of saves.entries()){
+         const at=Number(d.savedAt), dt=new Date(at);
+         const date=at>0&&Number.isFinite(dt.getTime())?' · '+dt.toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}):'';
+         const box=el('<section><small>'+esc((i===0?'Последняя копия':'Предыдущая копия')+date)+'</small><h2>'+esc(d.name)+'</h2><p>День '+esc(String(d.day||1))+' · '+fmtR(d.money)+'</p><button class="btn">Открыть копию #'+(i+1)+'</button></section>');
+         box.querySelector('button').onclick=()=>{
+           try{if(!get(cloudKey))writeCopy(cloudKey,d);switchTo('cloudcopy')}
+           catch{status.textContent='Не удалось сохранить копию. Основная игра не изменена.'}
+         };
+         choices.append(box);
+       }
+     }catch{status.textContent='Не удалось проверить сервер. Попробуй ещё раз из игры в Telegram. Основная игра не изменена.'}
+     finally{lookup.disabled=false}
+   };
+   w.append(lookup,status,choices);
+ }
  if(!d||get(slot('demo')))opt('demo','Демо · 1 млн ₽');
  opt('fresh','Новая кофейня');
  for(const [k,n] of [['oldcopy','Копия'],['oldfresh','Новая кофейня'],['olddemo','Демо']])if(get(slot(k)))button('Ранее · '+n,()=>switchTo(k),true);
