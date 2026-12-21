@@ -6661,16 +6661,19 @@ function save(){ if(!S||crashShown) return;
 function cloudOK(){ return tg && tg.CloudStorage && tg.isVersionAtLeast && tg.isVersionAtLeast('6.9'); }
 function saveCloud(){ if(!S||crashShown||!cloudOK())return; const js = snapshot(); const parts = []; for(let i=0;i<js.length;i+=3900) parts.push(js.slice(i,i+3900)); if(parts.length > 200) return;
   try{ parts.forEach((p,i)=>tg.CloudStorage.setItem('bc3_'+i, p)); tg.CloudStorage.setItem('bc3_n', String(parts.length)); }catch(e){} }
+let bc2RecoveryBlocked=false;
 function loadLocal(){
- let best=null,rawBest=null;
+ bc2RecoveryBlocked=false;
+ let best=null,rawBest=null,found=false;
  for(const suffix of ['', '_backup','_preMvp2','_preMvp1']){
-  try{const raw=localStorage.getItem(KEY+suffix);if(!raw)continue;
+  try{const raw=localStorage.getItem(KEY+suffix);if(!raw)continue;found=true;
    const data=JSON.parse(raw);
    if(data?.v!==3||!Array.isArray(data.rooms)||!data.rooms.some(r=>r.id==='main')||!Array.isArray(data.staff)||!Number.isFinite(data.money)||!data.fin?.today)continue;
    if(!best||Number(data.savedAt||0)>=Number(best.savedAt||0)){best=data;rawBest=raw}
    if(!suffix)break;
-  }catch(e){}
+  }catch(e){found=true;}
  }
+ bc2RecoveryBlocked=found&&!best;
  if(best&&rawBest)try{
    if(!best.bcMoscow&&!localStorage.getItem(KEY+'_preMvp1'))localStorage.setItem(KEY+'_preMvp1',rawBest);
    if(!best.bcMvp2&&!localStorage.getItem(KEY+'_preMvp2'))localStorage.setItem(KEY+'_preMvp2',rawBest);
@@ -7711,7 +7714,7 @@ window.addEventListener('pagehide', ()=>{ if(S){ save(); saveCloud(); } });
 try{ if(tg){ tg.ready(); tg.expand(); tg.setHeaderColor && tg.setHeaderColor('#17120e'); tg.setBackgroundColor && tg.setBackgroundColor('#17120e'); tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } }catch(e){}
 function boot(data){
   if(data && data.v===3){ try{ S = data; migrate(); soundOn = S.sound!==false; S.staff.forEach(s=>{ s.distract = null; }); renderGame(); catchUp(); if(!ageOk()) ageGate(()=>{}); }catch(e){ console.error(e); renderBroken(e); } }
-  else { S = null; renderStart(); }
+  else { S = null; if(bc2RecoveryBlocked)renderBroken(new Error('Сохранение повреждено. Исходные данные не изменены.'));else renderStart(); }
 }
 function hardReset(){ try{ localStorage.removeItem(KEY); localStorage.removeItem(KEY+'_backup'); localStorage.removeItem(KEY+'_preMvp1');localStorage.removeItem(KEY+'_preMvp2'); }catch(e){} if(cloudOK()){ try{ tg.CloudStorage.setItem('bc3_n','0'); }catch(e){} } S = null; modals = []; sheet = null; const mr = $('#modalRoot'); if(mr) mr.innerHTML=''; const sr = $('#sheetRoot'); if(sr) sr.innerHTML=''; for(const k in RT) delete RT[k]; renderStart(); }
 function renderBroken(e){ S = null; const app = $('#app'); app.className = 'startapp'; app.innerHTML = '';
@@ -16855,7 +16858,38 @@ function bcMisconduct(s,k){
  };
  const before=migrate;migrate=function(){const r=before.apply(this,arguments);S.incidents=S.incidents.filter(x=>!/^(critic|bwt[0-9])/.test(x.id));if(S.boss?.id==='critic')S.boss=null;S.promo={day:null,rec:[]};S.bcPrices={};S.bcPriceFlow=1;if(S.bcSerial){S.bcSerial.pace=0;S.bcSerial.dish=null;S.bcSerial.active=null}
  S.c.bc2Choices=(S.c.bc2Choices||[]).filter(x=>x.m.kind!=='focus');
- if(room('hall2')){S.bcArchivedHall=room('hall2');S.rooms=S.rooms.filter(x=>x.id!=='hall2');for(const s of S.staff)if(s.room==='hall2')s.room='main';S.active='main'}return r};
+ return r};
+ const archiveMigrate=migrate;
+ function retireHall(){
+  if(!S)return;S.c=S.c||{};
+  const hall=[...(S.rooms||[]),...(S.sublet||[]),...(S.closedRooms||[])].find(x=>x.id==='hall2')||S.bcArchivedHall;
+  const cine=S.cine||{};
+  if(!S.c.hall2Retired&&(hall||cine.proj||cine.sofa)){
+   let amount=hall?1500000:0;
+   if(hall)for(const u of UPG){const L=Math.max(0,Math.min(20,Math.floor(Number(hall.upg?.[u.id])||0)));for(let i=0;i<L;i++)amount+=Math.round(u.base*2.5*Math.pow(1.5,i)*Math.pow(1.9,Math.floor(i/5))*1.3/100)*100;}
+   if(cine.proj)amount+=8000000;if(cine.sofa)amount+=3000000;
+   S.c.hall2Retired={version:1,amount,upgrades:hall?.upg||{},at:Date.now(),notified:false};
+   if(amount){ledgerize(S);income(amount,'refunds','Возврат за удалённый второй зал и его улучшения');}
+  }
+  if(hall)S.bcArchivedHall=hall;
+  for(const field of ['rooms','sublet','closedRooms'])if(Array.isArray(S[field]))S[field]=S[field].filter(x=>x.id!=='hall2');
+  for(const s of S.staff||[])if(s.room==='hall2')s.room='main';
+  if(S.active==='hall2')S.active='main';
+  if(S.cine)S.cine={...cine,on:false,proj:false,sofa:false};
+  for(const item of S.decor?.items||[])if(['h2','hall2'].includes(item.loc))item.loc='main';
+  if(S.spends)for(const k of ['hall2','proj','sofa'])delete S.spends[k];
+  if(Array.isArray(S.owned))S.owned=S.owned.filter(k=>k!=='hall2');
+  if(S.interior)delete S.interior.hall2;delete RT.hall2;if(S.dishes)delete S.dishes.hall2;if(S.dirtL)delete S.dirtL.hall2;
+ }
+ migrate=function(){retireHall();return archiveMigrate.apply(this,arguments)};
+ const grantBase=applyGrant;applyGrant=function(k){if(['hall2','proj','sofa','h2upg5'].includes(k))return 'Второй зал удалён из игры';return grantBase.apply(this,arguments)};
+ const trackBase=onTrack;onTrack=function(r){
+  if(!S||!r?.ok||!Array.isArray(r.ops))return trackBase.apply(this,arguments);
+  S.c.economyOps=S.c.economyOps||{};const seen=new Set(),ids=[];
+  const ops=r.ops.map(o=>{if(!['cash','give','take','set','refgift','fgift'].includes(o.op)||o.id==null)return o;const id=String(o.id);if(Object.hasOwn(S.c.economyOps,id)||seen.has(id))return {...o,op:'economy_applied'};seen.add(id);ids.push(id);return o;});
+  for(const id of ids)S.c.economyOps[id]=1;
+  const out=trackBase.call(this,{...r,ops});if(ids.length)save();return out;
+ };
  const crit=BOSSES.findIndex(x=>x.id==='critic');if(crit>=0)BOSSES.splice(crit,1);
  const guests=renderGuests;renderGuests=function(p){guests.apply(this,arguments);let cut=false;for(const x of Array.from(p.children)){const t=x.textContent.trim();if(t==='Постоянные гости'||t==='Сюжет'||t==='Люди района')cut=true;if(t==='Особые гости'||t.startsWith('Лера из'))cut=false;if(cut)x.remove()}
  const grid=p.querySelector('.vip-grid');if(grid){const b=el('<button class="vip-tile met"><div class="spr" style="'+sprStyle(GUESTS[0],52)+'"></div><b>Никита</b><span>С Филей</span><i>Карточка гостя</i></button>');b.onclick=()=>queueModal({kind:'bcNikita'},true);grid.append(b)}};
@@ -16880,7 +16914,7 @@ const BC20=(()=>{
  const get=k=>{try{return localStorage.getItem(k)}catch{return null}};
  const mode=get(pref+'economySeen')?get(active):null,trial=['copy','fresh','demo','oldcopy','oldfresh','olddemo'].includes(mode);
  const slot=k=>pref+(k.startsWith('old')?k.slice(3):'baseRates.'+k)+'.brewcrew_v3';
- const valid=d=>d?.v===3&&d.rooms?.some(x=>x.id==='main')&&Array.isArray(d.staff)&&d.fin?.today&&Number.isFinite(d.money)&&typeof d.name==='string';
+ const valid=d=>d?.v===3&&Array.isArray(d.rooms)&&d.rooms.some(x=>x?.id==='main'&&x.upg)&&Array.isArray(d.staff)&&d.stock&&d.c&&d.fin?.today&&Array.isArray(d.fin.hist)&&Number.isFinite(d.money)&&Number.isFinite(d.level)&&typeof d.name==='string';
  function source(){try{const d=window.bc20Source?.();return valid(d)?d:null}catch{return null}}
  function converted(n){return n}
  function write(k,v){localStorage.setItem(k,v);if(get(k)!==v)throw Error('storage')}
@@ -16893,7 +16927,7 @@ const BC20=(()=>{
  const button=(t,fn,ghost=false)=>{const b=el('<button class="btn '+(ghost?'ghost':'big')+'">'+esc(t)+'</button>');b.onclick=()=>{try{fn()}catch{b.textContent='Не удалось сохранить. Проверь место на устройстве'}};w.append(b)};
  if(d){
  w.append(el('<section><small>ИЗ ОСНОВНОЙ ИГРЫ · ДЕНЬ '+esc(String(d.day))+'</small><h2>'+esc(d.name)+'</h2><strong>'+fmtR(d.money)+' → '+fmtR(converted(d.money))+'</strong><p>Команда · '+d.staff.filter(s=>!s.isYou).length+'　 Достижения · '+Object.keys(d.ach||{}).length+'</p></section>'));
- note('Баланс и долги переходят один к одному. Второй зал остаётся в архиве. Новая копия не меняет основную игру.');
+ note('Баланс и долги переходят один к одному. За второй зал и его улучшения предусмотрена компенсация по правилам основной игры. Новая копия не меняет основную игру.');
  }else note('На этом устройстве нет доступной копии основы. Можно попробовать переход на примере кофейни «Первая смена».');
  note('Подарки в тесте · значок «Основатель», латунная кофемашина, вывеска, золотая рамка и памятная табличка.');
  function opt(k,label){
@@ -16903,7 +16937,7 @@ const BC20=(()=>{
  if(k==='copy'&&!d)return;
  const x=k==='copy'?JSON.parse(JSON.stringify(d)):{};
  if(k==='copy'){write(key+'.original',JSON.stringify(d));x.money=converted(x.money);x.savedAt=Date.now();x.bcFounder=true;x.bcOriginalBalance=d.money;write(key,JSON.stringify(x))}
- else if(k==='fresh'&&d)write(key+'.rights',JSON.stringify({ent:d.ent||{},skinOwned:d.skinOwned||{}}));
+ else if(k==='fresh'&&d)write(key+'.rights',JSON.stringify({ent:d.ent||{},skinOwned:d.skinOwned||{},szStyles:d.szStyles||[]}));
  }
  switchTo(k)
  })
@@ -16920,7 +16954,7 @@ const BC20=(()=>{
  const settings=renderSettings;renderSettings=function(p){back(p);settings.apply(this,arguments)};
  const start=renderStart;renderStart=function(){start.apply(this,arguments);const p=$('#app .start');if(p)back(p)};
  const broken=renderBroken;renderBroken=function(){broken.apply(this,arguments);back($('#app .start')||$('#app'))};
- const init=initState;initState=function(){init.apply(this,arguments);if(trial){S.bcFounder=true;const rights=JSON.parse(get(slot(mode)+'.rights')||'{}');if(rights.ent)S.ent=rights.ent;if(rights.skinOwned)S.skinOwned=rights.skinOwned}};
+ const init=initState;initState=function(){init.apply(this,arguments);if(trial){S.bcFounder=true;const rights=JSON.parse(get(slot(mode)+'.rights')||'{}');if(rights.ent)S.ent=rights.ent;if(rights.skinOwned)S.skinOwned=rights.skinOwned;if(Array.isArray(rights.szStyles))S.szStyles=rights.szStyles}};
  const inv=renderInv;renderInv=function(p){if(S.bcFounder){const b=el('<button class="btn" style="width:100%">★ Основатель · '+(S.bcHideFounder?'Надеть комплект':'Снять комплект')+'</button>');b.onclick=()=>{S.bcHideFounder=!S.bcHideFounder;save();renderSheet()};p.append(b)}inv.apply(this,arguments)};
  const style=el('<style></style>');style.textContent=`
  #app .launch20{display:flex;flex-direction:column;gap:12px;width:100%;max-width:480px;margin:auto;padding:16px 16px 40px;color:#ffefd6;text-align:left;overflow-y:auto;max-height:100%;box-sizing:border-box}
