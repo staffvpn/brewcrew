@@ -13,7 +13,7 @@
   window.bc20Source=function(){
     const read=k=>gI.call(localStorage,k), id=Number(window.Telegram?.WebApp?.initDataUnsafe?.user?.id)||0;
     const owner=JSON.parse(read('bc_save_choice')||'null');
-    if(!id||Number(owner?.user)!==id||owner.resetPending)return null;
+    if(!Number.isSafeInteger(id)||id<=0||owner?.user!==id||owner.resetPending)return null;
     return JSON.parse(read('brewcrew_max13')||'null');
   };
   sp.getItem = function(k){ return gI.call(this, P+k); };
@@ -43,17 +43,29 @@
       });
       if(!res.ok) throw Error('recovery');
       const data = await res.json();
-      if(!data.ok || data.lab || !Array.isArray(data.saves)) throw Error('recovery');
+      if(data.ok !== true || data.lab || typeof data.exists !== 'boolean' || !Array.isArray(data.saves)) throw Error('recovery');
       return { exists:data.exists===true, saves:data.saves.slice(0,2) };
     };
   }
-  window.fetch = function(u, o){
-    var s = typeof u === 'string' ? u : (u && u.url) || '';
-    if((s.indexOf('/api/') === 0 || s.indexOf(location.origin+'/api/') === 0) && s.indexOf('/api/bc2badges') < 0)
+  function apiPath(input){
+    const url = new URL(input instanceof Request ? input.url : input, location.href);
+    return url.origin === location.origin ? decodeURIComponent(url.pathname) : '';
+  }
+  window.fetch = function(input, options){
+    const path = apiPath(input);
+    const method = (options?.method || (input instanceof Request ? input.method : 'GET')).toUpperCase();
+    if((path === '/api' || path.startsWith('/api/')) && !(path === '/api/bc2badges' && method === 'GET')){
       return Promise.resolve(new Response(JSON.stringify({ok:false, sandbox:true}), {status:200, headers:{'content-type':'application/json'}}));
+    }
     return f0.apply(this, arguments);
   };
-  if(navigator.sendBeacon){ var b0 = navigator.sendBeacon.bind(navigator); navigator.sendBeacon = function(u,d){ if(String(u).indexOf('/api/')>=0) return true; return b0(u,d); }; }
+  if(navigator.sendBeacon){
+    const send = navigator.sendBeacon.bind(navigator);
+    navigator.sendBeacon = function(url, data){
+      const path = apiPath(url);
+      return path === '/api' || path.startsWith('/api/') ? false : send(url, data);
+    };
+  }
 })();
 </script>
 <style>:root{--safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
@@ -1383,7 +1395,8 @@ const STAFF_SHIFTS = {
   full:{label:'Полная смена', ranges:[[0,1440]]},
   day:{label:'Дневная · 08:00–20:00', ranges:[[480,1200]]},
   night:{label:'Ночная · 20:00–08:00', ranges:[[0,480],[1200,1440]]}
-};
+};;
+/*bc2cfg*/BC2_CFG("STAFF_SHIFTS",STAFF_SHIFTS);
 function staffShiftKey(s){ return s.shiftWindow==='day'||s.shiftWindow==='night' ? s.shiftWindow : 'full'; }
 function staffShiftAt(s, minute=S.gm){
   const shift = staffShiftKey(s);
@@ -6683,16 +6696,19 @@ function save(){ if(!S||crashShown) return;
 function cloudOK(){ return tg && tg.CloudStorage && tg.isVersionAtLeast && tg.isVersionAtLeast('6.9'); }
 function saveCloud(){ if(!S||crashShown||!cloudOK())return; const js = snapshot(); const parts = []; for(let i=0;i<js.length;i+=3900) parts.push(js.slice(i,i+3900)); if(parts.length > 200) return;
   try{ parts.forEach((p,i)=>tg.CloudStorage.setItem('bc3_'+i, p)); tg.CloudStorage.setItem('bc3_n', String(parts.length)); }catch(e){} }
+let bc2RecoveryBlocked=false;
 function loadLocal(){
- let best=null,rawBest=null;
+ bc2RecoveryBlocked=false;
+ let best=null,rawBest=null,found=false;
  for(const suffix of ['', '_backup','_preMvp2','_preMvp1']){
-  try{const raw=localStorage.getItem(KEY+suffix);if(!raw)continue;
+  try{const raw=localStorage.getItem(KEY+suffix);if(!raw)continue;found=true;
    const data=JSON.parse(raw);
    if(data?.v!==3||!Array.isArray(data.rooms)||!data.rooms.some(r=>r.id==='main')||!Array.isArray(data.staff)||!Number.isFinite(data.money)||!data.fin?.today)continue;
    if(!best||Number(data.savedAt||0)>=Number(best.savedAt||0)){best=data;rawBest=raw}
    if(!suffix)break;
-  }catch(e){}
+  }catch(e){found=true;}
  }
+ bc2RecoveryBlocked=found&&!best;
  if(best&&rawBest)try{
    if(!best.bcMoscow&&!localStorage.getItem(KEY+'_preMvp1'))localStorage.setItem(KEY+'_preMvp1',rawBest);
    if(!best.bcMvp2&&!localStorage.getItem(KEY+'_preMvp2'))localStorage.setItem(KEY+'_preMvp2',rawBest);
@@ -7733,7 +7749,7 @@ window.addEventListener('pagehide', ()=>{ if(S){ save(); saveCloud(); } });
 try{ if(tg){ tg.ready(); tg.expand(); tg.setHeaderColor && tg.setHeaderColor('#17120e'); tg.setBackgroundColor && tg.setBackgroundColor('#17120e'); tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } }catch(e){}
 function boot(data){
   if(data && data.v===3){ try{ S = data; migrate(); soundOn = S.sound!==false; S.staff.forEach(s=>{ s.distract = null; }); renderGame(); catchUp(); if(!ageOk()) ageGate(()=>{}); }catch(e){ console.error(e); renderBroken(e); } }
-  else { S = null; renderStart(); }
+  else { S = null; if(bc2RecoveryBlocked)renderBroken(new Error('Сохранение повреждено. Исходные данные не изменены.'));else renderStart(); }
 }
 function hardReset(){ try{ localStorage.removeItem(KEY); localStorage.removeItem(KEY+'_backup'); localStorage.removeItem(KEY+'_preMvp1');localStorage.removeItem(KEY+'_preMvp2'); }catch(e){} if(cloudOK()){ try{ tg.CloudStorage.setItem('bc3_n','0'); }catch(e){} } S = null; modals = []; sheet = null; const mr = $('#modalRoot'); if(mr) mr.innerHTML=''; const sr = $('#sheetRoot'); if(sr) sr.innerHTML=''; for(const k in RT) delete RT[k]; renderStart(); }
 function renderBroken(e){ S = null; const app = $('#app'); app.className = 'startapp'; app.innerHTML = '';
@@ -8159,18 +8175,27 @@ function bubblesTick(dt){
   const rushOn = S.rush && S.rush.until > absNow(); if(rushOn && staffBT > 8) staffBT = Math.min(staffBT, R(4,8));
   if(staffBT <= 0){ staffBT = rushOn ? R(5, 9) : R(28, 60); const ws = workingStaff(S.active).filter(s=>!s.isYou); const s = pick(ws); if(s && r.staff[s.id]) bubble2(0, 0, staffState(s) < 45 && chance(0.5) ? pickLine(TIRED_LINES14, 'tired') : roleLine(s), 2800, r.staff[s.id]); }
 }
+function bc2BubblePlace(x,y,w,h,occupied,left,right,bottom){
+ if(![x,y,w,h,left,right,bottom].every(Number.isFinite)||w>right-left-4||h>bottom-6)return null;
+ const minX=left+w/2+2,maxX=right-w/2-2;
+ const fit=(xx,top)=>top>=2&&top+h+4<=bottom&&occupied.every(q=>Math.abs(q.x-xx)>=(q.w+w)/2+3||top>=q.top+q.h+4||top+h+4<=q.top);
+ const cx=clamp(x,minX,maxX),base=clamp(y-h,2,bottom-h-4);
+ for(const xx of [cx,clamp(cx-w*.65,minX,maxX),clamp(cx+w*.65,minX,maxX),minX,maxX]){
+  for(const yy of [base,base-h-8,base+h+8,base-2*(h+8),base+2*(h+8),2,bottom-h-4])if(fit(xx,yy))return {x:xx,top:yy,w,h};
+ }return null;
+}
 function drawBubbles(){
   const now = performance.now();
-  const placed = window.bcBubbleRects = [];
+  const placed = window.bcBubbleRects = [], reserved=[];
+  if(S?.active==='main'){const r=RT.main;for(const s of workingStaff('main')){const p=r?.staff?.[s.id];if(!p||s.isYou||!s.distract)continue;const tag=window.bc2StaffTagText?.[s.distract.kind];if(!tag)continue;ctx.font='800 6.5px system-ui,sans-serif';reserved.push({x:p.x,top:p.y-74,w:ctx.measureText(tag).width+8,h:12});}}
   for(let i=BUBBLES.length-1;i>=0;i--){ const b = BUBBLES[i]; if(b.until < now){ BUBBLES.splice(i,1); continue; }
     let x = b.x, y = b.y; if(b.follow){ x = b.follow.x; y = b.follow.y - (b.follow.h||STAFF_H) - 8; }
     ctx.font = '600 7px "Golos Text",sans-serif';
     const words = b.text.split(' '); const lines = []; let cur = '';
     for(const w of words){ const t = cur ? cur+' '+w : w; if(ctx.measureText(t).width > 86 && cur){ lines.push(cur); cur = w; } else cur = t; } lines.push(cur);
     const w = Math.max(...lines.map(l=>ctx.measureText(l).width)) + 8, h = lines.length*8.5 + 5;
-    x = clamp(x, OX + w/2 + 2, OX + VW - w/2 - 2); let top = y - h;
-    for(let k=0;k<4;k++){ const hit = placed.find(q=>Math.abs(q.x - x) < (q.w + w)/2 + 2 && top < q.top + q.h + 2 && top + h > q.top - 2); if(!hit) break; top = hit.top - h - 6; y = top + h; }
-    placed.push({x, top, w, h});
+    const spot=bc2BubblePlace(x,y,w,h,placed.concat(reserved),OX,OX+VW,Math.min(H,cv.height/Math.max(scale,.01)));
+    if(!spot)continue; x=spot.x;const top=spot.top;y=top+h;placed.push(spot);
     ctx.fillStyle = '#fffaf0'; ctx.strokeStyle = '#2a1d15'; ctx.lineWidth = 1;
     ctx.fillRect(x-w/2, top, w, h); ctx.strokeRect(x-w/2+0.5, top+0.5, w-1, h-1);
     ctx.beginPath(); ctx.moveTo(x-3, y); ctx.lineTo(x, y+4); ctx.lineTo(x+3, y); ctx.fill();
@@ -9916,7 +9941,7 @@ function avgMood(){ const st = S.staff.filter(s=>!s.isYou); return st.length ? s
 function anyStaffB(role){ return S.staff.filter(s=>!s.isYou && s.role===role && s.today==='work'); }
 function mskNow(){ return new Date(Date.now() + 3*3600000); }
 function bossWeek(){ return tourWeek(); }
-function bossOf(week){ const n = Math.floor(Date.parse(week+'T00:00:00Z') / 604800000); return BOSSES[((n % BOSSES.length) + BOSSES.length) % BOSSES.length]; }
+function bossOf(week){ const existing=S?.boss?.w===week&&BOSSES.find(b=>b.id===S.boss.id);if(existing)return existing;const n = Math.floor(Date.parse(week+'T00:00:00Z') / 604800000); return BOSSES[((n % BOSSES.length) + BOSSES.length) % BOSSES.length]; }
 let BOSS_FORCE = false;
 function bossActive(){ if(BOSS_FORCE) return true; const d = mskNow(); return d.getUTCDay() === 5 && d.getUTCHours() >= 12; }
 function bossState(){ const w = bossWeek(); if(!S.boss || S.boss.w !== w) S.boss = {w, id:bossOf(w).id, stage:-1, pass:0, at:0, done:false, res:null}; return S.boss; }
@@ -13558,7 +13583,7 @@ function dressTick(dt){ dressT += dt; if(dressT < 10) return; dressT = 0; if(!S.
   const r = R0(); const vip = r.guests.find(g=>(g.boss || g.arch==='blogger') && g.state!=='leave' && !g.dressSeen); if(vip){ vip.dressSeen = 1; repAdd(-0.08); toast((vip.boss ? 'Важный гость' : 'Блогер')+' заметил '+window.__bc2g.decl(bad[0].name, 'acc', bad[0].sex)+' '+bad[0].dress+'. Рейтинг −0,08'); } else if(chance(0.15)) repAdd(-0.01); }
 
 /* ---------- метки над сотрудниками ---------- */
-const DTAG = {fight:'СКАНДАЛ',snack:'ЕСТ ВИТРИНУ',video:'СНИМАЕТ ВИДЕО',phone:'В ТЕЛЕФОНЕ', sleep:'СПИТ', smoke:'КУРИТ', chat:'БОЛТАЕТ'};
+const DTAG = {fight:'СКАНДАЛ',snack:'ЕСТ С ВИТРИНЫ',video:'СНИМАЕТ ВИДЕО',phone:'В ТЕЛЕФОНЕ', sleep:'СПИТ', smoke:'КУРИТ', chat:'БОЛТАЕТ',date:'В ТУАЛЕТЕ'};window.bc2StaffTagText=DTAG;
 const _drawS = draw;
 draw = function(){ const out = _drawS.apply(this, arguments); try{ if(S.active!=='main') return out; const r = R0(); ctx.setTransform(scale,0,0,scale,-OX*scale,0);
   for(const s of workingStaff('main')){ if(s.isYou) continue; const p = r.staff[s.id]; if(!p || p.x > W+4) continue;
@@ -13838,8 +13863,10 @@ const BC2_LERA_VISITS=[
    tour:[['bar','Пена держит форму. Перец слышно.'],['floor','Темп поднимаем.']]},
   {hi:'Мне нужен твой бариста.', h:'Стажировка в «Просвете»', tag:'Лера · визит 4 из 5', tour:[['bar','Посмотрю, как работает.'],['win','Договорились.']]},
   {hi:'Сегодня собираю сама.', h:'Яблоко дьявола', tag:'Лера · визит 5 из 5', tour:[['bar','Тоник. Соус. Лёд. Эспрессо. Пена. Бекон.'],['tab','Это теперь твоё.']]}
-];
-const BC2_LERA_LAYERS=['Томатный тоник','Земляничный соус','Томатно-огуречный лёд','Эспрессо','Земляничная пена с болгарским перцем','Чипс из бекона'];
+];;
+/*bc2cfg*/BC2_CFG("BC2_LERA_VISITS",BC2_LERA_VISITS);
+const BC2_LERA_LAYERS=['Томатный тоник','Земляничный соус','Томатно-огуречный лёд','Эспрессо','Земляничная пена с болгарским перцем','Чипс из бекона'];;
+/*bc2cfg*/BC2_CFG("BC2_LERA_LAYERS",BC2_LERA_LAYERS);
 
 if(!MENU.some(x=>x.id==='devil_apple')) MENU.push({id:'devil_apple',n:'Яблоко дьявола',price:690,w:0.6,need:{beans:18,cups:1},coffee:1,unlock:{t:'Рецепт Леры',f:S=>!!(S.lera&&S.lera.drink)}});
 function bc2LeraState(){
@@ -14972,7 +14999,8 @@ stock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="
 money:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2.6"/><path d="M3 10h18"/><circle cx="17" cy="14.5" r="1.3" fill="currentColor"/></svg>',
 guests:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"><path d="M12 3l2.8 5.8 6.2 1-4.5 4.4 1.1 6.3L12 17.6 6.4 20.5l1.1-6.3L3 9.8l6.2-1z"/></svg>',
 owner:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h11v4a5.5 5.5 0 0 1-11 0z"/><path d="M16 6h2.2a2.3 2.3 0 0 1 0 4.6H16"/><path d="M4 20h13"/></svg>',
-shop:''};
+shop:''};;
+/*bc2cfg*/BC2_CFG("BC2_MAIN_TAB_ICONS",BC2_MAIN_TAB_ICONS);
 (function(){
 const order=['team','tasks','stock','money','guests','season','inv','owner','badges','back'];
 {const market=HALL_TABS.findIndex(t=>t[0]==='market');if(market>=0)HALL_TABS.splice(market,1); TAB_N.owner='Карьера';}
@@ -15531,11 +15559,14 @@ var _bt=bubblesTick; bubblesTick=function(dt){ _bt.apply(this,arguments); try{ i
  function welcome(){
    if(!S||!S.c||!S.fin)return;
    const z=szState();
+   if(!S.c.bc2WelcomeTree){
+     const inInventory=Array.isArray(S.inv)&&S.inv.some(it=>it?.k==='item'&&it.item==='tree');
+     if(!z.bc2TreeGift&&!inInventory&&!hasDecor('tree'))addDecor('tree');
+     S.c.bc2WelcomeTree=true;dirty=true;
+   }
    if(z.id!=='2026-12')return;
    if(z.claimed.p.includes(50)&&goldFrame())dirty=true;
    if(z.bc2TreeGift)return;
-   if(!hasDecor('tree'))addDecor('tree');
-   if(Array.isArray(S.inv))S.inv=S.inv.filter(it=>!(it.k==='item'&&it.item==='tree'&&it.sz===z.id));
    z.sp=Math.max(Number(z.sp)||0,SZ_TIER);
    if(!z.claimed.f.includes(1))z.claimed.f.push(1);
    z.bc2TreeGift=true;dirty=true;structDirty=true;
@@ -15544,9 +15575,9 @@ var _bt=bubblesTick; bubblesTick=function(dt){ _bt.apply(this,arguments); try{ i
  function persist(){if(dirty&&S){dirty=false;save();structDirty=true;}}
  const oldRefresh=refreshEntitlements;refreshEntitlements=function(){welcome();persist();return oldRefresh.apply(this,arguments);};
  const oldSeason=renderSeason;renderSeason=function(p){welcome();persist();oldSeason.apply(this,arguments);if(sezId()!=='2026-12')return;
-   const card=el('<div class="card bc2-tree-gift"><img alt="Новогодняя ёлка" src="'+treeURL+'"><div><b>Ёлка уже в твоём зале!</b><div>Подарок первой ступени · бесплатно · навсегда</div></div></div>');
+   const card=el('<div class="card bc2-tree-gift"><img alt="Новогодняя ёлка" src="'+treeURL+'"><div><b>Новогодняя ёлка</b><div>Подарок при первом входе · навсегда</div></div></div>');
    const head=p.querySelector('.sz-head');if(head)head.after(card);else p.prepend(card);
-   const first=true?p.querySelector('.sz-row .sz-cell.f'):null;if(first){const img=document.createElement('img');img.className='bc2-tree-small';img.src=treeURL;img.alt='Ёлка';first.prepend(img);}
+   const first=p.querySelector('.sz-row .sz-cell.f');if(first){const img=document.createElement('img');img.className='bc2-tree-small';img.src=treeURL;img.alt='Ёлка';first.prepend(img);}
  };
  const css=document.createElement('style');css.textContent='.bc2-tree-gift{display:flex!important;align-items:center;gap:12px;background:linear-gradient(130deg,#10352b,#20483b)!important;color:#ffefcf!important;border:2px solid #bf9655!important;flex-shrink:0;min-height:110px!important}.bc2-tree-gift img{width:63px;height:96px;object-fit:contain;flex:none;image-rendering:pixelated}.bc2-tree-gift b{font-size:16px}.bc2-tree-gift div div{font-size:12px;opacity:.85;margin:5px 0}.bc2-tree-gift a{color:#ffd58a;text-decoration:underline;font-size:12px}.bc2-tree-small{width:28px;height:42px;object-fit:contain;image-rendering:pixelated;align-self:center}';document.head.appendChild(css);
 })();
@@ -16884,8 +16915,40 @@ function bcMisconduct(s,k){
  };
  const before=migrate;migrate=function(){const r=before.apply(this,arguments);S.incidents=S.incidents.filter(x=>!/^(critic|bwt[0-9])/.test(x.id));if(S.boss?.id==='critic')S.boss=null;S.promo={day:null,rec:[]};S.bcPrices={};S.bcPriceFlow=1;if(S.bcSerial){S.bcSerial.pace=0;S.bcSerial.dish=null;S.bcSerial.active=null}
  S.c.bc2Choices=(S.c.bc2Choices||[]).filter(x=>x.m.kind!=='focus');
- if(room('hall2')){S.bcArchivedHall=room('hall2');S.rooms=S.rooms.filter(x=>x.id!=='hall2');for(const s of S.staff)if(s.room==='hall2')s.room='main';S.active='main'}return r};
- const crit=BOSSES.findIndex(x=>x.id==='critic');if(crit>=0)BOSSES.splice(crit,1);
+ return r};
+ const archiveMigrate=migrate;
+ function retireHall(){
+  if(!S)return;S.c=S.c||{};
+  const hall=[...(S.rooms||[]),...(S.sublet||[]),...(S.closedRooms||[])].find(x=>x.id==='hall2')||S.bcArchivedHall;
+  const cine=S.cine||{};
+  if(!S.c.hall2Retired&&(hall||cine.proj||cine.sofa)){
+   let amount=hall?1500000:0;
+   if(hall)for(const u of UPG){const L=Math.max(0,Math.min(20,Math.floor(Number(hall.upg?.[u.id])||0)));for(let i=0;i<L;i++)amount+=Math.round(u.base*2.5*Math.pow(1.5,i)*Math.pow(1.9,Math.floor(i/5))*1.3/100)*100;}
+   if(cine.proj)amount+=8000000;if(cine.sofa)amount+=3000000;
+   S.c.hall2Retired={version:1,amount,upgrades:hall?.upg||{},at:Date.now(),notified:false};
+   if(amount){ledgerize(S);income(amount,'refunds','Возврат за удалённый второй зал и его улучшения');}
+  }
+  if(hall)S.bcArchivedHall=hall;
+  for(const field of ['rooms','sublet','closedRooms'])if(Array.isArray(S[field]))S[field]=S[field].filter(x=>x.id!=='hall2');
+  for(const s of S.staff||[])if(s.room==='hall2')s.room='main';
+  if(S.active==='hall2')S.active='main';
+  if(S.cine)S.cine={...cine,on:false,proj:false,sofa:false};
+  for(const item of S.decor?.items||[])if(['h2','hall2'].includes(item.loc))item.loc='main';
+  if(S.spends)for(const k of ['hall2','proj','sofa'])delete S.spends[k];
+  if(Array.isArray(S.owned))S.owned=S.owned.filter(k=>k!=='hall2');
+  if(S.interior)delete S.interior.hall2;delete RT.hall2;if(S.dishes)delete S.dishes.hall2;if(S.dirtL)delete S.dirtL.hall2;
+ }
+ migrate=function(){retireHall();return archiveMigrate.apply(this,arguments)};
+ const grantBase=applyGrant;applyGrant=function(k){if(['hall2','proj','sofa','h2upg5'].includes(k))return 'Второй зал удалён из игры';return grantBase.apply(this,arguments)};
+ const trackBase=onTrack;onTrack=function(r){
+  if(!S||!r?.ok||!Array.isArray(r.ops))return trackBase.apply(this,arguments);
+  S.c.economyOps=S.c.economyOps||{};const seen=new Set(),ids=[];
+  const ops=r.ops.map(o=>{if(!['cash','give','take','set','refgift','fgift'].includes(o.op)||o.id==null)return o;const id=String(o.id);if(Object.hasOwn(S.c.economyOps,id)||seen.has(id))return {...o,op:'economy_applied'};seen.add(id);ids.push(id);return o;});
+  for(const id of ids)S.c.economyOps[id]=1;
+  const out=trackBase.call(this,{...r,ops});if(ids.length)save();return out;
+ };
+ for(let i=BOSSES.length-1;i>=0;i--)if(['critic','michelin'].includes(BOSSES[i].id))BOSSES.splice(i,1);
+ const weeklyMigrate=migrate;migrate=function(){const r=weeklyMigrate.apply(this,arguments);S.incidents=(S.incidents||[]).filter(x=>!/^boss_(critic|michelin)_/.test(x.id));if(['critic','michelin'].includes(S.boss?.id)){S.bcArchivedBoss=S.boss;S.boss=null;}return r};
  const guests=renderGuests;renderGuests=function(p){guests.apply(this,arguments);let cut=false;for(const x of Array.from(p.children)){const t=x.textContent.trim();if(t==='Постоянные гости'||t==='Сюжет'||t==='Люди района')cut=true;if(t==='Особые гости'||t.startsWith('Лера из'))cut=false;if(cut)x.remove()}
  const grid=p.querySelector('.vip-grid');if(grid){const b=el('<button class="vip-tile met"><div class="spr" style="'+sprStyle(GUESTS[0],52)+'"></div><b>Никита</b><span>С Филей</span><i>Карточка гостя</i></button>');b.onclick=()=>queueModal({kind:'bcNikita'},true);grid.append(b)}};
  MODAL15.bcNikita=(box,m,btn)=>box.append(el('<h2>Никита и Филя</h2><p>«Мне как обычно. Филе тоже. Только ему в миску».</p><p>Особый гость · архивная карточка</p>'),btn('Закрыть',closeModal));
@@ -16909,7 +16972,7 @@ const BC20=(()=>{
  const get=k=>{try{return localStorage.getItem(k)}catch{return null}};
  const mode=get(pref+'economySeen')?get(active):null,trial=['copy','cloudcopy','fresh','demo','oldcopy','oldfresh','olddemo'].includes(mode);
  const slot=k=>pref+(k.startsWith('old')?k.slice(3):'baseRates.'+k)+'.brewcrew_v3';
- const valid=d=>d?.v===3&&Array.isArray(d.rooms)&&d.rooms.some(x=>x?.id==='main'&&x.upg)&&Array.isArray(d.staff)&&d.fin?.today&&d.c&&d.stock&&Number.isFinite(d.money)&&typeof d.name==='string';
+ const valid=d=>d?.v===3&&Array.isArray(d.rooms)&&d.rooms.some(x=>x?.id==='main'&&x.upg)&&Array.isArray(d.staff)&&d.stock&&d.c&&d.fin?.today&&Array.isArray(d.fin.hist)&&Number.isFinite(d.money)&&Number.isFinite(d.level)&&typeof d.name==='string';
  function source(){try{const d=window.bc20Source?.();return valid(d)?d:null}catch{return null}}
  function converted(n){return n}
  function write(k,v){localStorage.setItem(k,v);if(get(k)!==v)throw Error('storage')}
@@ -16917,7 +16980,11 @@ const BC20=(()=>{
  function writeCopy(key,d){
    const x=JSON.parse(JSON.stringify(d));
    x.money=converted(x.money);x.savedAt=Date.now();x.bcFounder=true;x.bcOriginalBalance=d.money;
-   write(key+'.original',JSON.stringify(d));write(key,JSON.stringify(x));
+   // The original is the recovery point if the next write is interrupted.
+   const originalKey=key+'.original', original=get(originalKey);
+   if(original!==null&&original!==JSON.stringify(d))throw Error('Different migration already started');
+   if(original===null)write(originalKey,JSON.stringify(d));
+   write(key,JSON.stringify(x));
  }
  function choose(){
  const d=source(),app=$('#app');app.className='startapp';app.innerHTML='';
@@ -16927,7 +16994,7 @@ const BC20=(()=>{
  const button=(t,fn,ghost=false)=>{const b=el('<button class="btn '+(ghost?'ghost':'big')+'">'+esc(t)+'</button>');b.onclick=()=>{try{fn()}catch{b.textContent='Не удалось сохранить. Проверь место на устройстве'}};w.append(b)};
  if(d){
  w.append(el('<section><small>ИЗ ОСНОВНОЙ ИГРЫ · ДЕНЬ '+esc(String(d.day))+'</small><h2>'+esc(d.name)+'</h2><strong>'+fmtR(d.money)+' → '+fmtR(converted(d.money))+'</strong><p>Команда · '+d.staff.filter(s=>!s.isYou).length+'　 Достижения · '+Object.keys(d.ach||{}).length+'</p></section>'));
- note('Баланс и долги переходят один к одному. Второй зал остаётся в архиве. Новая копия не меняет основную игру.');
+ note('Баланс и долги переходят один к одному. За второй зал и его улучшения предусмотрена компенсация по правилам основной игры. Новая копия не меняет основную игру.');
  }else note('На этом устройстве нет доступной копии основы. Можно попробовать переход на примере кофейни «Первая смена».');
  note('Подарки в тесте · значок «Основатель», латунная кофемашина, вывеска, золотая рамка и памятная табличка.');
  function opt(k,label){
@@ -16936,7 +17003,7 @@ const BC20=(()=>{
  if(!old){
  if(k==='copy'&&!d)return;
  if(k==='copy')writeCopy(key,d);
- else if(k==='fresh'&&d)write(key+'.rights',JSON.stringify({ent:d.ent||{},skinOwned:d.skinOwned||{}}));
+ else if(k==='fresh'&&d)write(key+'.rights',JSON.stringify({ent:d.ent||{},skinOwned:d.skinOwned||{},szStyles:d.szStyles||[]}));
  }
  switchTo(k)
  })
@@ -16983,7 +17050,7 @@ const BC20=(()=>{
  const settings=renderSettings;renderSettings=function(p){back(p);settings.apply(this,arguments)};
  const start=renderStart;renderStart=function(){start.apply(this,arguments);const p=$('#app .start');if(p)back(p)};
  const broken=renderBroken;renderBroken=function(){broken.apply(this,arguments);back($('#app .start')||$('#app'))};
- const init=initState;initState=function(){init.apply(this,arguments);if(trial){S.bcFounder=true;const rights=JSON.parse(get(slot(mode)+'.rights')||'{}');if(rights.ent)S.ent=rights.ent;if(rights.skinOwned)S.skinOwned=rights.skinOwned}};
+ const init=initState;initState=function(){init.apply(this,arguments);if(trial){S.bcFounder=true;const rights=JSON.parse(get(slot(mode)+'.rights')||'{}');if(rights.ent)S.ent=rights.ent;if(rights.skinOwned)S.skinOwned=rights.skinOwned;if(Array.isArray(rights.szStyles))S.szStyles=rights.szStyles}};
  const inv=renderInv;renderInv=function(p){if(S.bcFounder){const b=el('<button class="btn" style="width:100%">★ Основатель · '+(S.bcHideFounder?'Надеть комплект':'Снять комплект')+'</button>');b.onclick=()=>{S.bcHideFounder=!S.bcHideFounder;save();renderSheet()};p.append(b)}inv.apply(this,arguments)};
  const style=el('<style></style>');style.textContent=`
  #app .launch20{display:flex;flex-direction:column;gap:12px;width:100%;max-width:480px;margin:auto;padding:16px 16px 40px;color:#ffefd6;text-align:left;overflow-y:auto;max-height:100%;box-sizing:border-box}
@@ -16994,6 +17061,10 @@ const BC20=(()=>{
  function run(go){
  if(!trial&&mode!=='base'){document.getElementById('boot')?.remove();return ageGate(choose)}
  if(trial){KEY=slot(mode);cloudOK=()=>false}
+ if(['copy','cloudcopy','oldcopy'].includes(mode)&&get(KEY)===null&&!['_backup','_preMvp2','_preMvp1'].some(suffix=>get(KEY+suffix)!==null)){
+   document.getElementById('boot')?.remove();
+   return renderBroken(new Error('Копия кофейни отсутствует'));
+ }
  if(mode==='demo'&&!get(KEY)){S=newState('Первая смена','msk');applyBuild(Object.fromEntries(BUILD.map(v=>[v.id,1])));initState();S.staff.push(makeStaff('Бариста'));S.money=converted(1000000);S.bcOriginalBalance=1000000;save()}
  go()
  }
@@ -17051,6 +17122,106 @@ document.head.append(style);
  avgRev=function(){const a=(S.fin?.hist||[]).slice(0,7).map(x=>Number(x?.rev)||0).filter(v=>v>0);return a.length?a.reduce((p,c)=>p+c,0)/a.length:0;};
  const oldMigrate=migrate;
  migrate=function(){const out=oldMigrate.apply(this,arguments);if(S&&Array.isArray(S.tasks))S.tasks=S.tasks.filter(t=>t.kind!=='tips'||t.done);return out;};
+})();
+
+/* Release content: standalone chapters, no changes to base economy rates. */
+(function(){
+const lines=[
+'Американо большой. Чашку поменьше, я с собой не донесу.','Сколько ждать? Я уже написал, что выхожу.','Можно два капучино, но второе пока не делайте?','У вас десерт вчерашний? В смысле, я вчера такой ел.','Я не опоздал за завтраком? Просто у меня утро.','Мне не очень сладко. Прям чтобы я не понял, что сироп есть.','Дайте чек, пожалуйста. Мне бухгалтер не верит.','Я здесь кофе не пил, но всегда проходил мимо.','А вы можете разрезать круассан? Мы поссорились, но делим.','Можно чашку побольше и воды отдельно?','Сделайте мне что-нибудь, что не требует решений.','У меня до поезда двадцать минут. Это много?','Я кофейню выбирал по розетке. Кофе тоже нормальный.','Скажите, у вас тут тепло будет часа два?','Мне фильтр. Только не надо объяснять зерно, я не выспался.','Вот этот десерт красивый. Можно тот, который под ним?','Мне два стакана. Второй для коллеги, которого я не люблю.','А можно счёт на двоих, но один из нас уже ушёл?','Не торопитесь. Хотя нет, торопитесь.','Сегодня закажу как взрослый. Какао.','Забрал не свой стакан. Уже выпил. Что делаем?','Только не с корицей, я её чувствую через стену.','Чей заказ «Саша»? Какой именно из нас?','Сколько у вас тут стульев? Мы сначала вчетвером, потом посмотрим.'];
+GUEST_LINES14.push(...lines);
+const role={
+'Бариста':['Чей питчер? У него уже своя экосистема.','На зерне новая дата. Дайте мне минуту настроить помол.','Кто пробовал молоко до того, как поставил в холодильник?','Я сделал заказ. Теперь ищем, кому.','У нас четыре латте. Я вижу три стакана.','Сироп подписан «ваниль», а пахнет бухгалтерией.','Не ставьте чашки на весы. Я их только обнулил.','Второй раз перебиваю помол. Первый был оптимизм.'],
+'Кассир':['У меня чек на семь стаканов. Они стоят в разных концах зала.','Гость попросил отменить кофе, который уже выпил.','Кто поставил скидку на весь чек?','Пять тысяч наличными. Отличное начало утра.','Сдача есть, но отдать её теперь надо в банк.','Третья карта не проходит. Это уже личное.','Человек заказал «как у него». У него чай.','Я спросил имя. Он ответил «да».'],
+'Повар':['Где моя гастроёмкость? Не та, которая с крышкой.','Заготовка была на двадцать порций. Кому дали двадцать первую?','Круассан греется, гость уже стоит у плиты мысленно.','Два блюда без лука. Кто положил туда лук?','Нож заточил, теперь не берите его под упаковку.','Скажите залу: горячее готово, не надо его ждать ещё десять минут.','На раздаче счёт из вчерашнего дня. Кто его сюда принёс?','Стоп по позиции, а не по всей кухне.'],
+'Мойщица':['Я вытерла пол. Сейчас кто-нибудь докажет, что зря.','Кто выбросил крышку от химии? Она сама не закрывается.','Сначала чашки, потом кастрюли. Не устраивайте археологию.','Этот питчер я уже мыла. У него что, абонемент?','Перчатки последняя пара. Берегите мои руки.','Посуду складываем нормально, а не по принципу тетриса.','Я не могу вымыть стол, пока на нём сидят.','В раковине ложки. Все. Где они были утром?'],
+'Официант':['Стол просит счёт. Они ещё не закончили заказ.','Кто знает, где сидит гость с именем «вот там»?','Попросили принести меню, заказали по фотографии.','Сказали, что сами подойдут. Через час я всё-таки подошёл.','Гость хочет стол на солнце, но сегодня дождь.','Две чашки на один стол. Пять человек претендуют.','Чек принёс. Теперь узнаём, кто платит.','Убрал стол, пока оттуда не переехали на соседний.']
+};
+for(const [k,v] of Object.entries(role))ROLE_LINES14[k]?.push(...v);
+RUSH_LINES14.push('Не трогайте новый заказ, старые ещё на баре.','Кто на кассе? Только не говорите «все».','Давайте сначала выдадим то, что уже готово.','На баре шесть стаканов, а чеков восемь.','Сука, не ставьте грязный питчер на чистый!','Гости, у которых по одному кофе, тоже люди.');
+TIRED_LINES14.push('Я уже читаю имя на чеке по слогам.','Можно пять минут без вопроса? Любого.','У меня перерыв был в теории.','Я не забыл заказ. Я забыл, что уже его сделал.');
+DIRT_LINES14.push('Можно салфетку? Стол липнет к рукаву.','Я только сел, а тут крошки.','Стол свободен или это чей-то завтрак?');
+const stories=[
+{id:'batch',name:'Партия без этикетки',lvl:2,day:2,final:[['supply',.96,48,'Проверенный маршрут: закупки −4%'],['supply',1.05,24,'Срочные закупки: +5%']],chap:[
+['Не наша накладная','Водитель оставил две коробки молока с чужой накладной. Свою поставку обещал привезти после обеда. До запары осталось немного.',[
+ ['Сверить маркировку и вернуть коробки',2,{},'Оказалось, коробки предназначались пекарне через дорогу. Вашу поставку ищут.'],
+ ['Купить 12 л резервного молока за 1 800 ₽',1,{m:-1800,stock:{milk:12000}},'Купили проверенное молоко у соседнего магазина. На смену хватит.'],
+ ['Обойтись остатками и сократить поток',0,{mod:['traffic',.9,6,'Ограничили поставку напитков: гостей −10%']},'Поставили часть напитков на паузу. Некоторые гости ушли.']]],
+['У водителя выходной','Менеджер поставщика говорит, что водитель ушёл с маршрута и трубку не берёт. Предлагает платную срочную доставку либо дождаться следующего рейса.',[
+ ['Доплатить 900 ₽ и получить 100 стаканов',2,{m:-900,stock:{cups:100}},'Стаканы привезли отдельно. Менеджер наконец подтвердил правильный адрес.'],
+ ['Договориться о доставке без наценки',1,{mod:['supply',.98,12,'Пересчёт накладной: закупки −2%']},'Поставщик уступил немного в цене.'],
+ ['Переждать, не доплачивать',0,{mod:['traffic',.94,8,'Сокращённая выдача: гостей −6%']},'Ничего не платили. Не все гости дождались кофе.']]],
+['Чужая подпись','Бухгалтер поставщика прислал акт: в нём подпись вашего сотрудника, но он в тот день не работал. Нужно решить, как закрыть спор.',[
+ ['Сверить график и оформить расхождение',2,{moodAll:3},'Сотрудника не стали обвинять. Бухгалтер исправил документ.'],
+ ['Закрыть спор за 1 200 ₽',0,{m:-1200},'Документы приняли. В следующий раз проверят ещё менее внимательно.'],
+ ['Отказаться от спорного документа',1,{rep:0},'Акт вернулся на пересмотр. Персонал попросил не забыть про камеры.']]],
+['Новый маршрут','Менеджер признал ошибку, предложил сохранить старые условия или оформить отдельное расписание. Теперь ясно, где терялись коробки.',[
+ ['Выбрать точное расписание и сверку',2,{},'У каждой поставки теперь свой номер. Не надо искать молоко в чужой пекарне.'],
+ ['Оставить всё как есть',1,{},'Закрыли недостачу. Следующую накладную всё равно проверим.'],
+ ['Разойтись без соглашения',0,{},'Поставщику больше не доверяют. До следующего нормального рейса закупки будут сложнее.']]]
+]},
+{id:'office',name:'Совещание на 40 стаканов',lvl:5,day:4,final:[['traffic',1.09,48,'Офисный заказчик: гостей +9%'],['traffic',.95,24,'Офис сменил кофейню: гостей −5%']],chap:[
+['Один человек за всех','Администратор соседнего офиса просит договориться о заказах для команды. «Список завтра. Главное, сможете быстро?»',[
+ ['Уточнить количество и время заранее',2,{moodAll:2},'Записали ответственного и окно выдачи. Кассир благодарен.'],
+ ['Пообещать принять заказ в общей очереди',0,{moodAll:-2},'Сотрудники переглянулись. Четыре десятка кофе за раз — не обычная очередь.'],
+ ['Предложить маленькие партии',1,{},'Офис согласился получать напитки по отделам.']]],
+['Список в трёх чатах','Ответственный переслал три разных списка. В каждом свой размер стакана. Один отдел уже спустился за кофе.',[
+ ['Согласовать окончательный список',2,{mod:['traffic',1.06,6,'Офис подтвердил заказ: гостей +6%']},'Оставили один понятный список. Люди начали приходить постепенно.'],
+ ['Сделать напитки по первому списку',0,{m:-1200,moodAll:-4},'Несколько напитков пришлось переделать.'],
+ ['Отложить выдачу до подтверждения',1,{mod:['traffic',.96,4,'Перенесли выдачу: гостей −4%']},'Офис недоволен ожиданием, зато напитки не стоят холодными.']]],
+['Чек не тот','Бухгалтерия офиса просит исправить чек: один отдел оплатил за всех, а другой требует отдельный отчёт.',[
+ ['Разобрать оплаты вместе с кассиром',2,{moodAll:4},'Нашли, кто и за что заплатил. Кассиру больше не нужно держать всё в голове.'],
+ ['Вернуть 500 ₽ за ошибку',1,{m:-500},'Компенсировали разницу. Офис принял документ.'],
+ ['Попросить отделы разбираться самим',0,{moodAll:-4,rep:-1},'Ответственный больше не хочет устраивать коллективные заказы.']]],
+['Следующий понедельник','Офис выбирает кофейню для следующих заказов. Встреча прошла без презентации, только с таблицей заказов.',[
+ ['Оставить отдельное окно выдачи',2,{},'Договорились о понятном расписании. Обычная очередь не будет стоять за офисом.'],
+ ['Принимать только небольшие заказы',1,{},'Офис согласился ограничить объём.'],
+ ['Не продолжать сотрудничество',0,{},'Вернулись к обычным гостям. Больших офисных заказов пока не будет.']]]
+]},
+{id:'crew',name:'Ключи от смены',lvl:8,day:6,final:[['traffic',1.04,48,'Слаженная смена: гостей +4%'],['traffic',.96,24,'Срыв смены: гостей −4%']],chap:[
+['Кто открывает?','В графике на открытие стоит один человек. Он уверен, что должен выйти вечером. Ключи у второго сотрудника, который сегодня отдыхает.',[
+ ['Назначить ответственного и сверить график',2,{moodAll:4},'Открытие закрепили за конкретным человеком.'],
+ ['Самому выйти за стойку и подождать',1,{close:.15},'Потеряли несколько минут, но успели открыться.'],
+ ['Оставить разбираться без тебя',0,{close:.5,moodAll:-5},'Первые гости дождались закрытой двери.']]],
+['Обед на ногах','На смене спорят из-за перерывов. Бариста не ел, кассир говорит, что его некому заменить. Очередь растёт.',[
+ ['Развести перерывы по очереди',2,{moodAll:6},'Разгрузили смену без закрытия кофейни.'],
+ ['Купить готовый обед команде за 900 ₽',1,{m:-900,moodAll:5},'Поели на месте, но вопрос графика остался.'],
+ ['Отложить разговор до конца смены',0,{moodAll:-6,chaos:2},'Все продолжили работать. Молчание стало очень громким.']]],
+['Кто отвечает за стоп-лист','Кассир принимает позиции, которых уже нет. Бариста ругается на кассира, а тот показывает старую записку.',[
+ ['Обновить список и назначить проверку',2,{moodAll:3},'Список стал один. На баре больше не выясняют, что обещали гостю.'],
+ ['Компенсировать ошибки на 600 ₽',1,{m:-600,rep:1},'Гостям вернули разницу. Команда получила ещё один шанс.'],
+ ['Не вмешиваться в спор',0,{moodAll:-5,rep:-1},'Несколько гостей отказались от заказа после спора.']]],
+['Ключи на крючке','Через несколько смен команда готова обсудить правила без крика. Пока есть выбор: закрепить договорённости или всё оставить как раньше.',[
+ ['Ввести короткую передачу смены',2,{moodAll:6},'Теперь ключи, остатки и незакрытые дела передают следующему сотруднику.'],
+ ['Оставить только общий график',1,{moodAll:2},'График согласовали, остальное решают по ходу.'],
+ ['Вернуться к старому порядку',0,{moodAll:-4},'Споры не закончились. Очередь вновь зависит от того, кто сегодня вышел.']]]
+]}
+];
+const prefix='bc22_';
+const key=(a,i)=>prefix+a.id+'_'+i;
+function root(){const r=S.bc22Story||(S.bc22Story={arcs:{},last:0});r.arcs=r.arcs||{};return r;}
+function record(a){return root().arcs[a.id]||(root().arcs[a.id]={step:0,score:0,next:0,decisions:[]});}
+function allowedFx(f){const o={...f};if(f.stock){o.stock={};for(const [k,v] of Object.entries(f.stock)){if(STOCK[k])o.stock[k]=Math.max(0,Math.min(v,stockCap(k)-stockQty(k)));}}return o;}
+for(const a of stories)a.chap.forEach(([title,desc,options],i)=>{
+ def(key(a,i),{cat:'story',chain:true,t:a.name+' · '+title,x:desc,pre:()=>{const r=record(a);return r.step===i&&!r.done;},o:options.map(([t,score,fx,out],ix)=>({t,req:()=> (!fx.m||fx.m>=0||S.money>=-fx.m)&&Object.entries(fx.stock||{}).every(([k,v])=>stockCap(k)-stockQty(k)>=v),fx:()=>{
+  const r=record(a);if(r.done||r.step!==i)return {fx:{},out:'Эта глава уже закрыта.'};
+  r.score+=score;r.decisions.push(ix);r.step++;r.next=S.day+1;
+  let f=allowedFx(fx),text=out;
+  if(r.step===a.chap.length){r.done=S.day;const good=ix===0&&r.score>=6,bad=ix===2||r.score<=2;if(good||bad){f.mod=a.final[good?0:1];text+=' '+(bad&&ix!==2?'Но предыдущие проблемы так и не решили. ':'')+f.mod[3]+'.';}else text+=' Договорились без дополнительных изменений.';r.end=good?'Договорились':bad?'Не договорились':'Компромисс';}
+  return {fx:f,out:text};
+ }}))});
+});
+function tick(){
+ if(!S||!S.isOpen||HOOK.quiet||S.incidents.some(x=>EV[x.id]?.cat==='story'))return;
+ const r=root();if(r.last===S.day)return;
+ const active=stories.find(a=>{const x=r.arcs[a.id];return x&&!x.done&&x.step>0;});
+ const a=active||stories.find(a=>!r.arcs[a.id]?.done&&S.level>=a.lvl&&S.day>=a.day);
+ if(!a)return;const x=record(a);if(x.next>S.day)return;
+ r.last=S.day;pushIncident(key(a,x.step));save();
+}
+const oldHourly=hourly;hourly=function(){const r=oldHourly.apply(this,arguments);tick();return r;};
+// A narrative chapter remains available after long absences; it is never auto-decided.
+const oldExpire=expireIncident;expireIncident=function(inc){if(inc?.id?.startsWith(prefix)){inc.at=Date.now();return;}return oldExpire.apply(this,arguments)};
+window.bc22StoryTest={stories,tick};
 })();
 
 /* ---------- запуск: в самом конце, когда всё объявлено ---------- */

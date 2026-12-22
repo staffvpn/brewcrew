@@ -9,7 +9,7 @@ const origin = process.env.BC_TEST_URL || 'http://127.0.0.1:8770';
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || '/usr/bin/chromium', args: ['--no-sandbox'] });
   const errors = [];
   async function open(path, fixture = {}, recovery = null) {
-    const p = await browser.newPage({ ...devices['iPhone 13'] });
+    const p = await browser.newPage({ ...devices[fixture.device || 'iPhone 13'] });
     p.on('pageerror', e => errors.push(e.message));
     await p.route('**/*', async route => {
       const url = new URL(route.request().url());
@@ -163,16 +163,58 @@ const origin = process.env.BC_TEST_URL || 'http://127.0.0.1:8770';
     assert.equal((await check()).money, 732401);
     assert.equal((await check()).base, JSON.stringify(fixture));
 
-    const wrong = await open('/bc2/', {uid:54321, save:fixture});
+    const hallFixture = await main.evaluate(baseSave => {
+      const hall = newRoom('hall2');
+      hall.upg.tables = 2;
+      hall.upg.decor = 1;
+      baseSave.rooms.push(hall);
+      baseSave.staff.at(-1).room = 'hall2';
+      baseSave.cine = { proj:true, sofa:true, on:false };
+      delete baseSave.c.hall2Retired;
+      return baseSave;
+    }, fixture);
+    const hallCopy = await open('/bc2/', {save:hallFixture});
+    await hallCopy.locator('#age18').click();
+    await hallCopy.getByRole('button', {name:'Копия моей кофейни', exact:true}).click();
+    const checkHall = async () => {
+      await hallCopy.waitForFunction(() => S?.c?.hall2Retired && document.querySelector('#app.game'));
+      const migrated = await hallCopy.evaluate(() => ({
+        amount:S.c.hall2Retired.amount, hall:S.rooms.some(r=>r.id==='hall2'),
+        assigned:S.staff.at(-1).room, money:S.money, refund:S.fin.today.L.in.refunds,
+      }));
+      assert.deepEqual(migrated, {amount:12675500,hall:false,assigned:'main',money:13407901,refund:12675500});
+    };
+    await checkHall();
+    await hallCopy.evaluate(() => save());
+    await hallCopy.reload();
+    await checkHall();
+    console.log('PASS retired hall: original value, staff reassignment and one ledger refund after reload.');
+
+    const wrong = await open('/bc2/', {uid:54321, save:fixture, device:'iPhone SE'});
     await wrong.locator('#age18').click();
     assert.equal(await wrong.getByRole('button', { name:'Копия моей кофейни',exact:true }).count(), 0);
     await wrong.getByRole('button', { name:'Демо · 1 млн ₽',exact:true }).waitFor();
     const clean = await open('/bc2/');
     await clean.locator('#age18').click();
     await clean.getByRole('button', { name:'Демо · 1 млн ₽',exact:true }).waitFor();
-    const sandbox = await copied.evaluate(async () => Promise.all(
-      ['/api/invoice', '/api/purchases'].map(async url => (await fetch(url)).json())
-    ));
+    const sandbox = await copied.evaluate(async () => Promise.all([
+      '/api/invoice', '../api/purchases',
+      new URL('/api/save', location.href),
+      new Request(new URL('/api/bc2badges', location.href), { method:'POST' }),
+    ].map(async input => (await fetch(input)).json())));
+    assert.equal(await copied.evaluate(() => navigator.sendBeacon('../api/save', '{}')), false);
+    assert.equal(await copied.evaluate(() => hasDecor('tree')), true);
+
+    await copied.evaluate(() => {
+      S = null;
+      localStorage.removeItem(KEY);
+      localStorage.removeItem(KEY+'_backup');
+      localStorage.removeItem(KEY+'_preMvp1');
+      localStorage.removeItem(KEY+'_preMvp2');
+    });
+    await copied.reload();
+    await copied.getByText('Не удалось открыть сохранение.', {exact:false}).waitFor();
+    assert.equal(await copied.locator('#own').count(), 0);
     assert(sandbox.every(r => r.sandbox === true && !r.ok));
     assert.equal(await clean.getByRole('button',{name:'Найти сохранение на сервере'}).count(),0);
     const recovery = {save:fixture,calls:[],other:[],offline:true};
