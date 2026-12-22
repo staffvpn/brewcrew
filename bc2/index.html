@@ -16,7 +16,9 @@
     const read=k=>gI.call(localStorage,k), id=Number(window.Telegram?.WebApp?.initDataUnsafe?.user?.id)||0;
     const owner=JSON.parse(read('bc_save_choice')||'null');
     if(!Number.isSafeInteger(id)||id<=0||owner?.user!==id||owner.resetPending)return null;
-    return JSON.parse(read('brewcrew_max13')||'null');
+    const data=JSON.parse(read('brewcrew_max13')||'null');
+    const run=String(data?.created||data?.c?.roomResetAt||data?.name||'');
+    return owner.run&&owner.run!==run ? null : data;
   };
   sp.getItem = function(k){ return gI.call(this, P+k); };
   sp.setItem = function(k,v){ return sI.call(this, P+k, v); };

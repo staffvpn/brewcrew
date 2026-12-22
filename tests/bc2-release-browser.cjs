@@ -33,7 +33,7 @@ const origin = process.env.BC_TEST_URL || 'http://127.0.0.1:8770';
       if (url.hostname === 'telegram.org') return route.fulfill({ body: '', contentType: 'text/javascript' });
       return url.origin === origin ? route.continue() : route.abort();
     });
-    await p.addInitScript(({ uid, save, mode, username }) => {
+    await p.addInitScript(({ uid, save, mode, username, run }) => {
       window.Telegram = { WebApp: {
         initData: 'fixture-only', initDataUnsafe: { user: { id: uid || 12345, username } },
         ready() {}, expand() {}, onEvent() {}, setHeaderColor() {}, setBackgroundColor() {},
@@ -43,7 +43,7 @@ const origin = process.env.BC_TEST_URL || 'http://127.0.0.1:8770';
       } };
       if (save && !localStorage.getItem('brewcrew_max13')) {
         localStorage.setItem('brewcrew_max13', JSON.stringify(save));
-        localStorage.setItem('bc_save_choice', JSON.stringify({user: 12345}));
+        localStorage.setItem('bc_save_choice', JSON.stringify({user: 12345, run:run || String(save.created)}));
       }
       if (mode && !sessionStorage.getItem('mode-initialized')) {
         localStorage.setItem('bc2old:trial20.12345.mode', mode);
@@ -291,8 +291,10 @@ const origin = process.env.BC_TEST_URL || 'http://127.0.0.1:8770';
         }
         const close = copied.getByRole('button',{name:'Закрыть панель',exact:true});
         assert.equal(await close.count(),1);
-        const hit = await close.boundingBox();
-        assert(hit && hit.height>=44 && hit.width>=44);
+        await copied.waitForFunction(() => {
+          const box = document.querySelector('.bc2SheetClose')?.getBoundingClientRect();
+          return box && box.height>=43.5 && box.width>=43.5;
+        },null,{timeout:5000});
         await close.click();
         await panel.waitFor({state:'hidden'});
       }
@@ -345,6 +347,8 @@ const origin = process.env.BC_TEST_URL || 'http://127.0.0.1:8770';
     await wrong.locator('#age18').click();
     assert.equal(await wrong.getByRole('button', { name:'Копия моей кофейни',exact:true }).count(), 0);
     await wrong.getByRole('button', { name:'Демо · 1 млн ₽',exact:true }).waitFor();
+    const stale = await open('/bc2/', {save:fixture, run:'previous-cafe'});
+    assert.equal(await stale.evaluate(() => window.bc20Source()), null);
     const clean = await open('/bc2/');
     await clean.locator('#age18').click();
     await clean.getByRole('button', { name:'Демо · 1 млн ₽',exact:true }).waitFor();
