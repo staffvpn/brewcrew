@@ -8,6 +8,16 @@ const original={v:3,name:'Прежняя кофейня',created:123,savedAt:100
 assert.equal((await call(save,{initData:'forged',data:original})).status,401);assert.equal((await call(save,{initData:signed(7),userId:8,data:original})).ok,true);let r=await call(recover,{initData:signed(7)});assert.deepEqual(r.saves,[original]);assert.equal((await call(recover,{initData:signed(8),userId:7})).saves.length,0);
 const next={...original,savedAt:20000,money:777,inv:[]};assert((await storeCopy(env,7,next,false)).stored);assert.deepEqual(await savedCopies(env,7),[next,original]);assert.equal((await storeCopy(env,7,original,false)).stored,false);assert.deepEqual(await savedCopies(env,7),[next,original]);assert.equal((await storeCopy(env,7,{...next,created:555,savedAt:30000},false)).status,409);assert((await storeCopy(env,7,{...next,created:555,savedAt:30000},true)).stored);
 assert.equal((await storeCopy(env,8,{...original,inv:['x'.repeat(910000)]},false)).status,400);
+// Old open sessions cannot undo the refund or advance the backup generations.
+const retired={...original,savedAt:30_000,money:original.money+1_500_000,
+ c:{...original.c,hall2Retired:{amount:1_500_000},hall2Archive:{room:{id:'hall2'}}}};
+await storeCopy(env,42,original,false);
+assert.equal((await storeCopy(env,42,retired,false)).stored,true);
+assert.equal((await storeCopy(env,42,{...original,savedAt:31_000},false)).status,409);
+assert.deepEqual(await savedCopies(env,42),[retired,original]);
+const secondDevice={...retired,savedAt:32_000,money:retired.money+900};
+assert.equal((await storeCopy(env,42,secondDevice,false)).stored,true);
+assert.equal((await savedCopies(env,42))[0].money,original.money+1_500_000+900);
 // Referrals are server-owned and survive backup/recovery. More than 50 must be counted and paged.
 for(let i=1;i<=61;i++)db.prepare('INSERT INTO players(tg_id,cafe,level,referrer,ref_paid,created_at)VALUES(?,?,?,?,?,?)').run(100+i,'Друг '+i,4,7,i<=55?1:0,i);
 const before=JSON.stringify(db.prepare('SELECT tg_id,referrer,ref_paid FROM players').all());r=await call(friends,{initData:signed(7)});assert.equal(r.total,61);assert.equal(r.paid,55);assert.equal(r.friends.length,50);assert(r.more);const second=await call(friends,{initData:signed(7),offset:50});assert.equal(second.friends.length,11);assert(!second.more);assert.equal(new Set([...r.friends,...second.friends].map(f=>f.tg_id)).size,61);await call(recover,{initData:signed(7)});assert.equal(JSON.stringify(db.prepare('SELECT tg_id,referrer,ref_paid FROM players').all()),before);

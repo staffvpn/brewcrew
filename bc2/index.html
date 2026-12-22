@@ -1383,7 +1383,8 @@ const STAFF_SHIFTS = {
   full:{label:'Полная смена', ranges:[[0,1440]]},
   day:{label:'Дневная · 08:00–20:00', ranges:[[480,1200]]},
   night:{label:'Ночная · 20:00–08:00', ranges:[[0,480],[1200,1440]]}
-};
+};;
+/*bc2cfg*/BC2_CFG("STAFF_SHIFTS",STAFF_SHIFTS);
 function staffShiftKey(s){ return s.shiftWindow==='day'||s.shiftWindow==='night' ? s.shiftWindow : 'full'; }
 function staffShiftAt(s, minute=S.gm){
   const shift = staffShiftKey(s);
@@ -13850,8 +13851,10 @@ const BC2_LERA_VISITS=[
    tour:[['bar','Пена держит форму. Перец слышно.'],['floor','Темп поднимаем.']]},
   {hi:'Мне нужен твой бариста.', h:'Стажировка в «Просвете»', tag:'Лера · визит 4 из 5', tour:[['bar','Посмотрю, как работает.'],['win','Договорились.']]},
   {hi:'Сегодня собираю сама.', h:'Яблоко дьявола', tag:'Лера · визит 5 из 5', tour:[['bar','Тоник. Соус. Лёд. Эспрессо. Пена. Бекон.'],['tab','Это теперь твоё.']]}
-];
-const BC2_LERA_LAYERS=['Томатный тоник','Земляничный соус','Томатно-огуречный лёд','Эспрессо','Земляничная пена с болгарским перцем','Чипс из бекона'];
+];;
+/*bc2cfg*/BC2_CFG("BC2_LERA_VISITS",BC2_LERA_VISITS);
+const BC2_LERA_LAYERS=['Томатный тоник','Земляничный соус','Томатно-огуречный лёд','Эспрессо','Земляничная пена с болгарским перцем','Чипс из бекона'];;
+/*bc2cfg*/BC2_CFG("BC2_LERA_LAYERS",BC2_LERA_LAYERS);
 
 if(!MENU.some(x=>x.id==='devil_apple')) MENU.push({id:'devil_apple',n:'Яблоко дьявола',price:690,w:0.6,need:{beans:18,cups:1},coffee:1,unlock:{t:'Рецепт Леры',f:S=>!!(S.lera&&S.lera.drink)}});
 function bc2LeraState(){
@@ -14984,7 +14987,8 @@ stock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="
 money:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2.6"/><path d="M3 10h18"/><circle cx="17" cy="14.5" r="1.3" fill="currentColor"/></svg>',
 guests:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"><path d="M12 3l2.8 5.8 6.2 1-4.5 4.4 1.1 6.3L12 17.6 6.4 20.5l1.1-6.3L3 9.8l6.2-1z"/></svg>',
 owner:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h11v4a5.5 5.5 0 0 1-11 0z"/><path d="M16 6h2.2a2.3 2.3 0 0 1 0 4.6H16"/><path d="M4 20h13"/></svg>',
-shop:''};
+shop:''};;
+/*bc2cfg*/BC2_CFG("BC2_MAIN_TAB_ICONS",BC2_MAIN_TAB_ICONS);
 (function(){
 const order=['team','tasks','stock','money','guests','season','inv','owner','badges','back'];
 {const market=HALL_TABS.findIndex(t=>t[0]==='market');if(market>=0)HALL_TABS.splice(market,1); TAB_N.owner='Карьера';}

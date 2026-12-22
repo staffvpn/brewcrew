@@ -114,6 +114,8 @@ for (const [sku,stars,cashAmount] of [['cash_s',149,3000000],['cash_m',449,10000
 }
 // Набор выходных: с пятницы 18:00 до воскресенья 23:59 по Москве, один раз за выходные, вдвое выгоднее обычных пакетов.
 SHOP.weekend = { title: 'Набор выходных', desc: '12 000 000 ₽ в кассу, вдвое выгоднее обычных пакетов. Без налога; гостей +20% на сутки. Только в выходные, один раз.', stars: 249, cash: 5, cashAmount: 12000000, cashVersion: 2, currency: 'XTR', gamePrice: 0, weekend: 1 };
+// Keep historic receipts resolvable while removing new floor-plan sales.
+for (const item of Object.values(SHOP)) if (item.category==='room') item.archived=true;
 export function weekendStart(ts = Date.now()) {
   const m = new Date(ts + 3 * 3600000); const dow = m.getUTCDay(); const h = m.getUTCHours();
   const inW = (dow === 5 && h >= 18) || dow === 6 || dow === 0; if (!inW) return 0;

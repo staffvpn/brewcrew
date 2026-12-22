@@ -2,6 +2,8 @@ const {chromium}=require('playwright'),assert=require('assert');
 const {acceptLegal}=require('./legal-fixture.cjs');
 (async()=>{
  const browser=await chromium.launch({executablePath:'/usr/bin/chromium',headless:true,args:['--no-sandbox']}),p=await browser.newPage({viewport:{width:390,height:844}}),errors=[];let existing=false;
+ const fixtureDate=new Date('2026-11-25T09:00:00Z');
+ await p.clock.setFixedTime(fixtureDate);
  p.on('pageerror',e=>errors.push(e.message));
  const telegramFixture=()=>{localStorage.setItem('bc_age18','1');window.Telegram={WebApp:{initData:'fixture',initDataUnsafe:{user:{id:12345}},ready(){},expand(){},onEvent(){},setHeaderColor(){},setBackgroundColor(){},disableVerticalSwipes(){},enableClosingConfirmation(){},BackButton:{show(){},hide(){},onClick(){}},HapticFeedback:{impactOccurred(){},notificationOccurred(){},selectionChanged(){}}}};};await p.addInitScript(telegramFixture);
  await p.route('**/telegram-web-app.js*',r=>r.fulfill({contentType:'text/javascript',body:''}));await p.route('**/api/**',r=>r.fulfill({contentType:'application/json',body:JSON.stringify({ok:true,exists:existing,cafe:'Скромный Балкон №7',level:12,adminTest:false,ops:[],maint:{on:false},interiors:[],skins:[],extras:[],lux:[],top:[],passes:existing?[{id:'paid-pass-fixture',season:'2026-11',plus:0}]:[]})}));
@@ -14,7 +16,7 @@ const {acceptLegal}=require('./legal-fixture.cjs');
  await p.evaluate(()=>{_cloudGate=0;saveCloud();});await p.waitForFunction(()=>!!__remote.bc3_active);assert(await p.evaluate(()=>__writes.every(k=>k==='bc3_active'||/^bc3[ab]_\d+$/.test(k))),'runtime must not bypass atomic cloud writer');assert(await p.evaluate(()=>{const m=JSON.parse(__remote.bc3_active);let raw='';for(let i=0;i<m.n;i++)raw+=__remote['bc3'+m.bank+'_'+i];const s=JSON.parse(raw);return s.name==='Скромный Балкон №7'&&s.level===12&&s.c.recoveryBrowserFixture;}));
 
  const full=await p.evaluate(()=>JSON.parse(snapshot()));
- const q=await browser.newPage({viewport:{width:390,height:844}});await q.addInitScript(telegramFixture);q.on('pageerror',e=>errors.push(e.message));
+ const q=await browser.newPage({viewport:{width:390,height:844}});await q.clock.setFixedTime(fixtureDate);await q.addInitScript(telegramFixture);q.on('pageerror',e=>errors.push(e.message));
  await q.route('**/telegram-web-app.js*',r=>r.fulfill({contentType:'text/javascript',body:''}));await q.route('**/api/**',r=>{const path=new URL(r.request().url()).pathname;return r.fulfill({contentType:'application/json',body:JSON.stringify({ok:true,exists:true,saves:path==='/api/recovery'?[full]:undefined,level:12,ops:[],adminTest:false,interiors:[],skins:[],extras:[],lux:[],passes:[{id:'paid-pass-fixture',season:'2026-11',plus:0}]})});});
  await q.goto('http://127.0.0.1:8770/');await q.waitForSelector('#legal-continue');assert.equal(await q.locator('#own').count(),0);await acceptLegal(q);await q.locator('#legal-continue').click();await q.waitForFunction(()=>S&&S.c.recoveryBrowserFixture&&BrewCrewSaves.status==='ready');
  const back=await q.evaluate(()=>({name:S.name,rooms:S.rooms,inv:S.inv,claimed:S.sz.claimed,passSeen:S.passSeen,money:S.money,level:S.level,created:S.created}));assert.deepEqual(back.rooms.map(r=>({id:r.id,upg:r.upg})),full.rooms.map(r=>({id:r.id,upg:r.upg})));for(const k of ['name','inv','passSeen','money','level','created'])assert.deepEqual(back[k],full[k],k);assert.deepEqual(back.claimed,full.sz.claimed);await q.close();
