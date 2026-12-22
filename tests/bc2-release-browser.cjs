@@ -177,7 +177,7 @@ const origin = process.env.BC_TEST_URL || 'http://127.0.0.1:8770';
     await hallCopy.locator('#age18').click();
     await hallCopy.getByRole('button', {name:'Копия моей кофейни', exact:true}).click();
     const checkHall = async () => {
-      await hallCopy.waitForFunction(() => S?.c?.hall2Retired && document.querySelector('#app.game'));
+      await hallCopy.waitForFunction(() => document.querySelector('#app.game') && S?.c?.hall2Retired);
       const migrated = await hallCopy.evaluate(() => ({
         amount:S.c.hall2Retired.amount, hall:S.rooms.some(r=>r.id==='hall2'),
         assigned:S.staff.at(-1).room, money:S.money, refund:S.fin.today.L.in.refunds,
