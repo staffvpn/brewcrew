@@ -33,9 +33,9 @@ const origin = process.env.BC_TEST_URL || 'http://127.0.0.1:8770';
       if (url.hostname === 'telegram.org') return route.fulfill({ body: '', contentType: 'text/javascript' });
       return url.origin === origin ? route.continue() : route.abort();
     });
-    await p.addInitScript(({ uid, save, mode }) => {
+    await p.addInitScript(({ uid, save, mode, username }) => {
       window.Telegram = { WebApp: {
-        initData: 'fixture-only', initDataUnsafe: { user: { id: uid || 12345 } },
+        initData: 'fixture-only', initDataUnsafe: { user: { id: uid || 12345, username } },
         ready() {}, expand() {}, onEvent() {}, setHeaderColor() {}, setBackgroundColor() {},
         disableVerticalSwipes() {}, isVersionAtLeast() { return false; },
         BackButton: { show() {}, hide() {}, onClick() {} },
@@ -132,6 +132,120 @@ const origin = process.env.BC_TEST_URL || 'http://127.0.0.1:8770';
     assert.equal(candidate.inspection.labor, 10000);
     console.log('PASS economics: roastery, taxable turnover, story debt, inspection fines, no double settlement.');
 
+    const simulate = p => p.evaluate(() => {
+      HOOK.quiet = true;
+      HOOK.event = HOOK.modal = HOOK.toast = HOOK.struct = HOOK.sfx = () => {};
+      window.__econ2 = true;
+      return [
+        {level:1, upg:0, orders:42, roles:['Бариста']},
+        {level:12, upg:4, orders:150, roles:['Бариста','Кассир','Повар']},
+        {level:30, upg:8, orders:360, roles:['Бариста','Бариста','Кассир','Повар','Мойщица','Официант']},
+      ].map(({level,upg,orders,roles}) => {
+        Math.random = () => .5;
+        S = newState('Симуляция', 'msk');
+        ledgerize(S);
+        Object.assign(S,{level,money:3000000,restock:false,hours:{open:8,close:20}});
+        S.debt.loan = 130000;
+        S.flags.noSupplierEv = true;
+        for (const k of ['machine','storage','showcase','tables']) room('main').upg[k] = upg;
+        S.staff = roles.map(role=>{
+          const person = makeStaff(role,{quirk:'none'});
+          Object.assign(person,{room:'main',today:'work',sched:'every',contract:'white',quirk:'none'});
+          return person;
+        });
+        const totals = {rev:0,wages:0,rent:0,tax:0,supply:0,interest:0,failed:0};
+        const samples = [];
+        for(let day=1;day<=30;day++){
+          S.day=day; S.gm=480; S.isOpen=true; S.tasks=[];
+          S.fin.today.open=S.money;
+          for(const k of ['beans','milk','cups']){
+            const packs = packsToFull(k);
+            if(packs>0)orderStock(k,packs,'normal');
+          }
+          for(let minute=0;minute<720;minute++){
+            if(minute===60)deliver();
+            if(Math.floor((minute+1)*orders/720)>Math.floor(minute*orders/720)){
+              if(sellOne('main',{offline:true})?.fail)totals.failed++;
+            }
+            if(typeof bc2PayrollMinute==='function')bc2PayrollMinute();else bcPayrollMinute();
+            S.gm++;
+          }
+          closeDay();
+          const f=S.fin.hist[0];
+          for(const k of ['rev','wages','rent','tax','supply'])totals[k]+=f[k]||0;
+          totals.interest+=f.L.out.interest||0;
+          if([1,7,30].includes(day))samples.push({day,balance:Math.round(S.money),debt:S.debt.loan,
+            ...Object.fromEntries(Object.entries(totals).map(([k,v])=>[k,Math.round(v)]))});
+        }
+        return {level,samples};
+      });
+    });
+    const simulations = await Promise.all([simulate(main),simulate(base)]);
+    for (const profiles of simulations) for (const profile of profiles) {
+      assert.deepEqual(profile.samples.map(x=>x.day),[1,7,30]);
+      assert(profile.samples.every(x=>Number.isFinite(x.balance)&&x.rev>0&&x.tax>0&&x.wages>0&&x.supply>0));
+      assert(profile.samples[2].debt<profile.samples[0].debt);
+    }
+    console.log('CALIBRATION 1/7/30 days (main, BC2): '+JSON.stringify(simulations));
+
+    const storyResult = await base.evaluate(() => {
+      const arcs = window.BrewCrewDistrictStories;
+      const allLines = Object.values(window.BrewCrewDistrictDialogue).flat();
+      const results = [];
+      for (const arc of arcs) {
+        const ends = [];
+        for (const high of [true, false]) {
+          S = newState('Сюжет', 'msk');
+          S.level = 60;
+          S.day = 30;
+          S.isOpen = true;
+          S.money = 1000000;
+          S.bc22Story = {last:0,arcs:Object.fromEntries(window.bc22StoryTest.stories
+            .filter(other=>other.id!==arc.id).map(other=>[other.id,{done:1}]))};
+          HOOK.quiet = false;
+          HOOK.modal = HOOK.struct = HOOK.sfx = () => {};
+          for (const [chapter, entry] of arc.chap.entries()) {
+            window.bc22StoryTest.tick();
+            window.bc22StoryTest.tick();
+            const id = 'bc22_'+arc.id+'_'+chapter;
+            const incidents = S.incidents.filter(x=>x.id===id);
+            if (incidents.length!==1) throw Error('Неверное расписание '+id);
+            const [incident] = incidents;
+            expireIncident(incident);
+            const scores = entry[2].map(option=>option[1]);
+            const best = scores.indexOf(high?Math.max(...scores):Math.min(...scores));
+            const first = resolveIncident(incident,best,false);
+            const replay = resolveIncident(incident,best,false);
+            if (!first.out || replay.title!=='Событие завершилось') throw Error('Повтор главы '+id);
+            window.bc22StoryTest.tick();
+            if(S.incidents.some(x=>x.id.startsWith('bc22_')))throw Error('Следующая глава открылась в тот же день '+id);
+            S = JSON.parse(snapshot());
+            S.day++;
+          }
+          const record = S.bc22Story.arcs[arc.id];
+          if(record.step!==arc.chap.length||record.decisions.length!==arc.chap.length)throw Error('Потерян прогресс '+arc.id);
+          const effect = arc.final[high?0:1];
+          if(!S.mods.some(mod=>mod.label===effect[3]&&mod.mul===effect[1]))throw Error('Нет последствий '+arc.id);
+          ends.push(record.end);
+        }
+        results.push([arc.id,...ends]);
+      }
+      S = newState('Реплики', 'msk');
+      Math.random = () => 0.5;
+      rt('main').queue = Array.from({length:5},()=>({wait:5}));
+      const queue = pickLine(GUEST_LINES14,'g');
+      const tired = roleLine({room:'main',role:'Бариста',fatigue:95});
+      return {results, lines:allLines.length, unique:new Set(allLines).size,
+        queue:window.BrewCrewDistrictDialogue.queue.includes(queue), tired:window.BrewCrewDistrictDialogue.tired.includes(tired)};
+    });
+    assert.equal(storyResult.results.length,15);
+    assert.equal(new Set(storyResult.results.map(r=>r[0])).size,15);
+    assert(storyResult.results.every(r=>r[1]==='Договорились'&&r[2]==='Не договорились'));
+    assert.equal(storyResult.lines,200);
+    assert.equal(storyResult.unique,200);
+    assert(storyResult.queue&&storyResult.tired);
+    console.log('PASS content: 15 four-chapter arcs, two alternate endings per arc, durable decisions and effects, 200 distinct contextual lines.');
+
     const fixture = await main.evaluate(() => {
       S = null;
       const d = newState('Копия кофейни', 'msk');
@@ -145,7 +259,7 @@ const origin = process.env.BC_TEST_URL || 'http://127.0.0.1:8770';
       d.streak = { last: new Date(Date.now()+10800000).toISOString().slice(0,10), n:4, best:4, got:{} };
       return JSON.parse(JSON.stringify(d));
     });
-    const copied = await open('/bc2/', {save: fixture});
+    const copied = await open('/bc2/', {save: fixture, username:'tesoneer'});
     assert.equal(await copied.locator('#boot').count(), 0);
     await copied.locator('#age18').click();
     await copied.getByRole('button', {name:'Копия моей кофейни', exact:true}).click();
@@ -162,6 +276,43 @@ const origin = process.env.BC_TEST_URL || 'http://127.0.0.1:8770';
     await copied.waitForFunction(() => globalThis.document.querySelector('#app.game') && S?.name === 'Копия кофейни');
     assert.equal((await check()).money, 732401);
     assert.equal((await check()).base, JSON.stringify(fixture));
+    await copied.evaluate(() => { while(modals.length)closeModal(); });
+    for (const viewport of [{width:320,height:568},{width:390,height:844}]) {
+      await copied.setViewportSize(viewport);
+      for (const group of ['team','manage','district']) {
+        await copied.locator('.dockb[data-s="'+group+'"]').click();
+        const panel = copied.locator('#panel');
+        await panel.waitFor({state:'visible'});
+        const routes = await copied.locator('.mvpNav [data-route]').evaluateAll(nodes=>nodes.map(node=>node.dataset.route));
+        for (const route of routes) {
+          await copied.locator('.mvpNav [data-route="'+route+'"]').click();
+          const box = await panel.boundingBox();
+          assert(box && box.width>0 && box.x>=-1 && box.x+box.width<=viewport.width+1,route+' at '+viewport.width);
+        }
+        const close = copied.getByRole('button',{name:'Закрыть панель',exact:true});
+        assert.equal(await close.count(),1);
+        const hit = await close.boundingBox();
+        assert(hit && hit.height>=44 && hit.width>=44);
+        await close.click();
+        await panel.waitFor({state:'hidden'});
+      }
+    }
+    console.log('PASS mobile navigation: team, management, district and their tabs at 320px and 390px.');
+    const shop = await copied.evaluate(() => {
+      S.bcBoutique = {stars:2500, owned:['linen'], theme:'plain'};
+      const p = document.createElement('div');
+      document.body.append(p);
+      SHOP29_TAB = 'look';
+      renderShop29(p);
+      const linen = [...p.querySelectorAll('button')].find(b=>b.textContent==='Применить');
+      linen.click();
+      buyStars('pass15');
+      return {wallet:S.bcBoutique.stars, theme:S.bcBoutique.theme, level:S.level,
+        pass:(S.ent?.passes||[]).length, cases:SHOP29_TABS.some(x=>x[0]==='cases'),
+        checkout:typeof MODAL15.bcCheckout, enabled:p.querySelectorAll('button:enabled').length};
+    });
+    assert.deepEqual(shop, {wallet:2500,theme:'linen',level:fixture.level,pass:0,cases:false,checkout:'undefined',enabled:1});
+
 
     const hallFixture = await main.evaluate(baseSave => {
       const hall = newRoom('hall2');
@@ -199,7 +350,7 @@ const origin = process.env.BC_TEST_URL || 'http://127.0.0.1:8770';
     await clean.getByRole('button', { name:'Демо · 1 млн ₽',exact:true }).waitFor();
     const sandbox = await copied.evaluate(async () => Promise.all([
       '/api/invoice', '../api/purchases',
-      new URL('/api/save', location.href),
+      new URL('/api/save', location.href), 'https://brewcrew.pages.dev/api/invoice',
       new Request(new URL('/api/bc2badges', location.href), { method:'POST' }),
     ].map(async input => (await fetch(input)).json())));
     assert.equal(await copied.evaluate(() => navigator.sendBeacon('../api/save', '{}')), false);
