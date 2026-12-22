@@ -152,7 +152,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
   } else if (text.startsWith('/custom') && ADMINS.includes(from)) {
     await tgApi(env, 'sendMessage', { chat_id: chat, text: 'Настраиваемая версия: редактор каталога магазина. Изменения идут в черновик, в игру попадают после публикации.', reply_markup: { inline_keyboard: [[{ text: 'Открыть редактор', web_app: { url: 'https://brewcrew.pages.dev/custom/' } }]] } });
   } else if (text.startsWith('/bc2')) {
-    await tgApi(env, 'sendMessage', { chat_id: chat, text: 'Brew Crew 2 — закрытый прототип.', reply_markup: { inline_keyboard: [[{ text: 'Открыть Brew Crew 2', web_app: { url: 'https://brewcrew.pages.dev/bc2/' } }]] } });
+    await tgApi(env, 'sendMessage', { chat_id: chat, text: 'Brew Crew 2 · Склад 2.1 · закрытый тест', reply_markup: { inline_keyboard: [[{ text: 'Открыть Brew Crew 2', web_app: { url: 'https://brewcrew.pages.dev/bc2/?v=f949f429' } }]] } });
   } else if (text.startsWith('/stats') && ADMINS.includes(from) && env.DB) {
     const d = Math.max(1, Math.min(60, parseInt(text.split(' ')[1], 10) || 7));
     await tgApi(env, 'sendMessage', { chat_id: chat, text: await statsText(env, d), parse_mode: 'HTML' });
