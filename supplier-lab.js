@@ -37,7 +37,7 @@ function opening(tierId,source='gift'){
      if(item.sku)BrewCrewSupplierShop.grant(item.sku);
      invAdd({k:'supplier',item:item.id,t:item.name,src:t.name,source:'supplier',permanent:true});
    }else{
-     invAdd({k:item.kind==='cash'?'money':'xp',v:value,t:item.kind==='cash'?'Валюта поставщика':'Опыт',src:t.name,source:'supplier',dropId});
+     invAdd({k:'money',v:value,t:'Валюта поставщика',src:t.name,source:'supplier',dropId});
    }
    return R.award(d,item,{id:dropId,at:Date.now(),tier:t.id,free:'gift',cost:0,value,stored:true});
  });
@@ -130,12 +130,12 @@ function deliveryView(body,footer){
  const line=node('div','sup-mini-rewards');
  const pictured={first:['cassette-cat','shop-owl','shop-hand'],hall:['terrarium','neon-moon','shop-riviera'],author:['machine','royalgrinder','shop-gallery']};
  for(const id of pictured[t.id])line.append(art(id));
- line.append(node('span','','Декор, игровые рубли и опыт'));body.append(line);progress(body);
+ line.append(node('span','','Декор и игровые рубли'));body.append(line);progress(body);
  const open=button('',()=>{const result=opening(t.id);if(say(result))animate(result.result);});
  open.dataset.supplierBuy=t.id;refreshOpening(open,s.cupBalance,t);footer.append(open,button('Что внутри',()=>oddsView(t),'sup-link'));
 }
-function oddsView(t){const body=overlay.querySelector('.sup-body'),footer=overlay.querySelector('.sup-footer');body.className='sup-body sup-scroll';body.replaceChildren();footer.replaceChildren();body.append(node('h3','',t.name),node('p','sup-muted','Внутри — предметы для кофейни, валюта и опыт. Полученное сохраняется в инвентаре.'));const list=node('div','sup-probabilities');for(const id of t.pool){const i=itemOf(id);if(i.sku&&!BrewCrewSupplierShop.offered(i.sku))continue;const r=R.rarities[i.rarity],row=node('div');row.append(art(id),node('span','',i.kind==='item'?i.name:i.name+' · '+rewardAmount(i,R.value(i,t))),node('small','',r.name));row.style.setProperty('--rarity',r.color);list.append(row);}body.append(list);footer.append(button('Назад к мешку',draw));}
-function rewardAmount(i,value){return i.kind==='cash'?money(value):value+' XP';}
+function oddsView(t){const body=overlay.querySelector('.sup-body'),footer=overlay.querySelector('.sup-footer');body.className='sup-body sup-scroll';body.replaceChildren();footer.replaceChildren();body.append(node('h3','',t.name),node('p','sup-muted','Внутри — предметы для кофейни, игровые рубли. Полученное сохраняется в инвентаре.'));const list=node('div','sup-probabilities');for(const id of t.pool){const i=itemOf(id);if(i.sku&&!BrewCrewSupplierShop.offered(i.sku))continue;const r=R.rarities[i.rarity],row=node('div');row.append(art(id),node('span','',i.kind==='item'?i.name:i.name+' · '+rewardAmount(i,R.value(i,t))),node('small','',r.name));row.style.setProperty('--rarity',r.color);list.append(row);}body.append(list);footer.append(button('Назад к мешку',draw));}
+function rewardAmount(i,value){return money(value);}
 function animate(row){activeRow=row;overlay.querySelector('.sup-tabs').hidden=true;const body=overlay.querySelector('.sup-body'),footer=overlay.querySelector('.sup-footer');body.className='sup-body sup-opening';body.replaceChildren();footer.replaceChildren();body.append(node('p','sup-eyebrow','Мешок прибыл'),node('h3','','Распаковываем подарок…'));const canvas=node('canvas','sup-fx');canvas.setAttribute('aria-label','Анимация открытия мешка');body.append(canvas);const i=itemOf(row.item),r=R.rarities[i.rarity];stopFX=BrewCrewSupplierFX.play(canvas,{bag:images['bagFrames_'+row.tier]||images.bagFrames,frames:window.BrewCrewSupplierBagVariants?.[row.tier]||window.BrewCrewSupplierBagFrames,reward:images[row.item],color:r.color,onReveal:()=>{stopFX=null;resultView(body,row,true);}});footer.append(button('Пропустить',()=>{stopFX?.();stopFX=null;resultView(body,row,true);},'sup-link'));}
 function resultView(body,row,celebrate=false){
  activeRow=row;body.className='sup-body sup-result-body';body.replaceChildren();
@@ -203,7 +203,7 @@ function helpView(){
  for(const text of [
    'Утренний завоз стоит 60 стаканов, Барная поставка — 140, Поставка шефа — 300. Каждая продажа пополняет общий баланс, а при открытии списывается цена выбранного мешка.',
    'Засчитываются продажи, пока игра открыта и видна на экране. Продажи десертов и офлайн-продажи не учитываются.',
-   'Если в выпавшей редкости уже собраны все предметы, мешок даст игровые рубли или опыт. Их можно применить в инвентаре. Баланс стаканов и коллекция сохраняются при продаже кофейни.'
+   'Если в выпавшей редкости уже собраны все предметы, мешок даст игровые рубли. Их можно применить в инвентаре. Баланс стаканов и коллекция сохраняются при продаже кофейни.'
  ])body.append(node('p','sup-help-card',text));
  if(lab){
    const demo=node('section','sup-demo');
@@ -215,10 +215,10 @@ function helpView(){
 function grantTest(){if(!lab)return{ok:false,error:'Только в Админской.'};return atomic(()=>R.sale(state(),300));}
 function entry(p){
  const box=node('section','card sup-entry');box.append(art('delivery'),node('div','t','Подарки поставщика'),
-   node('p','d','Мешки с декором, игровыми рублями и опытом за проданные стаканы.'),
+   node('p','d','Мешки с декором, игровыми рублями за проданные стаканы.'),
    button('Открыть поставки',()=>{tab='delivery';open();}));p.prepend(box);
 }
-const oldStock=renderStock;renderStock=function(p){const result=oldStock.apply(this,arguments);entry(p);return result;};
+const oldStock=renderStock;renderStock=function(p){const result=oldStock.apply(this,arguments);const controls=p.querySelector('.count-services');if(controls)entry(controls);return result;};
 function updateDock(){
  document.querySelectorAll('#scene>.sup-dock').forEach(n=>n.remove());
  const money=document.querySelector('#hud2 .h2money');

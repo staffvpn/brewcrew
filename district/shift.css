@@ -1,0 +1,28 @@
+/* Mobile: keep the playing surface independent of the four navigation buttons. */
+html body #app .dock{display:grid!important;grid-template-columns:1fr .85fr 1.32fr 1fr!important;grid-template-rows:1fr!important;flex:0 0 auto!important;block-size:calc(58px + env(safe-area-inset-bottom,0px))!important;align-content:center}
+html body #app .dock .dockb{min-width:0!important;height:52px!important;padding-inline:1px!important}
+html body #app .dock .dockb span{font-size:clamp(10px,2.85vw,13px)!important}
+html body #app .dock [data-s=hall],html body #sheetRoot #hallnav,html body #panel:has(.count-book)>.u6hero,html body #hud2 .h11 .h2c+.h2c{display:none!important}
+html body #hud2 .h11{grid-template-columns:minmax(76px,1fr) auto minmax(0,1fr) auto!important}
+html body #panel .count-book{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;color:#33251c;padding-bottom:24px}
+.count-book section,.count-head,.count-book>p{margin:0;background:#fff5e0;border-radius:6px;overflow:hidden}
+.count-book h3,.count-head{margin:0;padding:12px 14px;background:#1f463e;color:#ffe1a0;font-size:15px;line-height:1.28}
+.count-head b{font-size:19px}
+.count-book p{margin:5px 0;font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+.count-head p{color:#fff7e6}
+.count-book>p{padding:9px}
+.count-row+.count-row{border-top:1px solid #d6c6ab}
+html body .count-book .count-pick{background:#fff5e0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;align-items:center;text-align:left;width:100%;padding:11px 14px;color:#342617;font:inherit;font-size:15px;border:0;box-shadow:none;overflow-wrap:anywhere;min-height:54px}
+.count-pick span{grid-row:1/3;grid-column:2;font-weight:700;font-variant-numeric:tabular-nums}
+.count-pick small{color:#496354;font-size:12px}
+.count-pick.low small{color:#ac331e;font-weight:700}
+.count-detail{background:#f4e3c4;padding:8px 14px 14px}
+.count-controls{display:flex;align-items:center;justify-content:space-between;margin:10px 0}
+html body .count-book .btn{min-height:44px;min-width:44px;white-space:normal;line-height:1.2}
+html body .count-book>.btn,html body .count-head .btn,html body .count-detail>.btn{width:100%;margin:4px 0;background:#ffe4ad;color:#352918;border:1px solid #a4774d}
+html body .count-head .btn:not(.ghost){background:#f4ac49}
+html body .count-book .btn:disabled{opacity:.52}
+html body .district-section-links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+html body .district-section-links .btn{min-width:0;white-space:normal;padding:5px 1px;font-size:clamp(11px,3vw,14px)}
+html body .district-section-links [aria-pressed=true]{background:#ffd287;color:#36251a}
+

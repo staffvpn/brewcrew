@@ -47,8 +47,8 @@ const tiers=[
  {id:'hall',name:'Барная поставка',bag:'hall',cups:140,cashBase:250000,weights:[55,30,12,3,0]},
  {id:'author',name:'Поставка шефа',bag:'author',cups:300,cashBase:1500000,weights:[55,28,12,4,1]}
 ];
-const currencies=['cash','xp'].flatMap(kind=>rarities.map((_,rarity)=>({
- id:kind+'_'+rarity,name:kind==='cash'?'Валюта':'Опыт',rarity,kind,
+const currencies=['cash'].flatMap(kind=>rarities.map((_,rarity)=>({
+ id:kind+'_'+rarity,name:'Валюта',rarity,kind,
  image:'img/supplier/'+kind+'.png',description:'Применяется из инвентаря.'
 })));
 const rewards=items.concat(currencies);
@@ -79,12 +79,11 @@ function pick(t,r1,r2,r3,owned=()=>false){
  const rarity=t.weights.findIndex(weight=>(roll-=weight)<0);
  const pool=rewards.filter(i=>i.rarity===rarity&&t.pool.includes(i.id)&&i.kind==='item'&&!owned(i));
  if(r3<.7&&pool.length)return pool[Math.floor(r2*pool.length)];
- const kind=(r3<.7?r2<2/3:r3<.9)?'cash':'xp';
+ const kind='cash';
  return currencies.find(i=>i.kind===kind&&i.rarity===rarity);
 }
 function value(item,t){
  if(item.kind==='cash')return Math.round(t.cashBase*[.08,.2,.5,1,2][item.rarity]/100)*100;
- if(item.kind==='xp')return [15,35,75,150,300][item.rarity]*[1,2,4][tiers.indexOf(t)];
  return 0;
 }
 function award(s,item,record){
