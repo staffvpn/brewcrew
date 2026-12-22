@@ -26,6 +26,13 @@ const safe=publicCafe({n:'Настоящая',money:999,staff:[{private:'data'}]
 const source=readFileSync(new URL('../index.html',import.meta.url),'utf8');assert.deepEqual(JSON.parse(source.match(/var BC_STORE=(.+?),BC_PAID_WANTED=null;/)[1]),SHOP,'browser and server prices must agree');
 assert.equal((await call(invoice,{item:'skin_floor_herr'})).status,400,'earned-cash products must never create Stars invoices');
 const items=await(await catalog()).json();assert.equal(items.currency,'MIXED');assert.equal(items.rublePayments,false);assert.equal(items.items.length,Object.values(SHOP).filter(item=>!item.archived).length);for(const [key,p]of Object.entries(STORE_ITEMS)){assert(Number.isInteger(p.currency==='GAME'?p.gamePrice:p.stars)&&(p.currency==='GAME'?p.gamePrice:p.stars)>0,key);assert.equal(SHOP[key].stars,p.stars,key);}assert.equal(SHOP.skin_room_wide.gamePrice,6000000);assert.equal(SHOP.skin_room_deep.gamePrice,15000000);
+assert(items.items.every(item=>item.category!=='room'),'retired layouts are excluded from new sales');
+assert.equal((await call(invoice,{item:'skin_room_wide'})).status,400);
+sql.prepare('INSERT INTO purchases(charge_id,tg_id,item,stars,created_at) VALUES (?,?,?,?,?)')
+ .run('historic-layout',102,'skin_room_wide',500,Date.now()-10000);
+assert((await purchaseState(env,102)).skins.some(item=>item.category==='room'&&item.id==='wide'),
+ 'previously purchased layouts remain in authenticated receipts');
+sql.prepare('DELETE FROM purchases WHERE charge_id=?').run('historic-layout');
 const requests=[];globalThis.fetch=async(url,req)=>{requests.push({url,body:JSON.parse(req.body)});return new Response(JSON.stringify({ok:true,result:'https://t.me/fixture-invoice'}),{headers:{'content-type':'application/json'}});};
 assert.equal((await call(invoice,{item:'__proto__'})).status,400);assert.equal((await call(invoice,{initData:'forged',item:'skin_mach_m_steam'})).status,401);
 r=await call(invoice,{item:'skin_mach_m_steam',stars:1});assert(r.ok);const quote=requests.at(-1).body;assert.equal(quote.prices[0].amount,499);assert.equal(quote.currency,'XTR');const pay={invoice_payload:quote.payload,currency:'XTR',total_amount:499,telegram_payment_charge_id:'charge-1'};assert(await paymentPayload(env,pay,101));assert.equal(await paymentPayload(env,{...pay,total_amount:1},101),null);assert.equal(await paymentPayload(env,{...pay,currency:'RUB'},101),null);assert.equal(await paymentPayload(env,pay,102),null);assert.equal(await paymentPayload(env,{...pay,invoice_payload:JSON.stringify({u:101,i:'skin_mach_m_steam'})},101),null);

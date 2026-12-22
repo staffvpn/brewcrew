@@ -16344,7 +16344,8 @@ function retireSecondHall(){
  if(!S)return 0;S.c=S.c||{};let amount=0;
  const owned=(S.rooms||[]).concat(S.sublet||[],S.closedRooms||[]).find(r=>r.id==='hall2');
  if(owned&&!S.c.hall2Archive)S.c.hall2Archive={room:owned,interior:S.interior?.hall2,cine:S.cine,spends:{hall2:S.spends?.hall2,proj:S.spends?.proj,sofa:S.spends?.sofa}};
- if(!S.c.hall2Retired){
+ const receipt=S.c.hall2Retired;
+ if(!receipt||(receipt.amount===0&&(owned||S.cine?.proj||S.cine?.sofa))){
   if(owned){amount=1500000;const catalog=UPG.concat([{id:'pets',base:40000}]);for(const u of catalog){const L=Math.max(0,Math.min(20,Math.floor(Number(owned.upg&&owned.upg[u.id])||0)));for(let i=0;i<L;i++)amount+=Math.round(u.base*2.5*Math.pow(1.5,i)*Math.pow(1.9,Math.floor(i/5))*1.3/100)*100;}}
   if(S.cine&&S.cine.proj)amount+=8000000;if(S.cine&&S.cine.sofa)amount+=3000000;
   S.c.hall2Retired={version:1,amount,upgrades:owned&&owned.upg||{},at:Date.now(),notified:amount===0};
@@ -17654,10 +17655,16 @@ var ASKS={
 var KEYS=['laptop','loud','ownfood','regular','date','complain','kid'];
 var cur=null, askT=120;
 function eligible(g,who){ if(!g||g.hidden||g.reg||g.weird||g.askDone||g.state==='leave'||g.kicked||g.vip||g.ask) return false; var r=rt(S.active); if(g===r.queue[0]) return false; if(g.state==='wait'||g.state==='toPick') return false; if(who==='sit') return g.state==='sit'; return g.state==='sit'||g.state==='queue'; }
-function assign(){ var r=rt(S.active); if(!r||cur) return false; var k=pick(KEYS), a=ASKS[k]; var pool=r.guests.filter(function(g){ return eligible(g,a.who); }); if(!pool.length) return false; var g=pick(pool); g.ask=k; g.askAt=Date.now(); cur=g; return true; }
+function assign(){ var r=rt(S.active); if(!r||cur) return false; var neighbor=typeof window.bcDistrictLocal==='function'&&chance(.44); var k=neighbor?'near_'+RI(0,5):pick(KEYS), a=ASKS[k]; var pool=r.guests.filter(function(g){ return eligible(g,a?.who||'any')&&(!neighbor||g.h!==SPR_KID); }); if(!pool.length) return false; var g=pick(pool); g.ask=k; g.askAt=Date.now(); cur=g; return true; }
 window.GMENU_WEIRD=function(g,name){ if(!g||g.state==='leave'||g.askDone) return; g.ask='weird'; g.askName=name; g.askAt=Date.now(); openMenu(g); };
 function openMenu(g){ if(modals.length||sheet) return; queueModal({kind:'gmenu', gid:g.gid, g:g},true); }
-MODAL15.gmenu=function(box,m,btn){ var g=m.g; if(!g||g.state==='leave'||!g.ask){ setTimeout(closeModal,0); return; } var a=ASKS[g.ask]||ASKS.weird;
+MODAL15.gmenu=function(box,m,btn){ var g=m.g; if(!g||g.state==='leave'||!g.ask){ setTimeout(closeModal,0); return; }
+ if(/^near_[0-5]$/.test(g.ask)&&window.bcDistrictLocal)return window.bcDistrictLocal(g,box,btn,(leave,line)=>{
+   g.ask=null;g.askDone=true;if(cur===g)cur=null;
+   if(leave)kick(g,line);else say(g,line);
+   structDirty=true;closeModal();
+ });
+ var a=ASKS[g.ask]||ASKS.weird;
   box.append(el('<div class="eyebrow">Гость</div>'));
   box.append(el('<h2>'+esc(g.ask==='weird'?(g.askName||'Странный гость'):a.t)+'</h2>'));
   box.append(el('<p>'+esc(g.ask==='weird'?'Ведёт себя необычно. Остальные гости уже косятся.':a.d)+'</p>'));
@@ -19464,6 +19471,50 @@ function branch(){let y=S?.bcYear;return y?.route?.[Math.floor(y.n/4)]}
  const multiplier=modMul;
  modMul=function(k){
    return multiplier.apply(this,arguments)*(k==='traffic'&&branch()===2?1.12:1);
+ };
+const locals=[
+ ['Лиза, медсестра','У меня ночная через двадцать минут. Если долго, честно скажите, я возьму чай.','Я после смены. Сегодня уже не спешу.','Чай с собой','tea','В тот раз успела к пересменке. Теперь со мной вся процедурная.','В прошлый раз пришлось бежать. Сегодня сразу скажите, успею?'],
+ ['Игорь, сосед сверху','В шесть утра что-то грохочет. Я думал, ремонт. Это вы лёд делаете?','Принёс запись с телефона. Послушаем вместе?','Угостить эспрессо','espresso','Разобрались с шумом. Это у меня дома кот открывал шкаф.','В чате дома уже обсуждают вашу кофейню. Лучше бы там обсуждали голубей.'],
+ ['Ася, иллюстратор','Сижу здесь два часа. Я ещё что-то должна взять? Не хочу мешать.','Рисую сегодня вашу стойку. Бариста весь в движении, только затылок успеваю.','Принести капучино','cappuccino','Принесла тот рисунок. Смотрите, даже ценник криво висит как в жизни.','Я только с собой, помню, как мы в прошлый раз про стол спорили.'],
+ ['Рома, молодой отец','Мелкий наконец уснул. А вы громко имя заказа кричите?','Сегодня без коляски. Странно, что обе руки свободные.','Предложить чай','tea','Жена передаёт спасибо за те десять минут тишины.','Сегодня за кофе один. В прошлый раз потом час по району катались.'],
+ ['Галя из соседней пекарни','Наша машина умерла на первом заказе. Можно я к вам людей направлю?','Мастер сказал, что надо было просто воду включить. Счёт, правда, выставил.','Сварить пробный кофе','americano','К вам мои уже ходят, даже когда наша машина работает.','Мои теперь спрашивают, можно ли к вам вообще заходить.'],
+ ['Саша, ночной монтажёр','Скинул клиенту черновик. Клиент пишет «почти идеально». Это ещё четыре часа работы.','Пришла правка «сделать снег потеплее». У вас есть идеи?','Эспрессо за счёт бара','espresso','Оставил в титрах название вашей кофейни. Вы там сразу после мамы.','Сегодня посижу в другом месте. Здесь как-то неловко теперь.']
+];
+function neighbors(){return S.bcNeighbors||(S.bcNeighbors={})}
+window.bcDistrictLocal=function(g,box,btn,finish){
+ const i=+g.ask.slice(5),data=locals[i],old=neighbors()[i]||{visits:0,rapport:0};if(!data)return;
+ const [n,q,next,t,k,good,bad]=data,drink=MENU.find(x=>x.id===k),roomId=S.active;
+ const line=old.visits===0?q:old.last==='leave'?bad:old.last==='gift'?good:old.visits%2?next:q;
+ const busy=rt(roomId).queue.length>=4,dirty=dirtLevel(roomId)>.45,wait=g.wait>24;
+ box.append(node('small','yrCap',old.visits?'Знакомый гость · визит '+(old.visits+1):'У стойки'),node('h2','',n),node('p','yrQuote','«'+line+'»'));
+ const context=dirty?'На столе осталась посуда.':wait?'Уже долго ждёт заказ.':busy?'За спиной растёт очередь.':S.weather==='rain'?'Стряхивает с куртки дождь.':'Можно спокойно поговорить.';
+ box.append(node('p','',context));
+ function act(type){
+ if(modals[0]?.g!==g)return;if(!g.ask||g.state==='leave'){closeModal();return}
+ if(type==='gift'){if(!available(roomId).includes(drink)){toast('Напиток сейчас недоступен');return}takeStock(drink.need)}
+ const points=type==='leave'?-2:type==='gift'?2:1;
+ neighbors()[i]={visits:old.visits+1,last:type,rapport:clamp(old.rapport+points,-4,6),day:S.day};
+ if(type==='talk'){g.wait=Math.max(0,g.wait-15);g.patience=(g.patience||55)+12}
+ if(old.visits>=2&&Math.abs(old.rapport)>=2&&chance(.18)&&bc2ReviewSlot()){S.reviews=S.reviews||[];S.reviews.unshift({id:S.uid++,day:S.day,stars:type==='leave'?2:5,author:n,text:type==='leave'?bad:good,reply:null});S.reviews=S.reviews.slice(0,25)}
+ if(type==='gift'&&old.rapport>=2)income(120,'events','Чаевые постоянного гостя');
+ repAdd(points*.002);finish(type==='leave',type==='gift'?'Спасибо, запомню.':type==='leave'?'Ладно. Понял'+(i===0||i===2||i===4?'а':'')+'.':dirty?'Спасибо. Подожду у окна.':busy||wait?'Спасибо, что сразу сказали.':'Вот за это к вам и хожу.');
+ save()
+ }
+ box.append(btn(dirty?'Извиниться и предложить другой стол':busy||wait?'Честно назвать время ожидания':['Предложить быстрый заказ','Уточнить время шума','Разрешить остаться','Договориться о тихой выдаче','Принять соседей','Предложить стол у розетки'][i],()=>act('talk')));
+ if(drink&&available(roomId).includes(drink))box.append(btn(t+' · со склада',()=>act('gift'),'ghost'));
+ box.append(btn('Попросить уйти',()=>act('leave'),'ghost'),btn('Позже',closeModal,'ghost'))
+};
+function guestBook(){
+ const h=neighbors(),keys=Object.keys(h);if(!keys.length)return null;
+ const e=node('section','yrPeople'),d=fold(e,'Соседи · '+keys.length+' из '+locals.length);
+ for(const k of keys){const a=h[k];if(!locals[k])continue;d.append(node('b','',locals[k][0]),node('p','',a.visits+' виз. · '+(a.rapport>2?'доверяет':a.rapport<0?'обижен':'знакомый')+' · '+({gift:'угостили',leave:'попросили уйти',talk:'поговорили'}[a.last])))}
+ return e
+}
+
+
+ const guestPanel=renderGuests;
+ renderGuests=function(p){
+   guestPanel.apply(this,arguments);const book=guestBook();if(book)p.append(book);
  };
  const owner=renderOwner;
  renderOwner=function(p){owner.apply(this,arguments);p.append(yearly());};

@@ -61,6 +61,24 @@ const origin = process.env.BC_TEST_URL || 'http://127.0.0.1:8770';
         await candidate.evaluate(()=>openSheet(null));
       }
     }
+    const contentSurface=await candidate.evaluate(()=>{
+      openSheet('hall','owner');
+      const year=document.querySelector('#yearScore');
+      return {contract:!!year, blogger:['bl_start','bl_visit','bl_review','w_blogger'].every(id=>EV[id].remote),
+        chapter:EV.bl_start.o.every(option=>option.fx.st.next[1]==='bl_visit'),
+        visitorBosses:BOSSES.some(event=>['critic','michelin'].includes(event.id))};
+    });
+    assert.deepEqual(contentSurface,{contract:true,blogger:true,chapter:true,visitorBosses:false});
+    await candidate.evaluate(()=>{
+      openSheet(null);
+      while(modals.length)closeModal();
+      queueModal({kind:'gmenu',g:{gid:12345,ask:'near_0',state:'sit',wait:0,patience:55}},true);
+    });
+    await candidate.waitForFunction(()=>performance.now()-MODAL_AT>=450);
+    await candidate.getByRole('button',{name:'Предложить быстрый заказ',exact:true}).click();
+    assert.deepEqual(await candidate.evaluate(()=>[S.bcNeighbors[0].visits,S.bcNeighbors[0].last]),[1,'talk']);
+    console.log('PASS mobile navigation, first-login tree, district contract card, recurring guest and remote review continuity.');
+
     const simulate = p => p.evaluate(() => {
       HOOK.quiet = true;
       HOOK.event = HOOK.modal = HOOK.toast = HOOK.struct = HOOK.sfx = () => {};

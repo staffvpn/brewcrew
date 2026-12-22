@@ -18,6 +18,15 @@ assert.deepEqual(await savedCopies(env,42),[retired,original]);
 const secondDevice={...retired,savedAt:32_000,money:retired.money+900};
 assert.equal((await storeCopy(env,42,secondDevice,false)).stored,true);
 assert.equal((await savedCopies(env,42))[0].money,original.money+1_500_000+900);
+// Interleave two devices after the stale request's initial read and before
+// its batch. Only the SQL predicate can preserve the new receipt here.
+await storeCopy(env,43,original,false);
+const racingStore={...env,DB:{...env.DB,async batch(queries){
+ assert.equal((await storeCopy(env,43,retired,false)).stored,true);
+ return env.DB.batch(queries);
+}}};
+assert.equal((await storeCopy(racingStore,43,{...original,savedAt:31_000},false)).status,409);
+assert.deepEqual(await savedCopies(env,43),[retired,original]);
 // Referrals are server-owned and survive backup/recovery. More than 50 must be counted and paged.
 for(let i=1;i<=61;i++)db.prepare('INSERT INTO players(tg_id,cafe,level,referrer,ref_paid,created_at)VALUES(?,?,?,?,?,?)').run(100+i,'Друг '+i,4,7,i<=55?1:0,i);
 const before=JSON.stringify(db.prepare('SELECT tg_id,referrer,ref_paid FROM players').all());r=await call(friends,{initData:signed(7)});assert.equal(r.total,61);assert.equal(r.paid,55);assert.equal(r.friends.length,50);assert(r.more);const second=await call(friends,{initData:signed(7),offset:50});assert.equal(second.friends.length,11);assert(!second.more);assert.equal(new Set([...r.friends,...second.friends].map(f=>f.tg_id)).size,61);await call(recover,{initData:signed(7)});assert.equal(JSON.stringify(db.prepare('SELECT tg_id,referrer,ref_paid FROM players').all()),before);
