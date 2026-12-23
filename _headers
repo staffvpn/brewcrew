@@ -34,3 +34,6 @@
 
 /blogger-nikita-art.js
   Cache-Control: no-cache
+
+/bc3/*
+  Cache-Control: no-cache

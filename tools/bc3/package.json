@@ -1,0 +1,8 @@
+{
+  "name": "bc3-build",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "node build.mjs", "test": "node --test --test-isolation=none *.test.mjs" },
+  "dependencies": { "three": "0.188.0", "cannon-es": "0.20.0" },
+  "devDependencies": { "esbuild": "0.28.2" }
+}

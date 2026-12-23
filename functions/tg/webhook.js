@@ -151,6 +151,11 @@ export async function onRequestPost({ request, env, waitUntil }) {
     await tgApi(env, 'sendMessage', { chat_id: chat, text: 'Анкета про Brew Crew: 5–7 минут. Нам правда важен ваш ответ.', reply_markup: { inline_keyboard: [[{ text: 'Пройти анкету', web_app: { url: 'https://brewcrew.pages.dev/survey/' } }]] } });
   } else if (text.startsWith('/custom') && ADMINS.includes(from)) {
     await tgApi(env, 'sendMessage', { chat_id: chat, text: 'Настраиваемая версия: редактор каталога магазина. Изменения идут в черновик, в игру попадают после публикации.', reply_markup: { inline_keyboard: [[{ text: 'Открыть редактор', web_app: { url: 'https://brewcrew.pages.dev/custom/' } }]] } });
+  } else if (/^\/bc3(?:@\w+)?(?:\s|$)/i.test(text) && msg.chat.type === 'private') {
+    await tgApi(env, 'sendMessage', {
+      chat_id: chat, text: 'Brew Crew 3 · Запара',
+      reply_markup: { inline_keyboard: [[{ text: 'За стойку', web_app: { url: 'https://brewcrew.pages.dev/bc3/' } }]] }
+    });
   } else if (text.startsWith('/bc2')) {
     await tgApi(env, 'sendMessage', { chat_id: chat, text: 'Brew Crew 2 · Склад 2.1 · закрытый тест', reply_markup: { inline_keyboard: [[{ text: 'Открыть Brew Crew 2', web_app: { url: 'https://brewcrew.pages.dev/bc2/?v=f949f429' } }]] } });
   } else if (text.startsWith('/stats') && ADMINS.includes(from) && env.DB) {

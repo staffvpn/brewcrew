@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#173a32">
+<title>Brew Crew 3 · Запара</title>
+<style>
+:root{--pine:#133d34;--mint:#84e7b0;--paper:#fff4da;--honey:#ffc164;--edge:clamp(12px,3.1vmin,34px);--bottom:max(var(--edge),env(safe-area-inset-bottom));--pad:max(var(--edge),env(safe-area-inset-left),env(safe-area-inset-right));--top:max(var(--edge),env(safe-area-inset-top));font:700 clamp(15px,2.35vmin,22px)/1.13 system-ui,-apple-system,sans-serif;color:var(--paper);font-variant-numeric:tabular-nums}
+*{margin:0;box-sizing:border-box;user-select:none;touch-action:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}body{background:#133d34;overflow:hidden}
+canvas,#frame,.screen,#loading{position:fixed;inset:0;width:100%;height:100%}
+canvas{display:block}#frame,.screen{pointer-events:none}
+#frame{background:linear-gradient(180deg,#35180548,transparent 22%,transparent 65%,#3815085c),radial-gradient(ellipse at 50% 44%,transparent 40%,#42170135)}
+.screen{display:flex;justify-content:space-between;align-items:center;flex-direction:column;padding:var(--top) var(--pad) var(--bottom)}
+nav,.row,.pill,button,.brand,footer{display:flex;align-items:center;justify-content:center;gap:.55em}
+nav{width:100%;justify-content:space-between}svg{width:1.3em;height:1.3em;fill:none;stroke:currentColor;stroke-width:2.05;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+button,.pill{border:0;border-radius:1.05em;font:inherit;padding:.69em 1em;min-height:44px;color:var(--pine);background:var(--paper);box-shadow:0 4px #b98857,0 7px 20px #3c1b1536}
+button{font-weight:800;cursor:pointer;pointer-events:auto;transition:transform .1s;white-space:nowrap}
+button:active{transform:translateY(3px);box-shadow:0 1px 4px #26120733}button:focus-visible{outline:3px solid #f99234;outline-offset:3px}
+.icon{padding:0;width:2.75em;min-width:44px;aspect-ratio:1}
+.dark,.brand{background:var(--pine);color:var(--paper);box-shadow:0 4px #06271f,0 7px 20px #3c1b1544}
+.brand{border-radius:1.1em;padding:.44em .86em .44em .61em;gap:.4em;letter-spacing:-.04em;font-size:1.06em;line-height:.86;font-weight:1000}
+.brand svg{width:2.04em;height:2.04em;stroke:var(--honey);stroke-width:1.7}
+.primary{background:linear-gradient(#ffd57d,#ffaf45);border-top:2px solid #fff0bb;box-shadow:0 5px #bd6026,0 9px 17px #60321947}
+#open{margin-bottom:min(3vh,30px);gap:1em}
+#start{font-size:1.21em;min-height:57px;border-radius:1.04em}
+#start small{border-left:1px solid #95591f57;padding-left:.81em;font-size:.73em}
+#practice{min-height:56px}
+#hud{align-items:flex-start;gap:10px}#hud .pill{min-height:44px;box-shadow:0 3px #0003;padding:.58em .8em}
+#cash{color:var(--honey);white-space:nowrap}#time{min-width:2.32em;text-align:center}
+#queue{display:flex;gap:.38em;justify-content:center;flex:1;align-items:flex-start;flex-wrap:nowrap;pointer-events:none}
+.ticket{border-radius:.35em;padding:.52em .74em .73em;background:var(--paper);color:var(--pine);min-width:0;max-width:8em;flex:1;font-size:.91em;position:relative;filter:drop-shadow(0 3px 3px #30160342);text-align:center}
+.ticket:after{content:"";position:absolute;left:0;right:0;bottom:-.25em;height:.28em;background:radial-gradient(circle at .25em .25em,transparent .19em,var(--paper) .21em) repeat-x;background-size:.5em .32em}
+.ticket small{color:#ac6031;font-size:.71em;display:block;margin-bottom:.18em}
+.ticket i{display:block;margin:.41em 0 0;height:4px;background:#2a9070;border-radius:4px;transform-origin:left}
+.ticket.urgent i{background:#e6461c}
+#controls{width:100%;justify-content:space-around;max-width:min(100%,106vh);gap:clamp(.5em,6vw,6em);margin-bottom:.2em}
+.station{flex:1;max-width:15em;min-width:0;padding:.52em .55em .68em;text-align:center;border-radius:1.25em;background:#102f29f2;border:1px solid #ffffff33;box-shadow:0 5px 18px #300b003f;pointer-events:auto}
+.label{display:flex;line-height:1.5;align-items:center;justify-content:center;gap:.45em;font-size:.87em}
+.label::before{content:"";width:.81em;height:.81em;background:#40bca8;border-radius:50%;box-shadow:inset 0 1px 1px #fff7}
+.station+.station .label::before{background:#fc8348}
+.station button{background:var(--honey);width:100%;padding:.5em .16em;border-radius:.81em;box-shadow:0 3px #bf6a2c}
+.station[data-phase=serve] button{background:var(--mint);box-shadow:0 3px #459674}
+.station[data-phase=done] button,.station[data-phase=brew] button,.station[data-phase=pull] button,.station[data-phase=wait] button{background:#2a5044;color:var(--paper);box-shadow:none}
+.station[data-phase=bad] button{background:#ff976f;box-shadow:0 3px #b15025}
+.meter{height:.8em;margin:.37em .16em .62em;border-radius:1em;position:relative;background:#071e19;box-shadow:0 1px #ffffff2b}
+.meter>*{position:absolute;top:0;bottom:0;left:0;border-radius:1em}
+.target{background:#35d18d;height:134%;top:-17%;border-radius:.28em}
+.fill,.ahead{background:var(--paper);width:0;height:55%;top:22.5%}.ahead{background:#ffffff65}
+.ahead::after{content:"";position:absolute;top:-.25em;right:0;width:3px;height:.99em;background:#fffefa;border-radius:10px;box-shadow:0 0 3px #000}
+.station:not([data-phase="pour"]) .ahead:after{display:none}
+#studio footer{gap:1em;border-radius:3em;padding:.43em .48em;background:var(--pine);box-shadow:0 4px 14px #36160140}
+#studio footer button{border-radius:50%;box-shadow:none}
+#prop{text-align:center;width:min(12em,50vw)}
+#studio small{display:block;margin-bottom:.25em;color:var(--honey)}
+#popup,#loading{justify-content:center;pointer-events:auto;background:#0b271f94}
+#popup article{padding:1.5em;border:1px solid #ffffff26;border-radius:1.63em;text-align:center;background:#11392f;box-shadow:0 20px 40px #2110086b;width:min(19em,92vw)}
+h1{font-size:1.76em;letter-spacing:-.03em}#popup p{margin-top:.7em;font-size:.9em}
+#popup button{margin-top:.86em;width:100%}
+#loading{display:flex;align-items:center;background:var(--pine);flex-direction:column;gap:14px;z-index:1;text-align:center}
+#loading svg{width:44px;height:44px;color:var(--honey)}
+@media(max-width:720px),(max-aspect-ratio:1/1){
+  #hud{position:relative}#queue{position:absolute;top:calc(100% + 14px);width:100%}
+  .ticket{font-size:clamp(10.8px,3.13vw,17px);padding:.59em .19em}
+  #controls{gap:.5em;margin-bottom:1.3vh}#open{flex-direction:column;width:100%;gap:.82em}
+  #open button{width:min(19rem,92%);min-height:48px}#start{min-height:56px!important}
+}
+@media(max-width:370px){:root{font-size:13px;--edge:9px}#home nav button{padding:0 .54em}.station{padding:.43em .42em .6em}.label{font-size:.84em}}
+@media(max-height:510px) and (orientation:landscape){
+ :root{--edge:9px;font-size:13px}#open{flex-direction:row;margin:0;width:auto}
+ #open button{min-height:44px!important;width:auto;padding:.5em 1em}
+ #controls{max-width:100%;gap:27vw;margin:0}
+ .station{padding:.33em .39em .47em}.station button{min-height:40px}
+ .label{line-height:1.15}.meter{margin:.32em .14em .41em;height:.65em}
+ #hud{position:static}#hud .pill{padding:.39em .55em;min-height:40px}
+ #queue{position:static;width:auto;gap:.25em}
+ .ticket{font-size:clamp(9px,1.55vw,13px);padding:.4em .2em}
+ #popup article{padding:1em}
+}
+</style>
+</head>
+<body>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true"><defs>
+<symbol id="cup" viewBox="0 0 24 24"><path d="M3 10h14v3.5a7 7 0 0 1-14 0ZM17 11h2a3 3 0 0 1 0 6h-2M2 21h17M7 7c-3-2 2-3 0-5m5 5c-3-2 2-3 0-5"/></symbol>
+<symbol id="cube" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zm0 20V12L3 7m9 5 9-5"/></symbol>
+<symbol id="chev" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+<symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3ZM16 9q3 3 0 6m3-9q6 6 0 12"/></symbol>
+<symbol id="muted" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3ZM16 10l5 5m0-5-5 5"/></symbol>
+</defs></svg>
+<canvas aria-label="Стойка бариста"></canvas><div id="frame"></div>
+<div id="loading"><svg><use href="#cup"/></svg><span>Разогреваем кофемашину…</span></div>
+<section id="home" class="screen">
+  <nav>
+    <div class="brand"><svg><use href="#cup"/></svg>BREW<br>CREW</div>
+    <div class="row"><button id="models"><svg><use href="#cube"/></svg>Модели</button><button id="audio" class="icon" aria-label="Звук" aria-pressed="true"><svg><use href="#speaker"/></svg></button></div>
+  </nav>
+  <footer id="open">
+    <button id="start" class="primary">Начать смену <small>1:30</small></button>
+    <button id="practice" class="dark">Без таймера</button>
+  </footer>
+</section>
+<section id="play" class="screen" hidden>
+  <nav id="hud">
+    <div class="dark pill"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8.5"/><path d="M12 9v4l3 2M9 1.5h6"/></svg><span id="time"></span></div>
+    <div id="queue"></div>
+    <div class="row"><span class="dark pill" id="cash"></span><button id="pause" class="icon" aria-label="Пауза"><svg viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14M16 5v14"/></svg></button></div>
+  </nav>
+  <footer id="controls"></footer>
+</section>
+<template id="lane">
+  <div class="station">
+    <div class="label"></div>
+    <div class="meter"><div class="target"></div><div class="ahead"></div><div class="fill"></div></div>
+    <button></button>
+  </div>
+</template>
+<section id="studio" class="screen" hidden>
+  <nav>
+    <button id="close"><svg style="transform:rotate(180deg)"><use href="#chev"/></svg>Назад</button>
+    <button id="zoom" class="icon" aria-label="Изменить масштаб"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 6 6M7 10.5h7M10.5 7v7"/></svg></button>
+  </nav>
+  <footer><button class="icon" id="prev" aria-label="Предыдущая модель"><svg style="transform:rotate(180deg)"><use href="#chev"/></svg></button>
+    <div id="prop"><small></small><span></span></div>
+    <button class="icon" id="next" aria-label="Следующая модель"><svg><use href="#chev"/></svg></button></footer>
+</section>
+<section id="popup" class="screen" hidden>
+  <article><h1></h1><p></p><button id="resume" class="primary"></button><button id="back">К стойке</button></article>
+</section>
+<script src="game.js"></script>
+</body></html>
