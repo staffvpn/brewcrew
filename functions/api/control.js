@@ -1,3 +1,4 @@
+import {managePrices} from '../_prices.js';
 import {ADMINS,verifyInitData,json} from '../_lib.js';
 import {adminInput,adminCallback} from '../_admin.js';
 import {goalInfo} from '../_goal.js';
@@ -14,6 +15,7 @@ export async function onRequestPost({request,env}){
   if(typeof body?.initData!=='string'||!body.initData||body.initData.length>16000)return noAccess();
   const user=await verifyInitData(body.initData,env.BOT_TOKEN,3600);
   if(!user||!ADMINS.includes(user.id))return noAccess();
+  if(body.page==='prices')return managePrices(env,body);
   const id=user.id,key='control_v2_'+id,db=env.DB;
   const ctx={key,lock:crypto.randomUUID(),state:null};
   const local={...env,DB:db,control:ctx};

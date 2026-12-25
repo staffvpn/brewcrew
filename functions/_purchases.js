@@ -41,7 +41,7 @@ export async function purchaseState(env, userId) {
       passes.push({id:'boost15:'+season,season,plus:15,upgrade:true});
   }
   if (adminTestEnabled(env, userId)&&!blocked.pass&&!blocked.pass15) passes.push({ id: 'admin_full:' + userId + ':' + sezId(now), season: sezId(now), plus: 0, full: true });
-  const extras = [...new Set(rows.filter(r => ['flagship', 'uniform', 'music', 'starter'].includes(r.item)).map(r => r.item))];
+  const extras = [...new Set(rows.filter(r => ['supply_auto','flagship', 'uniform', 'music', 'starter'].includes(r.item)).map(r => r.item))];
   const skins = [...new Set(rows.map(r=>r.item))].map(k=>STORE_ITEMS[k]).filter(p=>p&&p.category!=='style'&&p.category!=='lux').map(p=>({category:p.category,id:p.skin,at:Math.max(0,...rows.filter(r=>STORE_ITEMS[r.item]===p).map(r=>r.created_at||0))}));
   const lux = [...new Set(rows.filter(r => r.item.startsWith('lux_')).map(r => r.item.slice(4)))];
   return { ok: true, adminTest: adminTestEnabled(env, userId), skins, rewards:[...new Set(recoveredRewards.concat(['reward_gold','reward_pet'].filter(k=>Object.hasOwn(blocked,k)&&!blocked[k])))], blocked:Object.keys(blocked).filter(k=>blocked[k]), lux, sub: subUntil > now ? subUntil : 0, interiors, tips, renames, passes, frames, extras };

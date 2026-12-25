@@ -18,7 +18,7 @@ nav{position:fixed;bottom:0;left:0;right:0;background:#fffefa;border-top:1px sol
 <dialog><h2>Подтвердить действие?</h2><p></p><div class="row"><button id="cancel">Отмена</button><button id="ok" class="primary">Подтвердить</button></div></dialog>
 <script>
 const $=q=>document.querySelector(q),tg=window.Telegram?.WebApp,main=$('main'),statusBox=$('#status'),nav=$('nav'),dialog=$('dialog');
-const paths={home:'M3 10 12 3l9 7v11h-7v-7h-4v7H3Z',players:'M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 21a7 6 0 0 1 14 0M17 5q6 3 0 7M18 15q4 1 4 6',reports:'M4 20V10M12 20V4M20 20v-7',messages:'M3 4h18v13H9l-6 4Z M7 9h10M7 13h6',settings:'M3 7h5m4 0h9M3 17h10m4 0h4M8 4h4v6H8zM13 14h4v6h-4z',cup:'M3 9h14v6a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5ZM17 10h2a3 3 0 0 1 0 6h-2M7 5V2m5 3V2',star:'M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z',refresh:'M20 10a8 8 0 1 0-1 7M20 4v6h-6',search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',season:'M12 2v20M3 7l18 10M3 17 21 7M9 4l3 3 3-3M9 20l3-3 3 3',arrow:'M9 5l7 7-7 7'};
+const paths={prices:'M3 4h10l9 9-9 9-10-10ZM8 9h.1',home:'M3 10 12 3l9 7v11h-7v-7h-4v7H3Z',players:'M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 21a7 6 0 0 1 14 0M17 5q6 3 0 7M18 15q4 1 4 6',reports:'M4 20V10M12 20V4M20 20v-7',messages:'M3 4h18v13H9l-6 4Z M7 9h10M7 13h6',settings:'M3 7h5m4 0h9M3 17h10m4 0h4M8 4h4v6H8zM13 14h4v6h-4z',cup:'M3 9h14v6a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5ZM17 10h2a3 3 0 0 1 0 6h-2M7 5V2m5 3V2',star:'M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z',refresh:'M20 10a8 8 0 1 0-1 7M20 4v6h-6',search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',season:'M12 2v20M3 7l18 10M3 17 21 7M9 4l3 3 3-3M9 20l3-3 3 3',arrow:'M9 5l7 7-7 7'};
 function icon(k){return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[k]+'"/></svg>'}
 const fmt=n=>Number(n||0).toLocaleString('ru-RU'),plain=s=>String(s||'').replace(/<\/?(?:b|i|u|s|code|pre|strong|em|a)(?:\s[^>]*)?>/gi,'').replaceAll('&lt;','<').replaceAll('&gt;','>').replaceAll('&amp;','&').replace('Жду сообщение. Можно нажать «Отмена».','').trim();
 let busy=false,token,section='home',current;
@@ -47,9 +47,29 @@ function dashboard(d){
  const b=button('',()=>go(page));b.style='display:flex;width:100%;align-items:center;text-align:left;gap:12px;padding:13px;margin-top:10px';b.innerHTML='<span class="badge">'+icon(k)+'</span><span class="left">'+title+'<small>'+sub+'</small>'+(k==='cup'?'<progress max="100" value="'+Math.min(100,100*g.total/g.target)+'"></progress>':'')+'</span>'+icon('arrow');main.append(b)}
  const stamp=node('small','Данные на '+new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Moscow'})+' МСК');stamp.style.marginTop='14px';main.append(stamp)
 }
+function priceScreen(d){
+ main.append(node('h1','Цены и акции'),node('small','Разовые покупки в Stars · срок с момента сохранения'));
+ const form=node('form'),select=node('select'),base=node('input'),pct=node('input'),duration=node('select'),preview=node('div','','card');
+ for(const item of d.prices){const o=node('option',item.name+' · '+item.stars+' ★'+(item.discount?' (−'+item.discount+'%)':''));o.value=item.sku;select.append(o)}
+ for(const h of [1,6,12,24,48,72,168]){const o=node('option',h+' ч');o.value=h;duration.append(o)}
+ duration.value='24';
+ for(const [label,field] of [['Товар',select],['Цена без скидки, ★',base],['Скидка, % · 0 для отмены',pct],['Срок акции',duration]]){
+  if(field===base||field===pct){field.type='number';field.min=field===base?1:0;field.max=field===base?10000:90;field.required=true}
+  field.style='width:100%;min-width:0;padding:10px;font-size:16px;border:1px solid #d5ccba;border-radius:10px;margin:4px 0 12px';form.append(node('small',label),field)
+ }
+ form.style.display='block';
+ const item=()=>d.prices.find(x=>x.sku===select.value);
+ function update(){const p=item();preview.textContent='К оплате '+Math.max(1,Math.round(+base.value*(1-pct.value/100)))+' ★'+(p.until?' · текущая акция до '+new Date(p.until).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})+' МСК':'')}
+ select.onchange=()=>{base.value=item().base;pct.value=item().discount;update()};base.oninput=pct.oninput=update;select.onchange();
+ const reset=button('Вернуть исходную цену',()=>{base.value=item().original;pct.value=0;update()});reset.type='button';
+ const apply=node('button','Сохранить','on');apply.type='submit';form.append(preview,reset,apply);
+ form.onsubmit=e=>{e.preventDefault();const change={sku:select.value,base:+base.value,percent:+pct.value,hours:+duration.value};confirmAction(item().name+' · '+preview.textContent.split(' · ')[0]+(change.percent?' на '+duration.value+' ч':' без акции'),()=>run({page:'prices',revision:d.revision,change}))};
+ main.append(form)
+}
+
 function render(d){
  current=d;token=d.token;main.replaceChildren();statusBox.textContent=d.notice||'';
- if(d.metrics)dashboard(d);else{
+ if(d.prices)priceScreen(d);else if(d.metrics)dashboard(d);else{
  const text=plain(d.text),[title,...lines]=text.split('\n');main.append(node('h1',title));if(lines.join('').trim())main.append(node('div',lines.join('\n').trim(),'card'));
  if(d.input)form(d.input);
  for(const row of d.rows){const wrap=node('div','','row');for(const x of row){const fire=()=>run({token,action:x.action});wrap.append(button(x.name,()=>x.confirm?confirmAction(text+'\n\n'+x.name,fire):fire(),x.danger?'warn':''))}main.append(wrap)}
@@ -70,7 +90,7 @@ async function run(payload){
  finally{busy=false;main.inert=false;document.body.removeAttribute('aria-busy')}
 }
 nav.style.display='none';nav.hidden=false;
-for(const [k,n] of Object.entries({home:'Обзор',players:'Игроки',reports:'Статистика'})){const b=button('',()=>go(k));b.dataset.page=k;b.innerHTML=icon(k)+n;nav.append(b)}
+for(const [k,n] of Object.entries({home:'Обзор',players:'Игроки',reports:'Статистика',prices:'Цены'})){const b=button('',()=>go(k));b.dataset.page=k;b.innerHTML=icon(k)+n;nav.append(b)}
 $('#logo').innerHTML=icon('cup');$('#refresh').innerHTML=icon('refresh');$('#refresh').onclick=()=>go('home');
 tg?.ready();tg?.expand();if(tg?.isVersionAtLeast?.('6.1'))tg.BackButton.onClick(()=>go('home'));go('home');
 </script></body></html>

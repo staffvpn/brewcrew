@@ -7,7 +7,7 @@ import { json, mskDay, verifyInitData, dispatchReminders, ADMINS, tgApi, parseRe
 import { promoWatch } from '../_promo.js';
 import { opsFor } from '../_admin.js';
 import { channelTick, tourWeek, post as channelPost, worldInfo } from '../_channel.js';
-import { goalTrack, goalInfo } from '../_goal.js';
+import { goalTrack, goalInfo, weekendCups } from '../_goal.js';
 import { winbackTick } from '../_winback.js';
 import { getMaint } from '../_maint.js';
 import { srcTrack } from '../_stats.js';
@@ -98,5 +98,5 @@ export async function onRequestPost({ request, env, waitUntil }) {
   const me = await env.DB.prepare('SELECT banned FROM players WHERE tg_id = ?1').bind(user.id).first();
   let ops = [];
   try { ops = await opsFor(env, user.id, Math.max(0,Number(s.adminProtocol)||0)); } catch {}
-  return json({ ok: true, banned: Boolean(me && me.banned), ops, goal, world });
+  const cups=await weekendCups(env,user.id,s).catch(()=>null); return json({ ok: true, cups, banned: Boolean(me && me.banned), ops, goal, world });
 }

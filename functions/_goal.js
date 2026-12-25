@@ -28,3 +28,27 @@ export async function goalInfo(env, withTop) {
   }
   return out;
 }
+
+// Saturday and Sunday in Moscow. Keep the last finished weekend visible through Friday.
+export async function weekendCups(env,uid,stats,now=Date.now()){
+ const day=86400000,start=Math.floor((now+10800000-2*day)/(7*day))*7*day+2*day-10800000;
+ const until=start+2*day,key='cups:'+start+':',id=key+uid;
+ if(now<until&&!ADMINS.includes(uid)&&stats.cupStart===start&&Number.isSafeInteger(stats.cupCount)&&stats.cupCount>0){
+   const count=Math.min(stats.cupCount,Math.floor((now-start)/1000)*6+6);
+   await env.DB.prepare(`INSERT INTO goal(id,total,updated_at) VALUES(?1,MIN(720,?2),?3)
+     ON CONFLICT(id) DO UPDATE SET total=MIN(?2,total+CAST((?3-updated_at)*0.006 AS INTEGER)),updated_at=?3
+     WHERE ?2>total AND ?3>updated_at+166`).bind(id,count,now).run();
+ }
+ const r=await env.DB.prepare('SELECT COALESCE(SUM(total),0) total,COALESCE(MAX(CASE WHEN id=?1 THEN total END),0) mine FROM goal WHERE id LIKE ?2').bind(id,key+'%').first();
+ const prizes=[];
+ const end=now<until?start-604800000:start;
+ const last=Math.max(Number(stats.cupPaid)||0,end-12*604800000);
+ if(last<end&&stats.checkCups===true){
+  const rows=await env.DB.prepare(`SELECT substr(id,6,13) AS stamp,SUM(total) AS amount,
+     MAX(CASE WHEN substr(id,20)=?1 THEN total ELSE 0 END) AS mine FROM goal
+     WHERE id>=?2 AND id<?3 GROUP BY stamp HAVING amount>=10000 AND mine>0 ORDER BY stamp`)
+    .bind(String(uid),'cups:'+(last+1)+':','cups:'+(end+1)+':').all();
+  for(const w of rows.results||[])prizes.push({start:Number(w.stamp),mine:w.mine,amount:Math.min(100000,5000+w.mine*50)});
+ }
+ return {...r,start,until,target:10000,prizes,checked:stats.checkCups===true?end:0};
+}

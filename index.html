@@ -1253,12 +1253,12 @@ function orderStock(k, packs, mode){
   const free = mode==='shop' ? Math.min(stockCap(k) - stockQty(k), stockCap(k)*SHOP_SHARE) : stockFree(k);
   packs = Math.min(packs, Math.floor(free / st.pack));
   if(packs < 1) return mode==='shop' ? 'В руках столько не унести или на складе нет места' : 'На складе нет места: всё, что влезет, уже едет';
-  const mul = mode==='shop' ? 2 : mode==='express' ? 1.35 : (packs>=5 ? 0.92 : 1);
-  const price = Math.round(st.price * packs * supplyMul() * mul * (bcOwnerAutoOrdering&&perk('autoorder')?0.95:1));
-  const limit = S.debt.stage>=1 || mode==='shop' ? 0 : 50000;
+  const mul = mode==='shop' ? 2 : (mode==='express'||mode==='instant') ? 1.35 : (packs>=5 ? 0.92 : 1);
+  const price = Math.round(st.price * packs * supplyMul() * (offerKey()===k ? .6 : 1) * mul * (bcOwnerAutoOrdering&&perk('autoorder')?0.95:1));
+  const limit = bcOwnerAutoOrdering || mode==='instant' || S.debt.stage>=1 || mode==='shop' ? 0 : 50000;
   if(S.money - price < -limit) return S.debt.stage>=1 ? 'Поставщики работают только по предоплате, а денег не хватает' : 'Не хватает денег';
-  spend(price,'supply','Закупка: '+st.n+' · '+packs+' уп. ('+(st.pack*packs)+' '+(st.unit||'ед.')+') · '+({shop:'самовывоз',express:'срочная доставка',normal:'обычная доставка'}[mode]||mode));
-  if(mode==='shop'){ const q = st.pack*packs; if(st.perish) S.stock[k].push({q, exp:S.day+st.perish}); else S.stock[k] = (S.stock[k]||0) + q; S.youAwayUntil = Date.now() + 45000; HOOK.struct(); return null; }
+  spend(price,'supply','Закупка: '+st.n+' · '+packs+' уп. ('+(st.pack*packs)+' '+(st.unit||'ед.')+') · '+({instant:'со склада',shop:'самовывоз',express:'срочная доставка',normal:'обычная доставка'}[mode]||mode));
+  if(mode==='shop'||mode==='instant'){ const q = st.pack*packs; if(st.perish) S.stock[k].push({q, exp:S.day+st.perish}); else S.stock[k] = (S.stock[k]||0) + q; if(mode==='shop')S.youAwayUntil = Date.now() + 45000; HOOK.struct(); return null; }
   const eta = mode==='express' ? absNow()+5 : absNow()+60;
   S.orders.push({k, q:st.pack*packs, eta, price});
   return null;
@@ -1290,15 +1290,15 @@ function spoilCheck(){
   }
 }
 function autoOrder(){
-  if(S.restock === false) return;
-  const th = S.restockAt || 0.35;
+  if(!ext34('supply_auto')||S.autoSupply===false||S.ent?.blocked?.includes('supply_auto'))return;
+  const th = 0.2;
   for(const k in STOCK){
     if(k==='matcha' && !isUnlocked('matcha')) continue;
     if(k==='food' && !MENU.some(m=>m.food && isUnlocked(m.id))) continue;
     if(k==='desserts' && !isUnlocked('dessert')) continue;
     if(k==='sandwiches' && !isUnlocked('sandwich')) continue;
     if(k==='pastry' && !isUnlocked('croissant')) continue;
-    if(k==='hoz' && !S.hozAuto) continue;
+    if(k==='hoz')continue;
     if(S.orders.some(o=>o.k===k)) continue;
     const cap = stockCap(k);
     if(bookQty(k) < cap*th){ const packs = Math.floor((cap*0.9 - bookQty(k)) / STOCK[k].pack); if(packs>0) orderStock(k, packs, 'normal'); }
@@ -2413,6 +2413,7 @@ function simulateOffline(realMs){
   const t0 = Date.now() - realMs;
   const capped = Math.min(realMs, offCapH(realMs)*3600*1000); // сейф: 6 часов днём, 9 ночью, 12 с подпиской
   const steps = Math.floor(capped / 60000);
+  const capacityCarry=Object.create(null);
   let eff = sub ? 0.8 : 0.6;
   const before = S.money, guests0 = S.c.guests; let expired = 0;
   HOOK.quiet = true;
@@ -2421,7 +2422,13 @@ function simulateOffline(realMs){
     const gmins = 60000 / REAL_PER_GMIN;
     gAcc += gmins; const whole = Math.floor(gAcc); gAcc -= whole; advanceGameMinutes(whole);
     if(S.isOpen && S.closedUntil <= absNow()){
-      for(const r of S.rooms){ const st = stats(r.id); let n = Math.min(st.lambda + st.lambdaD, st.through) * 60 * eff; let k = Math.floor(n) + (chance(n%1)?1:0);
+      for(const r of S.rooms){ const st = stats(r.id); if(!st.staff.some(x=>!x.isYou&&x.role==='Бариста'&&!x.distract))continue;
+        // Never round up a minute of unattended service. No player taps or owner labour.
+        const crew=st.staff.filter(x=>!x.isYou&&!x.distract);
+        const speed=crew.filter(x=>x.role==='Кассир').reduce((n,x)=>n+staffSpeed(x),0)||.5;
+        const maxOrders=Math.min(st.through,speed/st.orderUnit,st.lambda+st.lambdaD);
+        const n=(capacityCarry[r.id]||0)+Math.max(0,maxOrders)*60*eff;
+        const k=Math.floor(n);capacityCarry[r.id]=n-k;
         const over = Math.max(0, (st.lambda + st.lambdaD) - st.through) * 60 * eff; if(over > 0){ S.c.angry += Math.round(over*0.6); repAdd(-0.0008*over); }
         const dshare = st.lambdaD / Math.max(1e-6, st.lambda + st.lambdaD);
         for(let j=0;j<k;j++){ const res = sellOne(r.id, {delivery: chance(dshare)}); if(res.fail){ S.c.angry++; break; } } }
@@ -3832,15 +3839,15 @@ function callService(id){
 
 /* ---------- автозаказ: видит пустую полку ---------- */
 function autoOrder(){
-  if(S.restock === false) return;
-  const th = S.restockAt || 0.35;
+  if(!ext34('supply_auto')||S.autoSupply===false||S.ent?.blocked?.includes('supply_auto'))return;
+  const th = 0.2;
   for(const k in STOCK){
     if(k==='matcha' && !isUnlocked('matcha')) continue;
     if(k==='food' && !MENU.some(m=>m.food && isUnlocked(m.id))) continue;
     if(k==='desserts' && !isUnlocked('dessert')) continue;
     if(k==='sandwiches' && !isUnlocked('sandwich')) continue;
     if(k==='pastry' && !isUnlocked('croissant')) continue;
-    if(k==='hoz' && !S.hozAuto) continue;
+    if(k==='hoz')continue;
     if(S.orders.some(o=>o.k===k)) continue;
     const cap = stockCap(k), real = stockQty(k);
     const q = (STOCK[k].perish || real < cap*th*0.5) ? real : bookQty(k);
@@ -3931,7 +3938,7 @@ function goldenCheck(f){
 goldenCheck = withIncome('tasks', goldenCheck);
 
 /* ---------- продажа сети: сезонное и купленное переезжает с владельцем ---------- */
-const CARRY_KEYS = ['sz','szHist','inv','badgeList','badgeOn','badgeSlots','badges','szStyles','szPet','szDrink','szBadge','goldMachine','neonSign','szCourier','vip','passSeen','promos','promoStyles','interior','ent','remind','ref','spends','goalCups','goalMs','goalPrize','verSeen'];
+const CARRY_KEYS = ['cupPaid','cupStart','cupCount','cupChecked','weekCups','autoSupply','sz','szHist','inv','badgeList','badgeOn','badgeSlots','badges','szStyles','szPet','szDrink','szBadge','goldMachine','neonSign','szCourier','vip','passSeen','promos','promoStyles','interior','ent','remind','ref','spends','goalCups','goalMs','goalPrize','verSeen'];
 const _sellFr18 = sellFranchise;
 sellFranchise = function(cityId){ const keep = {}; CARRY_KEYS.forEach(k=>{ if(S[k] !== undefined) keep[k] = S[k]; }); const decor = (S.decor && S.decor.items || []).filter(x=>{ const d = decorDef(x.id); return d && d.season; });
   const sh = _sellFr18(cityId); if(!sh) return sh; Object.assign(S, keep); S.decor = {items:decor}; if(S.spends){ delete S.spends.buyout; } S.owned = []; return sh; };
@@ -3939,7 +3946,7 @@ sellFranchise = function(cityId){ const keep = {}; CARRY_KEYS.forEach(k=>{ if(S[
 /* ---------- миллион стаканов: общая цель района ---------- */
 const GOAL = {target:150000,until:Date.parse('2027-01-01T00:00:00+03:00'),ms:[125000,135000,145000]};
 const _sellOne18 = sellOne;
-sellOne = function(roomId, opt){ const res = _sellOne18(roomId, opt); if(res && !res.fail && res.item && res.item.coffee && !REP_OFF && !HOOK.quiet && Date.now() < GOAL.until){ S.goalCups = (S.goalCups||0) + 1; S.goalSent = S.goalSent||0; } return res; };
+sellOne = function(roomId, opt){ const res = _sellOne18(roomId, opt); if(res&&!res.fail&&res.item?.need?.cups&&!REP_OFF&&!HOOK.quiet)countWeekend();if(res && !res.fail && res.item && res.item.coffee && !REP_OFF && !HOOK.quiet && Date.now() < GOAL.until){ S.goalCups = (S.goalCups||0) + 1; S.goalSent = S.goalSent||0; } return res; };
 
 /* ================= Brew Crew — бесконечный сюжет ================= */
 const CHARS = {
@@ -6107,7 +6114,7 @@ function completeOrder(id, g, tapped){
   if(res.fail){ if(slot)slot.guest=null;g._kioskOrder=false; if(res.fail==='empty') shrinkSurprise(); guestLeaves(id, g, res.fail); return; }
   let amt = res.amount;
   if(tapped){ const tip = Math.round(amt*(window.__econ2?0.03:0.05)); income(tip); amt += tip; }
-  flyMoney(g.x, g.y - g.h - 4, amt);
+  coinFeel(tapped,amt);flyMoney(g.x, g.y - g.h - 4, amt);
   sfx('coin');
   if(g.reg){ const rg = S.regs.find(x=>x.id===g.reg); rg.loyal = clamp(rg.loyal + (g.wait < 20 ? 4 : 1) * (S.loyalty ? 1.5 : 1), 0, 100); S.c.regularsMax = Math.max(S.c.regularsMax, rg.loyal); }
   g.item = res.item.n; g.orders = (g.orders||0) + 1;
@@ -6152,8 +6159,9 @@ function flyMoney(lx, ly, amt){
   if(!mEl || !cvR.width || document.hidden) return;
   const sx = cvR.left + (lx-OX)/VW*cvR.width, sy = cvR.top + ly/H*cvR.height;
   const mR = mEl.getBoundingClientRect(); const tx = mR.left + mR.width*0.6, ty = mR.top + mR.height/2;
-  const f = el(`<div class="fly">+${fmt(amt)} ₽</div>`); f.style.left = sx+'px'; f.style.top = sy+'px'; document.body.appendChild(f);
+  const f = el(`<div class="fly bcCashFloat ${amt>=700?'jackpot':''}">${amt>=700?'✦ ':''}+${fmt(amt)} ₽</div>`); f.style.left = sx+'px'; f.style.top = sy+'px'; document.body.appendChild(f);
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(reduce){setTimeout(()=>f.remove(),500);return;}
   const anim = f.animate([
     {transform:'translate(-50%,-50%) scale(.8)', opacity:0},
     {transform:'translate(-50%,-150%) scale(1)', opacity:1, offset:.25},
@@ -6517,7 +6525,7 @@ const SND = {
     noiseHit(.62,'lowpass',270,.9,.025,0,null,[23,105]);
     tone(52,.67,'triangle',.014);
   },
-  coin(){ tone(1320,0.08,'square',0.025); tone(1760,0.16,'square',0.025,0.07); },
+  coin(){tone(1174,.08,'sine',.055);tone(1760,.14,'sine',.042,.055);},
   door(){ tone(1568,0.9,'sine',0.035); tone(2349,0.7,'sine',0.02,0.02); tone(1975,0.6,'sine',0.015,0.12); },
   grinder(){ noiseHit(1.1, 'bandpass', 1900, 2.2, 0.06, 0, null, [11, 350]); tone(118,1.0,'sawtooth',0.012); },
   pump(delay){ if(!AU) return; const t = actx.currentTime + (delay||0); const o = actx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 52; const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260; const g = actx.createGain();
@@ -6571,6 +6579,7 @@ function track(force){
 
 /* ---------- команды из админки ---------- */
 function onTrack(r){
+  if(r?.ok&&r.cups)weekendReport(r.cups);
   if(r?.recoveryRequired&&window.BrewCrewSaves?.active){BrewCrewSaves.requireRecovery(r);return;}
   if(r && r.ok && S && S.flags && S.flags.starPost) S.flags.starPost = false;
   if(!r || !r.ok || !S) return;
@@ -6611,8 +6620,8 @@ function catchUp(){
   const before = {money:S.money, day:S.day, staff:S.staff.length, angry:S.c.angry, reviews:(S.reviews||[]).length, inc:S.c.absurd + Object.keys(S.evLast||{}).length};
   const r = simulateOffline(gap);
   for(const id in RT){ RT[id].guests = []; RT[id].queue = []; RT[id].pickup = []; RT[id].jobs = []; RT[id].seats = RT[id].seats.map(()=>null); }
-  const subHint = ownerSub() ? 0 : Math.max(0, Math.round(r.money>0 ? r.money*(0.8/0.6-1) + (gap>6*3600000 ? r.money*0.45 : 0) : 0));
-  queueModal({kind:'away', mins:r.mins, money:r.money, guests:r.guests, days:S.day-before.day, gone:before.staff - S.staff.length, angry:S.c.angry-before.angry, reviews:Math.max(0,(S.reviews||[]).length-before.reviews), events:r.expired||0, capped: gap > offCapH(gap)*3600*1000, capH: offCapH(gap), lostH: Math.max(0, Math.round((gap-offCapH(gap)*3600000)/3600000)), subHint: subHint > 5000 ? subHint : 0});
+
+  if(r.money>0)queueModal({kind:'shiftIncome',amount:r.money});
   quietModals.splice(0).forEach(m=>queueModal(m));
 }
 
@@ -6788,7 +6797,7 @@ function upgradeSummary(k,L,id){
  const rate={machine:[window.__econ2?7:15,'скорость напитков'],register:[window.__econ2?8:15,'скорость заказов'],menu:[4,'цены'],decor:[4,'гости'],sign:[7,'гости'],clean:[50,'скорость уборки'],storage:[25,'вместимость']}[k];
  if(rate){
   const extra=k==='menu'?{3:'Сырный раф',6:'Банановый латте',10:'Фисташковый раф',15:'Ванильный флэт'}[L]:k==='storage'?{2:'Кокосовое молоко',3:'Сироп «Ваниль»',5:'Безлактозное молоко',6:'Сироп «Лаванда»',8:'Банановое молоко',10:'Сироп «Фундук»',12:'Фисташковое молоко',15:'Сироп «Фисташка»'}[L]:null;
-  return rate[1]+' +'+rate[0]*L+'%'+(extra?' · '+extra:'');
+  return rate[1]+' '+(L>room(id).upg[k]?'+'+(L-1)*rate[0]+'% → ':'')+'+'+rate[0]*L+'%'+(extra?' · '+extra:'');
  }
  if(k==='tables')return UPG.find(u=>u.id===k).eff(L,id).split(' · ' )[0]+(id==='main'?' · терпение +'+L+'%':'');
  if(k==='ware')return wareCap0(L)+' чашек';
@@ -6828,8 +6837,8 @@ function renderUpgrades(p, id){
   UPG.filter(u=>id!=='hall2' || ['tables','decor','clean','safety'].includes(u.id)).forEach(u=>{
     const L = rm.upg[u.id], max = L >= bcUpgradeMax(u,id), c = upCost(u, L, id), capped = !max && L >= bcUpgradeCap(u,id);
 
-    const target=max?L:L+1; const card = el(`<div class="card up"><div><div class="t">${u.n} · ур. ${target}</div><div class="eff">${esc(upgradeSummary(u.id,target,id))}</div></div>
-      <div class="col">${max?'<span class="tag">Максимум</span>':capped?'<span class="tag warn">'+esc(bcUpgradeLock(u,id,L))+'</span>':btnHtml(fmt(c)+' ₽', c, false)+btnHtml('Макс', c, false, 'ghost')}</div></div>`);
+    const target=max?L:L+1; const card = el(`<div class="card up"><div><div class="t">${u.n} · ур. ${max?L:L+' → '+target}</div><div class="eff">${esc(upgradeSummary(u.id,target,id))}</div></div>
+      <div class="col">${max?'<span class="tag">Максимум</span>':capped?'<span class="tag warn">'+esc(bcUpgradeLock(u,id,L))+'</span>':btnHtml('Улучшить за '+fmt(c)+' ₽', c, false)+btnHtml('Макс', c, false, 'ghost')}</div></div>`);
     const bs = card.querySelectorAll('button');
     if(bs[0]) bs[0].onclick = () => buyUpg(u, id, 1);
     if(bs[1]) bs[1].onclick = () => buyUpg(u, id, bcUpgradeMax(u,id));
@@ -7042,6 +7051,63 @@ function renderTeam(p,id){
 }
 
 /* ---------- склад ---------- */
+function cupStart(now=Date.now()){const d=86400000;return Math.floor((now+10800000-2*d)/(7*d))*7*d+2*d-10800000}
+function countWeekend(){
+ const start=cupStart();if(Date.now()>=start+172800000)return;
+ if(S.cupStart!==start){S.cupStart=start;S.cupCount=0}
+ S.cupCount=(S.cupCount||0)+1;
+}
+function weekendReport(w){
+ if(!w||!S)return;
+ S.weekCups=w;if(w.checked)S.cupChecked=w.checked;
+ for(const prize of w.prizes||[]){
+  if(prize.start<=(S.cupPaid||0))continue;
+  invAdd({k:'money',v:prize.amount,t:'Выходные · '+prize.mine+' чашек',d:'',src:'Общая цель'});S.cupPaid=prize.start;
+  save();structDirty=true;
+ }
+}
+function weekendCard(p){
+ const w=S.weekCups;
+ if(!w||Date.now()>=w.until||w.start!==cupStart())return;
+ p.append(el('<div class="card weekCupCard"><div class="t">Выходные · '+fmt(w.total)+' / 10 000 чашек</div>'+bar(Math.min(100,w.total/100),'var(--caramel)')+'<div class="d">Твой вклад · '+fmt(Math.max(w.mine,S.cupStart===w.start?S.cupCount:0))+' чашек. При победе — 5 000 ₽ + 50 ₽ за чашку, до 100 000 ₽. Итог в понедельник.</div></div>'));
+}
+function offerKey(now=Date.now()){
+ const cycle=Math.floor(now/7200000);
+ if(now%7200000>=720000)return '';
+ return ['beans','milk','cups','syrup'][cycle%4];
+}
+function purchaseUnit(k){return unitCost(k)*STOCK[k].pack*(offerKey()===k ? .6 : 1)}
+function quickQuote(){
+ if(!S||!S.isOpen||sheet||modals.length||document.hidden||HOOK.quiet)return;
+ const key=Object.keys(STOCK).filter(k=>stockVisible(k)&&!S.orders.some(o=>o.k===k)&&stockFree(k)>=STOCK[k].pack&&stockQty(k)<stockCap(k)*.12)
+  .sort((a,b)=>stockQty(a)/stockCap(a)-stockQty(b)/stockCap(b))[0];
+ if(key)return {key,cost:Math.round(purchaseUnit(key)*1.35)};
+}
+function supplyButton(){
+ const sc=document.getElementById('scene');if(!sc)return;
+ let b=document.getElementById('quickCrate');const q=quickQuote();
+ if(!q){b?.remove();return}
+ if(!b){b=el('<button id="quickCrate" type="button"></button>');sc.append(b)}
+ const label=STOCK[q.key].n+' · Купить за '+fmt(q.cost)+' ₽';
+ if(b.textContent!==label)b.textContent=label;
+ b.onclick=()=>{
+  const fresh=quickQuote();if(!fresh||fresh.key!==q.key||fresh.cost!==q.cost)return supplyButton();
+  if(S.money<q.cost)return toast('Не хватает денег');
+  const err=orderStock(q.key,1,'instant');if(err)return toast(err);
+  S.flags.ordered=true;save();sfx('buy');renderHud();supplyButton();
+ };
+}
+let lastCoinTap=-Infinity;
+function coinFeel(tapped,value){
+ if(!tapped||document.hidden||HOOK.quiet)return;
+ const now=performance.now();if(now-lastCoinTap<85)return;lastCoinTap=now;
+ try{if(tg?.HapticFeedback&&tg.isVersionAtLeast?.('6.1'))tg.HapticFeedback.impactOccurred('light');else navigator.vibrate?.(9)}catch{}
+ const large=value>=700;
+ if(large&&soundOn&&AU)tone(2093,.13,'sine',.032,.13);
+ if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+ requestAnimationFrame(()=>document.querySelector('#hud2 .h2money')?.animate?.([{transform:'scale(1)'},{transform:large?'scale(1.13)':'scale(1.06)',filter:'brightness(1.24)'},{transform:'scale(1)'}],{duration:270}));
+}
+
 function stockVisible(k){
   if(k==='matcha' && !isUnlocked('matcha')) return false;
   if(k==='food' && !MENU.some(m=>m.food && isUnlocked(m.id))) return false;
@@ -7052,11 +7118,12 @@ function stockVisible(k){
 }
 function renderStock(p, id){
   p.appendChild(el(`<div class="h chalk">Склад</div>`));
-  const rs = el(`<div class="card"><div class="row"><span class="t">Автодозаказ</span><span class="sp"></span><button class="btn ${S.restock!==false?'':'ghost'}">${S.restock!==false?'Включён':'Выключен'}</button></div><div class="d">Когда остаётся меньше ${Math.round((S.restockAt||0.35)*100)}%, поставщик сам довозит до 90% обычной доставкой. Бесплатно, платишь только за товар. Ночью тоже.</div><div class="row wrap">${[0.2,0.35,0.5].map(v=>`<button class="chipbtn" aria-pressed="${(S.restockAt||0.35)===v}" data-v="${v}">порог ${Math.round(v*100)}%</button>`).join('')}</div></div>`);
-  rs.querySelector('.btn').onclick = () => { S.restock = S.restock===false; save(); renderSheet(); };
-  rs.querySelectorAll('.chipbtn').forEach(b=>b.onclick=()=>{ S.restockAt = +b.dataset.v; save(); renderSheet(); });
-  p.appendChild(rs);
-  { const ha = el(`<div class="card"><div class="row wrap"><span class="t">Хозтовары</span><span class="sp"></span>${S.hozAuto?'<span class="tag g">Автозаказ включён</span>':''}</div><div class="d">Тряпки, губки, перчатки, химия, таблетки для посудомойки. Кончатся — мойщица бунтует и посуда стоит. ${S.hozAuto?'Заказываются сами вместе с остальным.':'Автозаказа нет, пока не купишь договор с поставщиком.'}</div>${S.hozAuto?'':'<div class="row">'+btnHtml('Договор на автозаказ: '+fmt(HOZ_AUTO_COST)+' ₽', HOZ_AUTO_COST, S.level < 5)+'</div>'+(S.level<5?'<div class="d">Откроется на 5 уровне</div>':'')}</div>`); const hb = ha.querySelector('button'); if(hb) hb.onclick = () => { if(S.level < 5 || S.money < HOZ_AUTO_COST) return; spend(HOZ_AUTO_COST, 'invest', 'Договор на автозаказ хозтоваров'); S.hozAuto = true; toast('Хозы теперь возят сами. Мойщица сменила гнев на подозрительность'); sfx('buy'); save(); renderPanel(); }; p.appendChild(ha); }
+  if(ext34('supply_auto')){
+   const b=el('<button class="btn ghost">Автозакупка продуктов · '+(S.autoSupply===false?'Выкл':'Вкл')+'</button>');
+   b.onclick=()=>{S.autoSupply=S.autoSupply===false;save();renderSheet()};p.append(b);
+  }
+  const offer=offerKey();p.dataset.offer=offer;
+  if(offer)p.append(el('<div class="card"><b>'+esc(STOCK[offer].n)+' · −40%</b> <span id="dealClock"></span></div>'));
   const svc = el(`<div class="card"><div class="t">Службы</div><div class="svc"></div></div>`);
   SERVICES.forEach(sv=>{ const b = el(`<button class="opt"><b>${sv.n}</b> · ${fmt(sv.cost)} ₽<br><span class="d">${esc(sv.d)}${sv.id==='pest' && S.flags.pestUntil > S.day ? ' Действует ещё '+(S.flags.pestUntil-S.day)+' дн.':''}</span></button>`); b.onclick = () => { const r = callService(sv.id); toast(r); if(r && !r.startsWith('Не')) sfx('buy'); save(); renderSheet(); }; svc.querySelector('.svc').appendChild(b); });
   p.appendChild(svc);
@@ -7072,7 +7139,7 @@ function renderStock(p, id){
     if(!stockVisible(k)) return;
     const st = STOCK[k], q = bookQty(k), cap = stockCap(k);
     const pend = S.orders.filter(o=>o.k===k);
-    const unit = st.price*supplyMul();
+    const unit = purchaseUnit(k),quoted=offerKey();
     const full = packsToFull(k), shopMax = Math.floor(Math.min(cap - q, cap*SHOP_SHARE) / st.pack);
     const eta = pend.length ? Math.max(0, Math.min(...pend.map(o=>o.eta)) - absNow()) : 0;
     const card = el(`<div class="card"><div class="row"><span class="t">${st.n}</span><span class="sp"></span><span class="tag num ${low.includes(k)?'warn':''}">${st.show(q)} из ${st.show(cap)}</span></div>
@@ -7080,7 +7147,7 @@ function renderStock(p, id){
       <div class="d">Упаковка ${st.packN}: ${fmt(unit)} ₽${st.perish?' · хранится '+st.perish+' дн.':''}${pend.length?' · в пути '+st.show(pend.reduce((a,o)=>a+o.q,0))+', будет через '+eta+' игр. мин':''}</div>
       <div class="row wrap"></div></div>`);
     const row = card.querySelector('.row.wrap');
-    const go = (n, mode, label) => { const err = orderStock(k, n, mode); if(err) toast(err); else { S.flags.ordered = true; toast(label); sfx('buy'); } save(); structDirty = true; renderPanel(); renderHud(); };
+    const go = (n, mode, label) => { if(quoted!==offerKey()||Math.abs(unit-purchaseUnit(k))>.001){renderSheet();return;}const err = orderStock(k, n, mode); if(err) toast(err); else { S.flags.ordered = true; toast(label); sfx('buy'); } save(); structDirty = true; renderPanel(); renderHud(); };
     const add = (txt, cost, dis, fn, cls) => { const b = el(btnHtml(txt, cost, dis, cls)); b.onclick = fn; row.appendChild(b); };
     if(full >= 1){ add(`До полного: ${full} уп. · ${fmt(unit*full*(full>=5?0.92:1))} ₽`, unit*full*(full>=5?0.92:1), false, ()=>go(full, 'normal', 'Поставщик привезёт через игровой час'));
       add(`Срочно 1 уп. · ${fmt(unit*1.35)} ₽`, unit*1.35, false, ()=>go(1, 'express', 'Срочная доставка через 5 игровых минут'), 'ghost'); }
@@ -7151,10 +7218,10 @@ function renderFin(p){
 function renderEvents(p){
   const events=el('<section class="bc-task-events" aria-label="События"></section>');
   events.appendChild(el(`<div class="h chalk">События</div>`));
-  S.incidents.slice().sort((a,b)=>b.at-a.at||b.uid-a.uid).forEach(inc=>{
+  S.incidents.slice().sort((a,b)=>a.at-b.at||a.uid-b.uid).forEach(inc=>{
     const d = evDef(inc); if(!d) return; const left = Math.max(0, 20 - (Date.now()-inc.at)/60000);
     const tag = {absurd:'Абсурд', inspect:'Проверка', staff:'Команда', break:'Поломка', money:'Деньги'}[d.cat] || 'Событие';
-    const card = el(`<button class="card sticker s${inc.uid%4} ${left<5?'hot':''}" style="text-align:left"><div class="row"><span class="tag">${tag}</span><span class="t">${esc(fillText(d.t, inc))}</span><span class="sp"></span><span class="tag num">${Math.ceil(left)} мин</span></div><div class="d">${esc(fillText(d.x, inc))}</div></button>`);
+    const card = el(`<button class="card event-choice ${left<5?'hot':''}" style="text-align:left"><div class="row"><span class="tag">${tag}</span><span class="t">${esc(fillText(d.t, inc))}</span><span class="sp"></span><span class="tag num">${Math.ceil(left)} мин</span></div><div class="d">${esc(fillText(d.x, inc))}</div></button>`);
     card.onclick = () => queueModal({kind:'inc', uid:inc.uid}, true);
     events.appendChild(card);
   });
@@ -7614,9 +7681,9 @@ function migrate(){
   S.supplier = S.supplier || 'normal'; S.tips = S.tips || {jar:0, since:S.day};
   S.kitchen = S.kitchen || {tier:0, build:null};
   S.reviews = S.reviews || []; S.evLast = S.evLast || {};
-  if(S.restock===undefined) S.restock = true; S.restockAt = S.restockAt || 0.35;
+  S.restock=false;S.hozAuto=false;S.autoOrder=false; S.restockAt = S.restockAt || 0.35;
   for(const k in STOCK) if(STOCK[k].perish && !Array.isArray(S.stock[k])) S.stock[k] = [];
-  if(S.autoOrder) S.restock = true;
+  S.restock=false;
 }
 try{ if(tg && tg.isVersionAtLeast && tg.isVersionAtLeast('8.0') && tg.requestFullscreen && !tg.isFullscreen && /Android|iPhone|iPad/i.test(navigator.userAgent)) tg.requestFullscreen(); }catch(e){}
 function applySafe(){ if(!tg) return; const s = tg.safeAreaInset || {}, c = tg.contentSafeAreaInset || {}; const r = document.documentElement.style;
@@ -8579,7 +8646,7 @@ showModal = function(){
   const m = modals[0]; if(!MODAL15[m.kind]) return _showModal14();
   const veil = el(`<div class="veil"><div class="modal" role="dialog" aria-modal="true"></div></div>`); const box = veil.firstChild;
   const btn = (label, fn, cls) => { const b = el(`<button class="btn ${cls||''}">${esc(label)}</button>`); b.onclick = fn; return b; };
-  if(m.kind !== 'carpet'&&m.kind!=='mk') veil.addEventListener('click', e => { if(e.target===veil) closeModal(); });
+  if(m.kind !== 'carpet'&&m.kind!=='mk'&&m.kind!=='shiftIncome') veil.addEventListener('click', e => { if(e.target===veil) closeModal(); });
   MODAL15[m.kind](box, m, btn);
   root.appendChild(veil); refreshAfford();
 };
@@ -8708,12 +8775,13 @@ function track(force){
   if(window.BrewCrewSaves?.active&&!BrewCrewSaves.canWrite())return;
   if(!S || !tg || !tg.initData) return;
   const z = szState();
-  const body = JSON.stringify({initData: tg.initData, stats:{resetConfirmed:window.BrewCrewSaves?.authorizedReset()===true,view:(typeof viewSnap34==='function' ? viewSnap34(force) : undefined), cafe:S.name, city:S.city, level:S.level, money:Math.max(0,S.money), earned:S.c.earnedRun||0, rooms:S.rooms.length, franchises:S.franchises, bankrupt:S.bankrupts, dt: force?0:120, start:trackStart, ref:S.ref||startParam()||undefined, tw:tourWeek(), star:(S.flags && S.flags.starPost) || undefined, trophy:(S.flags && S.flags.trophy) || undefined, tp:Math.round(((S.tour&&S.tour.week===tourWeek())?S.tour.profit:0) + opProfit(S.fin.today)), best:Math.round(S.c.maxDayRev||0), sz:z.id, sp:Math.round(Math.max(0, z.sp - (z.rbase||0))), bd:(S.szBadge===z.id && passOwned()) ? 1 : 0, bdn:(typeof badgeCur==='function' && badgeCur()) ? badgeCur().n.slice(0,40) : undefined, gc:Math.round(S.goalCups||0), rude:(S.rudeQ&&S.rudeQ.length)?(S.rudeSent=S.rudeQ.length,S.rudeQ.slice(0,3)):undefined, bs:(S.boss && S.boss.done) ? {w:S.boss.w, id:S.boss.id, pass:S.boss.pass, res:S.boss.res} : undefined, sold:(S.c.soldAt && Date.now()-S.c.soldAt < 86400000 ? S.c.soldAt : 0), snap:{fr:frameOwnedId(), mi:(S.mich34||{}).stars || 0, rep:+S.rep.toFixed(2), staff:S.staff.filter(x=>!x.isYou).length, kitchen:(S.kitchen||{}).tier||0, machine:room('main').upg.machine, decor:room('main').upg.decor, delivery:!!(S.delivery&&S.delivery.on)}}});
+  const body = JSON.stringify({initData: tg.initData, stats:{resetConfirmed:window.BrewCrewSaves?.authorizedReset()===true,view:(typeof viewSnap34==='function' ? viewSnap34(force) : undefined), cafe:S.name, city:S.city, level:S.level, money:Math.max(0,S.money), earned:S.c.earnedRun||0, rooms:S.rooms.length, franchises:S.franchises, bankrupt:S.bankrupts, dt: force?0:120, start:trackStart, ref:S.ref||startParam()||undefined, tw:tourWeek(), star:(S.flags && S.flags.starPost) || undefined, trophy:(S.flags && S.flags.trophy) || undefined, tp:Math.round(((S.tour&&S.tour.week===tourWeek())?S.tour.profit:0) + opProfit(S.fin.today)), best:Math.round(S.c.maxDayRev||0), sz:z.id, sp:Math.round(Math.max(0, z.sp - (z.rbase||0))), bd:(S.szBadge===z.id && passOwned()) ? 1 : 0, bdn:(typeof badgeCur==='function' && badgeCur()) ? badgeCur().n.slice(0,40) : undefined, cupStart:S.cupStart,cupCount:S.cupCount,cupPaid:S.cupPaid,checkCups:!S.cupChecked||S.cupChecked<(Date.now()>=cupStart()+172800000?cupStart():cupStart()-604800000),gc:Math.round(S.goalCups||0), rude:(S.rudeQ&&S.rudeQ.length)?(S.rudeSent=S.rudeQ.length,S.rudeQ.slice(0,3)):undefined, bs:(S.boss && S.boss.done) ? {w:S.boss.w, id:S.boss.id, pass:S.boss.pass, res:S.boss.res} : undefined, sold:(S.c.soldAt && Date.now()-S.c.soldAt < 86400000 ? S.c.soldAt : 0), snap:{fr:frameOwnedId(), mi:(S.mich34||{}).stars || 0, rep:+S.rep.toFixed(2), staff:S.staff.filter(x=>!x.isYou).length, kitchen:(S.kitchen||{}).tier||0, machine:room('main').upg.machine, decor:room('main').upg.decor, delivery:!!(S.delivery&&S.delivery.on)}}});
   trackStart = false;
   try{ if(force && navigator.sendBeacon) navigator.sendBeacon('/api/track', new Blob([body], {type:'application/json'})); else fetch('/api/track', {method:'POST', headers:{'content-type':'application/json'}, body, keepalive:true}).then(r=>r.json()).then(onTrack).catch(()=>{}); }catch(e){}
 }
 const ADMIN_LEG = ['Возврат НДС, о котором ты забыл','Зачисление от инвестора','Наследство двоюродной тёти','Перевод от шейхов: «на развитие кофе»','Компенсация от поставщика за кислое молоко'];
 function onTrack(r){
+  if(r?.ok&&r.cups)weekendReport(r.cups);
   if(r?.recoveryRequired&&window.BrewCrewSaves?.active){BrewCrewSaves.requireRecovery(r);return;}
   if(r && r.ok && S && S.flags && S.flags.starPost) S.flags.starPost = false;
   if(r && r.ok && S && S.flags && S.flags.trophy) S.flags.trophy = false;
@@ -9229,7 +9297,7 @@ function goalCard(){}
 
 
 const _renderTasks18 = renderTasks;
-renderTasks = function(p){ try{ p.appendChild(goalCard()); }catch(e){ console.error(e); } _renderTasks18(p); };
+renderTasks = function(p){ try{ weekendCard(p);if(Date.now()<GOAL.until&&!S.goalPrize)p.appendChild(goalCard()); }catch(e){ console.error(e); } _renderTasks18(p); };
 
 /* ---------- обновление: коротко в игре, подробнее в канале ---------- */
 MODAL15.ver = (box, m, btn) => { const v = m.v;
@@ -10646,7 +10714,7 @@ renderSettings = function(p){ _renderSettings27.apply(this, arguments); try{
 /* ---------- магазин: обычная шторка, как Улучшения ---------- */
 const SHOP29_TABS = [['frames','Рамки'],['pass','Пропуск'],['styles','Стили зала'],['atm','Атмосфера'],['vip','Флагман'],['money','Деньги'],['more','Разное']];
 let SHOP29_TAB = 'frames';
-const GIFTABLE29 = id => !(window.bcStoreCurrency&&window.bcStoreCurrency(id)==='GAME') && !/^(sub_owner|rename|flagship|weekend|starter|pass_boost15)$/.test(id);
+const GIFTABLE29 = id => !(window.bcStoreCurrency&&window.bcStoreCurrency(id)==='GAME') && !/^(supply_auto|sub_owner|rename|flagship|weekend|starter|pass_boost15)$/.test(id);
 function shop29Items(){ const sub = ownerSub();
   return {
     frames:{d:'Анимированная рамка навсегда: вывеска над меню, рейтинг сезона. Надеть другую можно в Настройках.', list: FRAME_SHOP.map(k=>({id:'frame_'+k, n:SIGN_FRAMES[k].n, d:(FRAME29_D[k]||''), stars:1000, owned:frameOwned(k), prev:'frame', k}))},
@@ -10655,7 +10723,6 @@ function shop29Items(){ const sub = ownerSub();
       ...seasonBoostCards()]},
     styles:{d:'Свой вид основного зала с бонусом. Включается в Настройках, купленный остаётся навсегда.', list:['int_soviet','int_loft','int_scandi','int_neon'].map(k=>({id:k, n:INTERIORS[k].n, d:(INTERIOR_FX[k]||{}).d||'', stars:{int_soviet:50,int_loft:75,int_scandi:100,int_neon:150}[k], owned:hasInterior(k), prev:'style', k}))},
     atm:{d:'Покупается один раз и остаётся навсегда. Включается и переключается в Настройках.', list:[
-      {id:'uniform', n:'Форма персонала', d:'Три стиля для всей команды: классика, джинса и бордо.', stars:100, owned:ext34('uniform'), prev:'uniform'},
       {id:'music', n:'Музыка в зале', d:'Джаз, лоу-фай или русский рок. Гости подпевают и спорят о музыке.', stars:75, owned:ext34('music'), prev:'music'}]},
     vip:{d:'Самая большая покупка в игре. Её видят все: в рейтинге, в гостях у тебя и даже в чужих кофейнях.', list:[
       {id:'flagship', n:'Флагман района', d:'Золотая анимированная вывеска «Флагман», золотое имя в рейтингах, легендарный сотрудник с твоим именем, гости других кофеен рассказывают о тебе. Навсегда.', stars:5000, owned:ext34('flagship'), prev:'flag'}]},
@@ -10664,7 +10731,8 @@ function shop29Items(){ const sub = ownerSub();
       {id:'cash_m', n:'Мама дала в долг без процентов', d:'Около трёх дней выручки, сейчас +'+fmt(cashPack(3))+' ₽ без налога и сутки гостей +20%', stars:60, prev:'cash', k:'3 дня'},
       {id:'cash_l', n:'Чемодан из девяностых', d:'Около восьми дней выручки, сейчас +'+fmt(cashPack(8))+' ₽ без налога и сутки гостей +20%', stars:150, prev:'cash', k:'8 дней'},
       {id:'cash_xl', n:'Спонсор из Дубая', d:'Около двадцати дней выручки, сейчас +'+fmt(cashPack(20))+' ₽ без налога и сутки гостей +20%', stars:350, prev:'cash', k:'20 дней'}]},
-    more:{d:'Подписка и смена названия.', list:[
+    more:{d:'Услуги кофейни', list:[
+      {id:'supply_auto',n:'Автозакупка',d:'Осталось меньше 20% — продукты заказываются за ₽. Без хозтоваров. Навсегда.',stars:249,owned:ext34('supply_auto'),prev:'money'},
       {id:'sub_owner', n:'Подписка «Владелец»', d: sub ? 'Активна до '+new Date(S.ent.sub).toLocaleDateString('ru-RU') : 'Сейф без тебя копит выручку 10 часов вместо 6, доход без тебя 80%. 30 дней.', stars:150, owned:!!sub, prev:'sub'},
       {id:'rename', n:'Новое название кофейни', d: renamesLeft() ? 'Куплено смен: '+renamesLeft()+'. Сменить можно в Настройках.' : 'Одна смена названия. Новое название должно быть свободным.', stars:50, prev:'rename'}]}
   }; }
@@ -10673,7 +10741,8 @@ function shop29Prev(it){
   if(it.prev === 'frame') return `<div class="sp29 frame"><div class="trow fr fr-${it.k}"><b>1</b><span>«${esc(S.name)}»</span><i>★</i></div></div>`;
   if(it.prev === 'style'){ const t = INTERIORS[it.k].theme; return `<div class="sp29" style="background:linear-gradient(${t.wall} 0 55%, ${t.trim} 55% 60%, ${t.fa} 60% 80%, ${t.fb} 80%)"><i style="position:absolute;left:12%;right:12%;bottom:18%;height:22%;background:${t.counter};border-top:3px solid ${t.ctop}"></i></div>`; }
   if(it.prev === 'pass' || it.prev === 'pass15') return `<div class="sp29 dark"><b>${it.prev==='pass15'?'+15':'★'}</b><span>сезон</span></div>`;
-  if(it.prev === 'sub') return `<div class="sp29 dark"><b>24 ч</b><span>без тебя</span></div>`;
+  if(it.id==='supply_auto')return '<div class="sp29 dark"><b>20%</b><span>запас</span></div>';
+  if(it.prev === 'sub') return `<div class="sp29 dark"><b>12 ч</b><span>без тебя</span></div>`;
   if(it.prev === 'uniform') return `<div class="sp29 dark"><b style="font-size:14px"><i style="display:inline-block;width:9px;height:14px;background:#f4f1ea;margin-right:2px"></i><i style="display:inline-block;width:9px;height:14px;background:#3b5a86;margin-right:2px"></i><i style="display:inline-block;width:9px;height:14px;background:#7a1f2b"></i></b><span>форма</span></div>`;
   if(it.prev === 'music') return `<div class="sp29 dark"><b style="font-size:18px">♪</b><span>музыка</span></div>`;
   if(it.prev === 'flag') return `<div class="sp29 frame"><div class="trow fr fr-flag"><b>1</b><span>«${esc(S.name)}»</span><i>★</i></div></div>`;
@@ -11677,9 +11746,6 @@ renderUpgrades = function(p, id){ _renderUpgrades935.apply(this, arguments); try
 
 /* Склад: хозтовары один раз — отдельная карточка остаётся только как договор на автозаказ */
 const _renderStock935 = renderStock;
-renderStock = function(p, id){ _renderStock935.apply(this, arguments); try{ const c = [...p.querySelectorAll('.card')].find(x => { const t = x.querySelector('.t'); return t && t.textContent.trim() === 'Хозтовары' && x.querySelector('.d') && /губки/.test(x.textContent) && /автозаказ/i.test(x.textContent); });
-  if(!c) return; if(S.hozAuto) c.remove(); else { c.querySelector('.t').textContent = 'Договор на автозаказ хозтоваров'; } }catch(e){} };
-
 /* «Ты за стойкой» — только первые 3 дня или когда собралась очередь */
 function standPill935(){ const pe = $('#pills'); if(!pe) return; const show = S.day <= 3 || ((rt('main').queue || []).length >= 3);
   pe.querySelectorAll('.pill.warn').forEach(x => { if(x.textContent.trim() === 'Ты за стойкой') x.style.display = show ? '' : 'none'; }); }
@@ -11861,11 +11927,8 @@ toast = function(msg){ try{ const k = String(msg), now = Date.now(); if(TOAST937
 /* ---------- склад: при включённом автодозаказе ручные кнопки свёрнуты ---------- */
 let stockManual937 = false;
 const _renderStock937 = renderStock;
-renderStock = function(p, id){ _renderStock937.apply(this, arguments); try{ if(S.restock === false && !S.autoOrder) return;
-  const rows = [...p.querySelectorAll('.card')].filter(c => c.querySelector('.tag.num') && c.querySelector('.row.wrap button') && /Упаковка/.test(c.textContent));
-  if(!rows.length) return; rows.forEach(c => { const w = c.querySelector('.row.wrap'); if(w) w.style.display = stockManual937 ? '' : 'none'; });
-  const b = el(`<div class="row"><button class="btn ghost">${stockManual937 ? 'Скрыть ручной заказ' : 'Заказать вручную'}</button><span class="d" style="margin-left:8px">Автодозаказ включён — склад пополняется сам</span></div>`);
-  b.querySelector('button').onclick = () => { stockManual937 = !stockManual937; sfx('tap'); renderSheet(); }; rows[0].before(b); }catch(e){} };
+// manual orders remain visible
+
 
 /* ===== 9.3.3 (13.11): набор новичка, выходные чаевые, пропуск с замками, приглашение после смены ===== */
 
@@ -12501,7 +12564,7 @@ function winGeom(){
   return {k:k, ox:WRECT.x+op[0]*sx, oy:WRECT.y+op[1]*sy, ow:op[2]*sx, oh:op[3]*sy};
 }
 window.W26Window=winGeom;
-function sky(){ var w=(S&&S.weather)||'clear';
+function sky(){ var w=[11,0,1].includes(new Date().getMonth())?'snow':(S&&S.weather)||'clear';
   if(w==='rain') return ['#8d9aa4','#b9c3c9'];
   if(w==='snow') return ['#c3ced8','#eaf0f5'];
   return ['#a6d8f0','#dcf0fa']; }
@@ -12527,11 +12590,11 @@ function street(now){
       blit(CA,nm,Math.floor(now*2.4+k),px,py,24,k%2===1,0.95);
       ctx.fillStyle='rgba(235,235,235,.55)'; for(var i=0;i<3;i++){ var tt=(now*0.5+i*0.33)%1; ctx.beginPath(); ctx.arc(px+5+Math.sin(now*2+i)*1.5, py-18-tt*10, 1+tt*1.6, 0, 6.3); ctx.fill(); } });
   }catch(e){}
-  var w=(S&&S.weather)||'clear';
+  var w=[11,0,1].includes(new Date().getMonth())?'snow':(S&&S.weather)||'clear';
   if(w==='rain'){ ctx.strokeStyle='rgba(235,245,255,.7)'; ctx.lineWidth=0.7; ctx.beginPath();
     for(var r=0;r<12;r++){ var rx=OX+((r*17+now*150)%OW), ry=OY+((r*23+now*260)%OH); ctx.moveTo(rx,ry); ctx.lineTo(rx-1.5,ry+4); } ctx.stroke(); }
   if(w==='snow'){ ctx.fillStyle='#fff';
-    for(var s2=0;s2<10;s2++){ var sx=OX+((s2*15+now*8)%OW), sy=OY+((s2*21+now*22)%OH); ctx.fillRect(sx,sy,1.4,1.4); } }
+    for(var s2=0;s2<24;s2++){ var sx=OX+((s2*15+now*8)%OW), sy=OY+((s2*21+now*22)%OH); ctx.fillRect(sx,sy,1.4,1.4); } }
   ctx.restore();
   put(G.k, WRECT.x, WRECT.y, WRECT.w, WRECT.h);
 }
@@ -13511,7 +13574,7 @@ SKIN_DEF={
  room:[['std','Обычный зал',0],['wide','Расширение вправо',250000],['deep','Расширение вниз',600000]],
  uni:[['std','Базовая',0],['green','Зелёная',9800],['wine','Бордовая',9800],['navy','Синяя',9800],['mustard','Горчичная',9800],['pink','Розовая',9800],['purple','Фиолетовая',9800],['white','Светлая',12400]]
 };
-SKIN_CAT=[['style','Стиль зала'],['floor','Пол'],['wall','Стены'],['win','Окно'],['table','Столы'],['chair','Стулья'],['bstool','Барные стулья'],['bar','Стойка'],['mach','Кофемашина'],['grind','Кофемолка'],['art','Картины'],['decor','Декор'],['lamp','Свет'],['sign','Вывеска'],['font','Шрифт вывески'],['uni','Форма команды'],['room','Расширение']];
+SKIN_CAT=[['style','Стиль зала'],['floor','Пол'],['wall','Стены'],['win','Окно'],['table','Столы'],['chair','Стулья'],['bstool','Барные стулья'],['bar','Стойка'],['mach','Кофемашина'],['grind','Кофемолка'],['art','Картины'],['decor','Декор'],['lamp','Свет'],['sign','Вывеска'],['font','Шрифт вывески'],['room','Расширение']];
 function allCats(){ var a=SKIN_CAT.slice(); try{ SHOP29_TABS.forEach(function(t){ if(t[0]!=='styles'&&t[0]!=='decor') a.push(['p:'+t[0],t[1]]); }); }catch(e){} return a; }
 var MULTI={art:1,decor:1};
 Object.assign(WALLC,{white:['#fbf9f4','#f1ede4','#d9d2c2'],pink:['#f6dde0','#eccbd0','#c99aa2'],blue:['#dce8f2','#c9d9e8','#8fa9c2'],mustard:['#ecc86a','#dfb650','#9a7422'],olive:['#c9cfa8','#b7be92','#7d8558'],
@@ -13770,11 +13833,22 @@ function tryOn(cat,id,nm,price){ if(cat==='kassa'&&id==='second'&&!expanded()){t
   bar.querySelector('.u9b0').onclick=function(){ done(false); }; bar.querySelector('.u9b1').onclick=function(){ done(true); };
   (document.getElementById('scene')||document.body).appendChild(bar); }
 /* --- фото кофейни --- */
-function cafePhoto(){ try{ var c=document.createElement('canvas'), pad=Math.round(cv.width*0.035), fh=Math.round(cv.width*0.12); c.width=cv.width+pad*2; c.height=cv.height+pad+fh; var g=c.getContext('2d');
-    g.fillStyle='#f7ecda'; g.fillRect(0,0,c.width,c.height); g.drawImage(cv,pad,pad);
-    g.fillStyle='#4a2c1c'; g.textBaseline='middle'; g.font='800 '+Math.round(fh*0.36)+'px "Golos Text",sans-serif'; g.fillText(S.name||'Brew Crew',pad,cv.height+pad+fh*0.42);
-    g.font='600 '+Math.round(fh*0.2)+'px "Golos Text",sans-serif'; g.fillStyle='#9b876c'; g.fillText('день '+S.day+' · рейтинг '+(S.rep||0).toFixed(1).replace('.',','),pad,cv.height+pad+fh*0.76);
-    g.textAlign='right'; g.fillStyle='#d68c3e'; g.font='800 '+Math.round(fh*0.26)+'px "Golos Text",sans-serif'; g.fillText('Brew Crew',c.width-pad,cv.height+pad+fh*0.5);
+function cafePhoto(){try{
+ const c=document.createElement('canvas');c.width=1080;c.height=1920;
+ const g=c.getContext('2d'),grad=g.createLinearGradient(0,0,0,c.height);
+ grad.addColorStop(0,'#301b14');grad.addColorStop(1,'#674127');g.fillStyle=grad;g.fillRect(0,0,1080,1920);
+ function text(t,y,size,color='#ffedcd',limit=932){g.fillStyle=color;g.textAlign='center';g.font='800 '+size+'px "Golos Text",sans-serif';g.fillText(t,540,y,limit)}
+ function panel(x,y,w,h,r,color){g.beginPath();g.roundRect(x,y,w,h,r);g.fillStyle=color;g.fill()}
+ text('B R E W   C R E W',114,34,'#edbb75');text(S.name||'Моя кофейня',209,76);
+ text('День '+S.day+'   ·   Рейтинг '+Number(S.rep||0).toFixed(1).replace('.',',')+' / 5',276,34,'#ffd397');
+ const scale=Math.min(942/cv.width,1190/cv.height),w=cv.width*scale,h=cv.height*scale,x=(1080-w)/2,y=915-h/2;
+ panel(x-9,y-9,w+18,h+18,38,'#f3c688');g.save();panel(x,y,w,h,30,'#563721');g.clip();g.imageSmoothingEnabled=false;g.drawImage(cv,x,y,w,h);g.restore();
+ const crew=S.staff.filter(s=>!s.isYou),badges=S.badgeList||[];
+ panel(60,1540,960,230,36,'#ffefd2');
+ text('Команда · '+crew.length+'     /     Значки · '+badges.length,1610,43,'#422619');
+ text(crew.slice(0,4).map(s=>s.name).join('   ·   ')||'Первая смена',1670,33,'#63442c',870);
+ text('Продано за игру · '+fmt(S.c.sold||0)+' заказов',1730,34,'#875123');
+ text('Моя кофейня в BREW CREW',1848,32);
     var url=c.toDataURL('image/png'); try{ sfx('level'); }catch(e){}
     var ov=el('<div class="u9ph"><div class="u9pc"><img src="'+url+'"><div class="u9pt">Зажми картинку, чтобы сохранить</div><div class="u9pb"><button class="btn alt u9x">Закрыть</button><button class="btn u9s">Поделиться</button></div></div></div>');
     ov.querySelector('.u9x').onclick=function(){ ov.remove(); }; ov.onclick=function(e){ if(e.target===ov) ov.remove(); };
@@ -13784,11 +13858,51 @@ function cafePhoto(){ try{ var c=document.createElement('canvas'), pad=Math.roun
 /* --- значки на сцене: дела и фото --- */
 var ICT='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4h6v3H9zM9 12l2 2 4-4M9 17h6"/></svg>';
 var ICP='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+function shiftGoals(){
+ const rows=[];
+ function add(tab,icon,label,value,ratio){
+  rows.push('<button type="button" data-shift="'+tab+'" aria-label="'+esc(label+' '+value)+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+icon+'"/></svg><span>'+esc(label)+'</span><b>'+esc(String(value))+'</b><i style="width:'+Math.min(100,Math.max(0,ratio*100))+'%"></i></button>');
+ }
+ if(!seasonClosed()){
+  const z=S.sz?.id===sezId()?S.sz:{sp:0},level=szTier(z);
+  add('season','M12 2v20M3 7l18 10M3 17 21 7M9 4l3 3 3-3M9 20l3-3 3 3','Пропуск','ур. '+level,level===SZ_TIERS?1:(z.sp%SZ_TIER)/SZ_TIER);
+ }
+ const total=GOAL_SNAP.total||0;
+ if(!S.goalPrize&&Date.now()<GOAL.until&&total<GOAL.target){
+  const mine=S.goalId==='m2'?S.goalCups||0:0,all=mine>=300,n=all?total:mine,target=all?GOAL.target:mine<150?150:300;
+  add('cups','M3 5h14v9a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6ZM17 7h2a3 3 0 0 1 0 6h-2',all?'Район':'Чашки',all?Math.floor(n/1000)+' / 150 тыс.':n+' / '+target,n/target);
+ }
+ const w=S.weekCups;
+ if(rows.length<2&&w&&Date.now()<w.until&&w.total<w.target)add('cups','M3 5h14v9a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6ZM17 7h2a3 3 0 0 1 0 6h-2','Выходные',w.total+'/10 000',w.total/10000);
+ const tasks=(S.tasks||[]).filter(t=>!t.failed);
+ for(const t of tasks.filter(t=>!t.done)){
+  if(rows.length>=2)break;
+  const n=Math.floor(t.prog||0);
+  add('tasks','M3 12l6 6L21 5',t.label||'Задание',n+'/'+t.goal,n/Math.max(1,t.goal));
+ }
+ if(rows.length<2&&tasks.length&&tasks.every(t=>t.done))add('tasks','M3 12l6 6L21 5','Дела','✓ '+tasks.length,1);
+ return '<div class="shiftGoals">'+rows.join('')+'</div>';
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest?.('#hud2 [data-shift]');if(!b||!S)return;
+ const k=b.dataset.shift;openSheet('hall',k==='season'?'season':'tasks');
+ if(k!=='season')requestAnimationFrame(()=>document.querySelector(k==='cups'?'#panel .goal, #panel .weekCupCard':'#panel .task-card:not(.done):not(.fail)')?.scrollIntoView({block:'nearest'}));
+});
+let eventNudgeAt=0;
+function nudgeEvents(button){
+ const now=Date.now();
+ if(!S||!button||sheet||modals.length||document.hidden||now<eventNudgeAt)return;
+ if(S.incidents.filter(i=>evDef(i)&&now-i.at>=120000).length<2)return;
+ eventNudgeAt=now+45000;
+ if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+ button.animate?.([0,-7,6,-5,4,-2,0].map(a=>({transform:'rotate('+a+'deg)'})),{duration:480,easing:'ease-in-out'});
+}
+
 function sceneTools(){ var sc=document.getElementById('scene'); if(!sc) return; var t=document.getElementById('u9tools');
   if(!t){ t=el('<div id="u9tools"><button class="u9t" id="u9task">'+ICT+'<i hidden></i></button><button class="u9t" id="u9cam">'+ICP+'</button></div>'); sc.appendChild(t);
-    t.querySelector('#u9task').onclick=function(){ try{ sfx('tap'); }catch(e){} openSheet('hall','tasks'); };
+    t.querySelector('#u9task').onclick=function(){ eventNudgeAt=Date.now()+90000; try{ sfx('tap'); }catch(e){} openSheet('hall','tasks'); };
     t.querySelector('#u9cam').onclick=function(){ cafePhoto(); }; }
-  var n=0; try{ n=(S.incidents||[]).length; }catch(e){} var b=t.querySelector('#u9task i'); if(n){ b.hidden=false; if(b.textContent!==String(n)) b.textContent=n; } else b.hidden=true; }
+  var n=0; try{ n=(S.incidents||[]).length; }catch(e){} nudgeEvents(t.querySelector('#u9task'));var b=t.querySelector('#u9task i'); if(n){ b.hidden=false; if(b.textContent!==String(n)) b.textContent=n; } else b.hidden=true; }
 setInterval(sceneTools,500);
 /* --- листы: в «Магазине» и «Команде» нет чужих вкладок; старый магазин из настроек переехал сюда --- */
 try{ openShop=function(tab){ try{ window.__shopCat=tab?'p:'+((SHOP29_TABS.some(function(t){return t[0]===tab;}))?tab:(tab==='help'?'money':SHOP29_TABS[0][0])):allCats()[0][0]; window.__shopSc=0; }catch(e){} openSheet('hall','shop'); }; window.openShop=openShop; }catch(e){}
@@ -13864,7 +13978,7 @@ hud2=function(){
   if(!box){ box=document.createElement('div'); box.id='hud2'; top.appendChild(box); top.classList.add('h2on'); }
 
   var html='<div class="h2row h11"><div class="h2time">'+wIcon()+'<b>'+clockStr()+'</b><s>'+WEEKDAYS[weekday()]+' · д.'+S.day+'</s></div>'+
-    '<i class="h2sp"></i>'+
+    shiftGoals()+
     '<div class="h2money'+(S.money<0?' neg':'')+'">'+IC.coin+'<div class="h11m"><b>'+fmt(S.money)+' ₽</b></div></div></div>';
   if(html!==H2C){ H2C=html; box.innerHTML=html; }
 };
@@ -15120,7 +15234,29 @@ window.bcPaintCandleTables=function(items,now){
 
 /* Stars checkout: the server catalogue owns prices and receipts own permanent items. */
 var BC_STORE={"skin_floor_herr":{"title":"Ёлочка","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"floor","skin":"herr","oldCoins":6500,"currency":"GAME","gamePrice":450000},"skin_floor_check":{"title":"Шахматка","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"floor","skin":"check","oldCoins":8200,"currency":"GAME","gamePrice":750000},"skin_floor_terr":{"title":"Терраццо","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"floor","skin":"terr","oldCoins":11900,"currency":"GAME","gamePrice":1100000},"skin_floor_dark":{"title":"Тёмный дуб","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"floor","skin":"dark","oldCoins":7400,"currency":"GAME","gamePrice":450000},"skin_floor_conc":{"title":"Бетон","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"floor","skin":"conc","oldCoins":5200,"currency":"GAME","gamePrice":450000},"skin_floor_hex":{"title":"Соты","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"floor","skin":"hex","oldCoins":9800,"currency":"GAME","gamePrice":750000},"skin_floor_pinkc":{"title":"Розовая шахматка","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"floor","skin":"pinkc","oldCoins":8800,"currency":"GAME","gamePrice":750000},"skin_floor_marble":{"title":"Мрамор","desc":"Оформление кофейни. Остаётся в коллекции.","stars":50,"once":1,"category":"floor","skin":"marble","oldCoins":16500,"currency":"GAME","gamePrice":1500000},"skin_floor_terra":{"title":"Терракота","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"floor","skin":"terra","oldCoins":9200,"currency":"GAME","gamePrice":750000},"skin_wall_sage":{"title":"Шалфей","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"wall","skin":"sage","oldCoins":4200,"currency":"GAME","gamePrice":250000},"skin_wall_clay":{"title":"Глина","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"wall","skin":"clay","oldCoins":4200,"currency":"GAME","gamePrice":250000},"skin_wall_night":{"title":"Полуночная","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"wall","skin":"night","oldCoins":9400,"currency":"GAME","gamePrice":900000},"skin_wall_white":{"title":"Белоснежная","desc":"Оформление кофейни. Остаётся в коллекции.","stars":10,"once":1,"category":"wall","skin":"white","oldCoins":3800,"currency":"GAME","gamePrice":250000},"skin_wall_pink":{"title":"Пудровая","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"wall","skin":"pink","oldCoins":4600,"currency":"GAME","gamePrice":250000},"skin_wall_blue":{"title":"Небесная","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"wall","skin":"blue","oldCoins":4600,"currency":"GAME","gamePrice":250000},"skin_wall_mustard":{"title":"Горчица","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"wall","skin":"mustard","oldCoins":5200,"currency":"GAME","gamePrice":250000},"skin_wall_olive":{"title":"Олива","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"wall","skin":"olive","oldCoins":5200,"currency":"GAME","gamePrice":250000},"skin_wall_stripe":{"title":"В полоску","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"wall","skin":"stripe","oldCoins":7800,"currency":"GAME","gamePrice":550000},"skin_wall_slat":{"title":"Рейки","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"wall","skin":"slat","oldCoins":8600,"currency":"GAME","gamePrice":550000},"skin_wall_wain":{"title":"Панели","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"wall","skin":"wain","oldCoins":9200,"currency":"GAME","gamePrice":900000},"skin_wall_brick":{"title":"Кирпич","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"wall","skin":"brick","oldCoins":12500,"currency":"GAME","gamePrice":900000},"skin_win_winA":{"title":"Лофт","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"win","skin":"winA","oldCoins":12000,"currency":"GAME","gamePrice":1500000},"skin_win_winB":{"title":"Арка","desc":"Оформление кофейни. Остаётся в коллекции.","stars":50,"once":1,"category":"win","skin":"winB","oldCoins":15500,"currency":"GAME","gamePrice":2000000},"skin_win_winC":{"title":"Панорамное","desc":"Оформление кофейни. Остаётся в коллекции.","stars":75,"once":1,"category":"win","skin":"winC","oldCoins":38000,"currency":"GAME","gamePrice":4000000},"skin_win_winE":{"title":"Со ставнями","desc":"Оформление кофейни. Остаётся в коллекции.","stars":100,"once":1,"category":"win","skin":"winE","oldCoins":46000,"currency":"GAME","gamePrice":5500000},"skin_win_winD":{"title":"Витраж","desc":"Оформление кофейни. Остаётся в коллекции.","stars":199,"once":1,"category":"win","skin":"winD","oldCoins":64000,"currency":"XTR","gamePrice":0},"skin_win_winF":{"title":"Золотая рама","desc":"Оформление кофейни. Остаётся в коллекции.","stars":299,"once":1,"category":"win","skin":"winF","oldCoins":120000,"currency":"XTR","gamePrice":0},"skin_table_dark":{"title":"Орех","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"table","skin":"dark","oldCoins":5400,"currency":"GAME","gamePrice":550000},"skin_table_green":{"title":"Малахит","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"table","skin":"green","oldCoins":7800,"currency":"GAME","gamePrice":900000},"skin_table_white":{"title":"Белый","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"table","skin":"white","oldCoins":5200,"currency":"GAME","gamePrice":550000},"skin_table_black":{"title":"Чёрный мрамор","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"table","skin":"black","oldCoins":9600,"currency":"GAME","gamePrice":1500000},"skin_table_pink":{"title":"Розовый","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"table","skin":"pink","oldCoins":6400,"currency":"GAME","gamePrice":900000},"skin_table_blue":{"title":"Голубой","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"table","skin":"blue","oldCoins":6400,"currency":"GAME","gamePrice":900000},"skin_table_t_marble":{"title":"Мрамор и латунь","desc":"Оформление кофейни. Остаётся в коллекции.","stars":249,"once":1,"category":"table","skin":"t_marble","oldCoins":96000,"currency":"XTR","gamePrice":0},"skin_chair_graph":{"title":"Графит","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"chair","skin":"graph","oldCoins":4600,"currency":"GAME","gamePrice":350000},"skin_chair_cream":{"title":"Крем","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"chair","skin":"cream","oldCoins":4600,"currency":"GAME","gamePrice":350000},"skin_chair_black":{"title":"Чёрные","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"chair","skin":"black","oldCoins":5200,"currency":"GAME","gamePrice":350000},"skin_chair_white":{"title":"Белые","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"chair","skin":"white","oldCoins":5200,"currency":"GAME","gamePrice":350000},"skin_chair_red":{"title":"Красные","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"chair","skin":"red","oldCoins":5600,"currency":"GAME","gamePrice":350000},"skin_chair_green":{"title":"Зелёные","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"chair","skin":"green","oldCoins":5600,"currency":"GAME","gamePrice":350000},"skin_chair_blue":{"title":"Синие","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"chair","skin":"blue","oldCoins":5600,"currency":"GAME","gamePrice":350000},"skin_chair_pink":{"title":"Розовые","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"chair","skin":"pink","oldCoins":5600,"currency":"GAME","gamePrice":350000},"skin_chair_yellow":{"title":"Жёлтые","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"chair","skin":"yellow","oldCoins":5600,"currency":"GAME","gamePrice":350000},"skin_chair_ch_shell":{"title":"Скандинавские","desc":"Оформление кофейни. Остаётся в коллекции.","stars":100,"once":1,"category":"chair","skin":"ch_shell","oldCoins":54000,"currency":"GAME","gamePrice":2000000},"skin_chair_ch_vienna":{"title":"Венские","desc":"Оформление кофейни. Остаётся в коллекции.","stars":100,"once":1,"category":"chair","skin":"ch_vienna","oldCoins":68000,"currency":"GAME","gamePrice":3000000},"skin_bstool_black":{"title":"Чёрный металл","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"bstool","skin":"black","oldCoins":4200,"currency":"GAME","gamePrice":300000},"skin_bstool_white":{"title":"Белые","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"bstool","skin":"white","oldCoins":4200,"currency":"GAME","gamePrice":300000},"skin_bstool_red":{"title":"Красные","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"bstool","skin":"red","oldCoins":4800,"currency":"GAME","gamePrice":300000},"skin_bstool_mint":{"title":"Мятные","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"bstool","skin":"mint","oldCoins":4800,"currency":"GAME","gamePrice":300000},"skin_bstool_gold":{"title":"Латунь","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"bstool","skin":"gold","oldCoins":7600,"currency":"GAME","gamePrice":600000},"skin_bstool_pink":{"title":"Розовые","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"bstool","skin":"pink","oldCoins":4800,"currency":"GAME","gamePrice":300000},"skin_bstool_bs_ind":{"title":"Индустриальные","desc":"Оформление кофейни. Остаётся в коллекции.","stars":75,"once":1,"category":"bstool","skin":"bs_ind","oldCoins":36000,"currency":"GAME","gamePrice":1800000},"skin_bstool_bs_back":{"title":"Со спинкой","desc":"Оформление кофейни. Остаётся в коллекции.","stars":100,"once":1,"category":"bstool","skin":"bs_back","oldCoins":52000,"currency":"GAME","gamePrice":2500000},"skin_bstool_bs_velvet":{"title":"Бархат и золото","desc":"Оформление кофейни. Остаётся в коллекции.","stars":199,"once":1,"category":"bstool","skin":"bs_velvet","oldCoins":110000,"currency":"XTR","gamePrice":0},"skin_bar_dark":{"title":"Морёный дуб","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"bar","skin":"dark","oldCoins":14000,"currency":"GAME","gamePrice":2000000},"skin_bar_white":{"title":"Белая","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"bar","skin":"white","oldCoins":14000,"currency":"GAME","gamePrice":2000000},"skin_bar_green":{"title":"Изумруд","desc":"Оформление кофейни. Остаётся в коллекции.","stars":50,"once":1,"category":"bar","skin":"green","oldCoins":18000,"currency":"GAME","gamePrice":2800000},"skin_bar_navy":{"title":"Синяя","desc":"Оформление кофейни. Остаётся в коллекции.","stars":50,"once":1,"category":"bar","skin":"navy","oldCoins":18000,"currency":"GAME","gamePrice":2800000},"skin_bar_pink":{"title":"Розовая","desc":"Оформление кофейни. Остаётся в коллекции.","stars":50,"once":1,"category":"bar","skin":"pink","oldCoins":18000,"currency":"GAME","gamePrice":2800000},"skin_bar_black":{"title":"Чёрная","desc":"Оформление кофейни. Остаётся в коллекции.","stars":50,"once":1,"category":"bar","skin":"black","oldCoins":21000,"currency":"GAME","gamePrice":3500000},"skin_mach_m_red":{"title":"Ретро-рычажная","desc":"Оформление кофейни. Остаётся в коллекции.","stars":75,"once":1,"category":"mach","skin":"m_red","oldCoins":38000,"currency":"GAME","gamePrice":6000000},"skin_mach_m_pink":{"title":"Розовая ретро","desc":"Оформление кофейни. Остаётся в коллекции.","stars":150,"once":1,"category":"mach","skin":"m_pink","oldCoins":88000,"currency":"GAME","gamePrice":12000000},"skin_mach_m_steam":{"title":"Стимпанк","desc":"Оформление кофейни. Остаётся в коллекции.","stars":499,"once":1,"category":"mach","skin":"m_steam","oldCoins":175000,"currency":"XTR","gamePrice":0},"skin_mach_m_cyber":{"title":"Киберпанк","desc":"Оформление кофейни. Остаётся в коллекции.","stars":699,"once":1,"category":"mach","skin":"m_cyber","oldCoins":240000,"currency":"XTR","gamePrice":0},"skin_grind_g_lux":{"title":"Розовое золото","desc":"Оформление кофейни. Остаётся в коллекции.","stars":65,"once":1,"category":"grind","skin":"g_lux","oldCoins":52000,"currency":"GAME","gamePrice":4500000},"skin_grind_g_copper":{"title":"Медная башня","desc":"Оформление кофейни. Остаётся в коллекции.","stars":65,"once":1,"category":"grind","skin":"g_copper","oldCoins":68000,"currency":"GAME","gamePrice":7500000},"skin_grind_g_neon":{"title":"Неоновая","desc":"Оформление кофейни. Остаётся в коллекции.","stars":349,"once":1,"category":"grind","skin":"g_neon","oldCoins":92000,"currency":"XTR","gamePrice":0},"skin_art_a_big3":{"title":"Большая: горное озеро","desc":"Оформление кофейни. Остаётся в коллекции.","stars":100,"once":1,"category":"art","skin":"a_big3","oldCoins":58000,"currency":"GAME","gamePrice":4000000},"skin_art_a_big4":{"title":"Большая: енот-воришка","desc":"Оформление кофейни. Остаётся в коллекции.","stars":199,"once":1,"category":"art","skin":"a_big4","oldCoins":72000,"currency":"XTR","gamePrice":0},"skin_art_a_big5":{"title":"Большая: кофейный круг","desc":"Оформление кофейни. Остаётся в коллекции.","stars":100,"once":1,"category":"art","skin":"a_big5","oldCoins":64000,"currency":"GAME","gamePrice":5000000},"skin_art_a_big6":{"title":"Большая: капучино на закате","desc":"Оформление кофейни. Остаётся в коллекции.","stars":249,"once":1,"category":"art","skin":"a_big6","oldCoins":85000,"currency":"XTR","gamePrice":0},"skin_art_a_big1":{"title":"Большая: дождливая улица","desc":"Оформление кофейни. Остаётся в коллекции.","stars":75,"once":1,"category":"art","skin":"a_big1","oldCoins":28000,"currency":"GAME","gamePrice":2000000},"skin_art_a_big2":{"title":"Большая: коты-бариста","desc":"Оформление кофейни. Остаётся в коллекции.","stars":75,"once":1,"category":"art","skin":"a_big2","oldCoins":34000,"currency":"GAME","gamePrice":2500000},"skin_art_posters":{"title":"Афиши","desc":"Оформление кофейни. Остаётся в коллекции.","stars":10,"once":1,"category":"art","skin":"posters","oldCoins":3200,"currency":"GAME","gamePrice":250000},"skin_art_a_cat":{"title":"Кот с кофе","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"art","skin":"a_cat","oldCoins":4800,"currency":"GAME","gamePrice":550000},"skin_art_a_capy":{"title":"Капибара-бариста","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"art","skin":"a_capy","oldCoins":6900,"currency":"GAME","gamePrice":950000},"skin_art_a_latte":{"title":"Латте-сердце","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"art","skin":"a_latte","oldCoins":4200,"currency":"GAME","gamePrice":550000},"skin_art_a_sloth":{"title":"Ленивец и эспрессо","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"art","skin":"a_sloth","oldCoins":6200,"currency":"GAME","gamePrice":950000},"skin_art_a_moka":{"title":"Гейзерка","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"art","skin":"a_moka","oldCoins":4200,"currency":"GAME","gamePrice":550000},"skin_art_a_botan":{"title":"Кофейная ветка","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"art","skin":"a_botan","oldCoins":5400,"currency":"GAME","gamePrice":950000},"skin_decor_garlandL":{"title":"Гирлянда огней","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"decor","skin":"garlandL","oldCoins":6400,"currency":"GAME","gamePrice":700000},"skin_decor_garlandA":{"title":"Гирлянда листьев","desc":"Оформление кофейни. Остаётся в коллекции.","stars":10,"once":1,"category":"decor","skin":"garlandA","oldCoins":3900,"currency":"GAME","gamePrice":450000},"skin_decor_d_floorlamp":{"title":"Торшер","desc":"Оформление кофейни. Остаётся в коллекции.","stars":50,"once":1,"category":"decor","skin":"d_floorlamp","oldCoins":22000,"currency":"GAME","gamePrice":2000000},"skin_decor_garlandF":{"title":"Флажки","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"decor","skin":"garlandF","oldCoins":8600,"currency":"GAME","gamePrice":900000},"skin_decor_garlandW":{"title":"Тёплые лампочки","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"decor","skin":"garlandW","oldCoins":9800,"currency":"GAME","gamePrice":1200000},"skin_decor_garlandH":{"title":"Гирлянда-сердечки","desc":"Оформление кофейни. Остаётся в коллекции.","stars":79,"once":1,"category":"decor","skin":"garlandH","oldCoins":12500,"currency":"XTR","gamePrice":0},"skin_decor_garlandN":{"title":"Неоновая лента","desc":"Оформление кофейни. Остаётся в коллекции.","stars":149,"once":1,"category":"decor","skin":"garlandN","oldCoins":24000,"currency":"XTR","gamePrice":0},"skin_lamp_lampL":{"title":"Лампы Эдисона","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"lamp","skin":"lampL","oldCoins":8800,"currency":"GAME","gamePrice":1200000},"skin_lamp_lampS":{"title":"Плетёные абажуры","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"lamp","skin":"lampS","oldCoins":8800,"currency":"GAME","gamePrice":1200000},"skin_sign_wood":{"title":"Деревянная","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"sign","skin":"wood","oldCoins":5400,"currency":"GAME","gamePrice":650000},"skin_sign_black":{"title":"Чёрная","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"sign","skin":"black","oldCoins":5400,"currency":"GAME","gamePrice":650000},"skin_sign_white":{"title":"Белая","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"sign","skin":"white","oldCoins":5400,"currency":"GAME","gamePrice":650000},"skin_sign_gold":{"title":"С лампочками","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"sign","skin":"gold","oldCoins":12800,"currency":"GAME","gamePrice":1800000},"skin_sign_neonP":{"title":"Розовый неон","desc":"Оформление кофейни. Остаётся в коллекции.","stars":50,"once":1,"category":"sign","skin":"neonP","oldCoins":16500,"currency":"GAME","gamePrice":2500000},"skin_sign_neonB":{"title":"Голубой неон","desc":"Оформление кофейни. Остаётся в коллекции.","stars":50,"once":1,"category":"sign","skin":"neonB","oldCoins":16500,"currency":"GAME","gamePrice":2500000},"skin_sign_neonG":{"title":"Зелёный неон","desc":"Оформление кофейни. Остаётся в коллекции.","stars":149,"once":1,"category":"sign","skin":"neonG","oldCoins":32000,"currency":"XTR","gamePrice":0},"skin_sign_marquee":{"title":"Бегущие огни","desc":"Оформление кофейни. Остаётся в коллекции.","stars":199,"once":1,"category":"sign","skin":"marquee","oldCoins":48000,"currency":"XTR","gamePrice":0},"skin_sign_rainbow":{"title":"Радужный неон","desc":"Оформление кофейни. Остаётся в коллекции.","stars":299,"once":1,"category":"sign","skin":"rainbow","oldCoins":75000,"currency":"XTR","gamePrice":0},"skin_sign_led":{"title":"Бегущая строка","desc":"Оформление кофейни. Остаётся в коллекции.","stars":349,"once":1,"category":"sign","skin":"led","oldCoins":95000,"currency":"XTR","gamePrice":0},"skin_sign_flip":{"title":"Перекидное табло","desc":"Оформление кофейни. Остаётся в коллекции.","stars":349,"once":1,"category":"sign","skin":"flip","oldCoins":110000,"currency":"XTR","gamePrice":0},"skin_font_serif":{"title":"Курсив с засечками","desc":"Оформление кофейни. Остаётся в коллекции.","stars":10,"once":1,"category":"font","skin":"serif","oldCoins":2400,"currency":"GAME","gamePrice":350000},"skin_font_script":{"title":"Рукописный","desc":"Оформление кофейни. Остаётся в коллекции.","stars":10,"once":1,"category":"font","skin":"script","oldCoins":3600,"currency":"GAME","gamePrice":450000},"skin_font_mono":{"title":"Печатная машинка","desc":"Оформление кофейни. Остаётся в коллекции.","stars":10,"once":1,"category":"font","skin":"mono","oldCoins":2400,"currency":"GAME","gamePrice":350000},"skin_font_slab":{"title":"Афишный","desc":"Оформление кофейни. Остаётся в коллекции.","stars":10,"once":1,"category":"font","skin":"slab","oldCoins":2400,"currency":"GAME","gamePrice":350000},"skin_font_round":{"title":"Круглый","desc":"Оформление кофейни. Остаётся в коллекции.","stars":10,"once":1,"category":"font","skin":"round","oldCoins":2400,"currency":"GAME","gamePrice":350000},"skin_room_wide":{"title":"Расширение вправо","desc":"Открывает уровни «Места» 21–24: два стола справа и продление гостевой стойки. Улучшения приобретаются отдельно. Построенную площадь нельзя уменьшить.","stars":250,"once":1,"category":"room","skin":"wide","oldCoins":250000,"currency":"GAME","gamePrice":6000000},"skin_room_deep":{"title":"Расширение вниз","desc":"После расширения вправо открывает уровни «Места» 25–28: два стола внизу и ещё два места у гостевой стойки. Улучшения приобретаются отдельно.","stars":500,"once":1,"category":"room","skin":"deep","oldCoins":600000,"currency":"GAME","gamePrice":15000000},"skin_uni_green":{"title":"Зелёная","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"uni","skin":"green","oldCoins":9800,"currency":"GAME","gamePrice":850000},"skin_uni_wine":{"title":"Бордовая","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"uni","skin":"wine","oldCoins":9800,"currency":"GAME","gamePrice":850000},"skin_uni_navy":{"title":"Синяя","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"uni","skin":"navy","oldCoins":9800,"currency":"GAME","gamePrice":850000},"skin_uni_mustard":{"title":"Горчичная","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"uni","skin":"mustard","oldCoins":9800,"currency":"GAME","gamePrice":850000},"skin_uni_pink":{"title":"Розовая","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"uni","skin":"pink","oldCoins":9800,"currency":"GAME","gamePrice":850000},"skin_uni_purple":{"title":"Фиолетовая","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"uni","skin":"purple","oldCoins":9800,"currency":"GAME","gamePrice":850000},"skin_uni_white":{"title":"Светлая","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"uni","skin":"white","oldCoins":12400,"currency":"GAME","gamePrice":1200000},"skin_barf_slat":{"title":"Рейки","desc":"Оформление кофейни. Остаётся в коллекции.","stars":150,"once":1,"category":"barf","skin":"slat","oldCoins":85000,"currency":"GAME","gamePrice":6000000},"skin_barf_tile":{"title":"Плитка «кабанчик»","desc":"Оформление кофейни. Остаётся в коллекции.","stars":150,"once":1,"category":"barf","skin":"tile","oldCoins":95000,"currency":"GAME","gamePrice":8000000},"skin_barf_marble":{"title":"Мраморная столешница","desc":"Оформление кофейни. Остаётся в коллекции.","stars":399,"once":1,"category":"barf","skin":"marble","oldCoins":160000,"currency":"XTR","gamePrice":0},"skin_barf_led":{"title":"С подсветкой","desc":"Оформление кофейни. Остаётся в коллекции.","stars":499,"once":1,"category":"barf","skin":"led","oldCoins":180000,"currency":"XTR","gamePrice":0},"lux_x_cat":{"title":"Золотой кот удачи","desc":"Предмет оформления кофейни. Остаётся в коллекции.","stars":199,"once":1,"category":"lux","skin":"x_cat","oldCoins":0,"currency":"XTR","gamePrice":0},"lux_x_gram":{"title":"Граммофон","desc":"Предмет оформления кофейни. Остаётся в коллекции.","stars":199,"once":1,"category":"lux","skin":"x_gram","oldCoins":0,"currency":"XTR","gamePrice":0},"lux_x_chand":{"title":"Хрустальная люстра","desc":"Предмет оформления кофейни. Остаётся в коллекции.","stars":249,"once":1,"category":"lux","skin":"x_chand","oldCoins":0,"currency":"XTR","gamePrice":0},"lux_clock":{"title":"Коллекционные часы","desc":"Предмет оформления кофейни. Остаётся в коллекции.","stars":149,"once":1,"category":"lux","skin":"clock","oldCoins":0,"currency":"XTR","gamePrice":0},"lux_d_aquarium":{"title":"Панорамный аквариум","desc":"Предмет оформления кофейни. Остаётся в коллекции.","stars":249,"once":1,"category":"lux","skin":"d_aquarium","oldCoins":0,"currency":"XTR","gamePrice":0},"skin_backfloor_check":{"title":"Шахматная плитка","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"backfloor","skin":"check","oldCoins":8200,"currency":"GAME","gamePrice":650000},"skin_backfloor_terra":{"title":"Терракотовая плитка","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"backfloor","skin":"terra","oldCoins":12000,"currency":"GAME","gamePrice":1000000},"skin_backfloor_conc":{"title":"Бетон","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"backfloor","skin":"conc","oldCoins":10000,"currency":"GAME","gamePrice":900000},"skin_backfloor_dark":{"title":"Тёмное дерево","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"backfloor","skin":"dark","oldCoins":14000,"currency":"GAME","gamePrice":1200000},"skin_backfloor_hex":{"title":"Шестигранная плитка","desc":"Оформление кофейни. Остаётся в коллекции.","stars":50,"once":1,"category":"backfloor","skin":"hex","oldCoins":16000,"currency":"GAME","gamePrice":1500000},"skin_barmat_sink":{"title":"Резиновый коврик у мойки","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"barmat","skin":"sink","oldCoins":12500,"currency":"GAME","gamePrice":1250000},"skin_barmat_coffee":{"title":"Резиновый коврик у кофемолки","desc":"Оформление кофейни. Остаётся в коллекции.","stars":50,"once":1,"category":"barmat","skin":"coffee","oldCoins":14500,"currency":"GAME","gamePrice":1500000},"int_loft":{"title":"Интерьер «Флагман»","desc":"Мягкий кирпич, бетонный пол, чёрный металл и лампы Эдисона. Средний чек +6%.","stars":399,"once":1,"category":"style","skin":"int_loft","oldCoins":0,"currency":"XTR","gamePrice":0},"int_scandi":{"title":"Интерьер «Фика»","desc":"Белые стены, светлый дуб и шалфейные кресла. Гости ждут на 15% дольше.","stars":299,"once":1,"category":"style","skin":"int_scandi","oldCoins":0,"currency":"XTR","gamePrice":0},"int_soviet":{"title":"Интерьер «Столовая №1»","desc":"Пастельный кафель, клетчатый пол и плакат «Пей кофе». Гостей +8%.","stars":199,"once":1,"category":"style","skin":"int_soviet","oldCoins":0,"currency":"XTR","gamePrice":0},"int_neon":{"title":"Интерьер «Не спим»","desc":"Вечерний сиреневый зал и мягкий неон. После 20:00 гостей +30%.","stars":499,"once":1,"category":"style","skin":"int_neon","oldCoins":0,"currency":"XTR","gamePrice":0},"int_autumn":{"title":"Интерьер «Листопад»","desc":"Полный стиль зала: стены, пол, стойки и мебель.","stars":349,"once":1,"category":"style","skin":"int_autumn","oldCoins":0,"currency":"XTR","gamePrice":0},"int_winter":{"title":"Интерьер «Снежный»","desc":"Полный стиль зала: стены, пол, стойки и мебель.","stars":349,"once":1,"category":"style","skin":"int_winter","oldCoins":0,"currency":"XTR","gamePrice":0},"frame_coffee_copper":{"title":"Медная кофейня","desc":"Предмет оформления кофейни. Остаётся в коллекции.","stars":149,"once":1,"currency":"XTR","gamePrice":0},"frame_coffee_moon":{"title":"Лунный кофе","desc":"Предмет оформления кофейни. Остаётся в коллекции.","stars":249,"once":1,"currency":"XTR","gamePrice":0},"frame_coffee_cream":{"title":"Ванильные искры","desc":"Предмет оформления кофейни. Остаётся в коллекции.","stars":199,"once":1,"currency":"XTR","gamePrice":0},"sub_owner":{"title":"Подписка «Владелец»","desc":"Сейф без тебя копит выручку 10 часов вместо 6, доход без тебя 80%. На 30 дней.","stars":299,"sub":true,"currency":"XTR","gamePrice":0},"rename":{"title":"Новое название кофейни","desc":"Одна смена названия. Новое название должно быть свободным.","stars":99,"currency":"XTR","gamePrice":0},"pass":{"title":"Пропуск сезона","desc":"Платная ветка наград сезона: стиль зала, кот-бариста, легенда сезона, напиток сезона, золотая кофемашина, значок и дивиденды каждый день. Всё пройденное забирается сразу.","stars":499,"currency":"XTR","gamePrice":0},"pass15":{"title":"Пропуск сезона +15 ступеней","desc":"Пропуск сезона и сразу 15 ступеней вперёд: награды падают мгновенно.","stars":999,"currency":"XTR","gamePrice":0},"pass_boost15":{"title":"+15 ступеней пропуска","desc":"Добавляет до 15 ступеней к активному пропуску, максимум до 50-й. Один раз за сезон.","stars":500,"currency":"XTR","gamePrice":0},"frame_fire":{"title":"Рамка «Огонь»","desc":"Анимированная рамка: пиксельное пламя над вывеской, огненная строка в рейтингах. Навсегда.","stars":1000,"once":1,"currency":"XTR","gamePrice":0},"frame_bulbs":{"title":"Рамка «Огни кинотеатра»","desc":"Анимированная рамка: лампочки бегут по кругу вывески. Видна в рейтингах. Навсегда.","stars":1000,"once":1,"currency":"XTR","gamePrice":0},"frame_spark":{"title":"Рамка «Золотые искры»","desc":"Анимированная рамка: блик по золоту и падающие монетки. Видна в рейтингах. Навсегда.","stars":1000,"once":1,"currency":"XTR","gamePrice":0},"frame_aurora":{"title":"Рамка «Северное сияние»","desc":"Анимированная рамка: цвета медленно переливаются. Видна в рейтингах. Навсегда.","stars":1000,"once":1,"currency":"XTR","gamePrice":0},"frame_cat":{"title":"Рамка «Кот на вывеске»","desc":"Анимированная рамка: кот гуляет по вывеске и садится сверху. Виден в рейтингах. Навсегда.","stars":1000,"once":1,"currency":"XTR","gamePrice":0},"flagship":{"title":"Флагман района","desc":"Навсегда: золотая анимированная вывеска, золотое имя в рейтингах, легендарный сотрудник с твоим именем, а гости других кофеен рассказывают о тебе.","stars":1499,"once":1,"currency":"XTR","gamePrice":0},"uniform":{"title":"Форма персонала","desc":"Три стиля формы для всей команды: классика, джинса и бордо. Переключается в Настройках. Навсегда.","stars":100,"once":1,"currency":"GAME","gamePrice":1500000},"music":{"title":"Музыка в зале","desc":"Три плейлиста: джаз, лоу-фай и русский рок. Гости подпевают и обсуждают музыку. Навсегда.","stars":75,"once":1,"currency":"GAME","gamePrice":2500000},"starter":{"title":"Набор «Первый месяц»","desc":"3 000 000 ₽ в кассу, интерьер «Столовая №1» и двое суток гостей +30%. Один раз.","stars":199,"cash":1,"once":1,"currency":"XTR","gamePrice":0,"cashAmount":3000000,"cashVersion":2},"cash_s":{"title":"Конверт от инвестора","desc":"3 000 000 ₽ в кассу. Фиксированная сумма, не зависит от выручки. Без налога; гостей +20% на сутки.","stars":149,"cash":1,"currency":"XTR","gamePrice":0,"cashAmount":3000000,"cashVersion":2},"cash_m":{"title":"Мама дала в долг без процентов","desc":"10 000 000 ₽ в кассу. Фиксированная сумма, не зависит от выручки. Без налога; гостей +20% на сутки.","stars":449,"cash":3,"currency":"XTR","gamePrice":0,"cashAmount":10000000,"cashVersion":2},"cash_l":{"title":"Чемодан из девяностых","desc":"25 000 000 ₽ в кассу. Фиксированная сумма, не зависит от выручки. Без налога; гостей +20% на сутки.","stars":999,"cash":8,"currency":"XTR","gamePrice":0,"cashAmount":25000000,"cashVersion":2},"cash_xl":{"title":"Спонсор из Дубая","desc":"65 000 000 ₽ в кассу. Фиксированная сумма, не зависит от выручки. Без налога; гостей +20% на сутки.","stars":2299,"cash":20,"currency":"XTR","gamePrice":0,"cashAmount":65000000,"cashVersion":2},"skin_terminal_self_service":{"title":"Терминал самообслуживания","desc":"Сам принимает заказ у гостя, когда в очереди от двух человек. Разгружает кассира. Отдельная постоянная покупка, не зависит от уровня кассы.","stars":999,"once":1,"category":"terminal","skin":"self_service","currency":"XTR","gamePrice":0,"oldCoins":0},"lux_x_orbit":{"title":"Орбита обжарщика","desc":"Гости ждут на 3% дольше","stars":149,"once":1,"category":"lux","skin":"x_orbit","oldCoins":0,"currency":"XTR","gamePrice":0},"lux_x_crystal":{"title":"Хрустальная витрина","desc":"+2,5% к среднему чеку","stars":199,"once":1,"category":"lux","skin":"x_crystal","oldCoins":0,"currency":"XTR","gamePrice":0},"lux_x_midnight":{"title":"Знак полуночи","desc":"+2,5% гостей","stars":149,"once":1,"category":"lux","skin":"x_midnight","oldCoins":0,"currency":"XTR","gamePrice":0},"int_lux_art_deco":{"title":"Интерьер «Ар-деко»","desc":"Тёмный паркет, латунные веера и изумрудный бархат.","stars":299,"once":1,"category":"style","skin":"int_lux_art_deco","oldCoins":0,"currency":"XTR","gamePrice":0},"int_lux_palace":{"title":"Интерьер «Версаль»","desc":"Слоновая кость, золочёные панели и бордовый бархат.","stars":299,"once":1,"category":"style","skin":"int_lux_palace","oldCoins":0,"currency":"XTR","gamePrice":0},"int_lux_emerald":{"title":"Интерьер «Изумрудный клуб»","desc":"Изумрудный бархат, тёмное дерево и витражи.","stars":249,"once":1,"category":"style","skin":"int_lux_emerald","oldCoins":0,"currency":"XTR","gamePrice":0},"int_lux_sakura":{"title":"Интерьер «Сакура»","desc":"Розовая штукатурка, ясень и бумажные фонари.","stars":249,"once":1,"category":"style","skin":"int_lux_sakura","oldCoins":0,"currency":"XTR","gamePrice":0},"int_lux_onyx":{"title":"Интерьер «Оникс»","desc":"Графитовый камень, сталь и холодный свет.","stars":249,"once":1,"category":"style","skin":"int_lux_onyx","oldCoins":0,"currency":"XTR","gamePrice":0},"int_lux_terrace":{"title":"Интерьер «Ривьера»","desc":"Лазурная плитка, песчаный камень и обивка цвета моря.","stars":249,"once":1,"category":"style","skin":"int_lux_terrace","oldCoins":0,"currency":"XTR","gamePrice":0},"int_lux_library":{"title":"Интерьер «Библиотека»","desc":"Ореховые панели, зелёная кожа и полки с книгами.","stars":299,"once":1,"category":"style","skin":"int_lux_library","oldCoins":0,"currency":"XTR","gamePrice":0},"int_lux_desert":{"title":"Интерьер «Медина»","desc":"Охристые арки, медь и бирюзовая мозаика.","stars":249,"once":1,"category":"style","skin":"int_lux_desert","oldCoins":0,"currency":"XTR","gamePrice":0},"int_lux_gallery":{"title":"Интерьер «Белая галерея»","desc":"Светлый известняк, терраццо с кобальтовой крошкой и синие кресла.","stars":249,"once":1,"category":"style","skin":"int_lux_gallery","oldCoins":0,"currency":"XTR","gamePrice":0},"int_lux_violet":{"title":"Интерьер «Сумерки»","desc":"Глубокий индиго, угольное дерево, винный бархат и тёплый бронзовый свет.","stars":249,"once":1,"category":"style","skin":"int_lux_violet","oldCoins":0,"currency":"XTR","gamePrice":0},"int_lux_orangery":{"title":"Интерьер «Оранжерея»","desc":"Шалфейные рейки, ротанг и ботанические панно.","stars":249,"once":1,"category":"style","skin":"int_lux_orangery","oldCoins":0,"currency":"XTR","gamePrice":0},"int_lux_copper":{"title":"Интерьер «Медный цех»","desc":"Тёмный кирпич, заклёпки и патинированная медь.","stars":249,"once":1,"category":"style","skin":"int_lux_copper","oldCoins":0,"currency":"XTR","gamePrice":0},"int_lux_observatory":{"title":"Интерьер «Обсерватория»","desc":"Ночной сине-зелёный зал, бронза и кофемашина в духе старого телескопа.","stars":299,"once":1,"category":"style","skin":"int_lux_observatory","oldCoins":0,"currency":"XTR","gamePrice":0},"int_lux_coral":{"title":"Интерьер «Коралловый риф»","desc":"Коралловая штукатурка, светлый травертин и бирюзовая эмаль.","stars":249,"once":1,"category":"style","skin":"int_lux_coral","oldCoins":0,"currency":"XTR","gamePrice":0}},BC_PAID_WANTED=null;
-(function(){try{fetch('/api/cfg',{cache:'no-store'}).then(function(r){return r.json();}).then(function(c){if(!c||!c.ok||!c.shop)return;Object.keys(c.shop).forEach(function(k){var o=c.shop[k],p=BC_STORE[k];if(!p||!o)return;['title','desc','gamePrice','stars','archived'].forEach(function(f){if(o[f]!==undefined)p[f]=o[f];});});}).catch(function(){});}catch(e){}})();
+(function(){try{fetch('/api/cfg',{cache:'no-store'}).then(function(r){return r.json();}).then(function(c){if(!c||!c.ok||!c.shop)return;Object.keys(c.shop).forEach(function(k){var o=c.shop[k],p=BC_STORE[k];if(!p||!o)return;['title','desc','gamePrice'].forEach(function(f){if(o[f]!==undefined)p[f]=o[f];});});}).catch(function(){});}catch(e){}})();
+BC_STORE.supply_auto={title:'Автозакупка',desc:'Когда осталось меньше 20%, продукты заказываются за деньги кофейни. Хозтовары — вручную. Навсегда.',currency:'XTR',stars:249,once:1,noGift:true};
+BC_STORE.uniform.archived=true;
+let priceBusy=false;
+async function syncStarPrices(){
+ if(priceBusy||document.hidden)return;
+ priceBusy=true;
+ try{
+  const response=await fetch('/api/shop',{cache:'no-store'}),data=await response.json();
+  if(!data.ok)return;
+  let changed=false;
+  for(const item of data.items){
+   const p=BC_STORE[item.sku];if(!p||item.currency!=='XTR'||!item.stars)continue;
+   if(p.stars!==item.stars||p.discount!==item.discount)changed=true;
+   Object.assign(p,{stars:item.stars,discount:item.discount,original:item.base,until:item.until});
+  }
+  if(changed&&S&&sheet==='shop'){structDirty=true;renderSheet();}
+ }catch{}finally{priceBusy=false;}
+}
+syncStarPrices();
+setInterval(()=>{if(S&&(sheet==='shop'||hallTab==='shop'))syncStarPrices()},30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncStarPrices()});
+
 function bcStoreSku(cat,id){if(cat==='style')return id;if(cat==='lux')return 'lux_'+id;return 'skin_'+cat+'_'+id;}
 function bcStoreReceipt(r){
  if(!S||!r||!r.ok)return;
@@ -15139,6 +15275,7 @@ apiPost=function(path,data){return bcStoreApi(path,data).then(function(r){if(r&&
 var bcExecuteStars=buyStars;
 function bcOpenCheckout(sku){
  var p=BC_STORE[sku];if(!p){toast('Цена обновляется. Открой магазин ещё раз');return;}
+ if(p.discount&&Date.now()>=p.until){p.stars=p.original;p.discount=0;syncStarPrices();renderSheet();return}
  if(p.archived){toast('Предмет снят с продажи');return;}
  queueModal({kind:'bc_checkout',sku:sku},true);
 }
@@ -15167,7 +15304,7 @@ shopPanel=function(p){
   var price=el('<div class="bc-star-price">'+bcPriceHTML(product)+'</div>');button.before(price);button.disabled=false;button.textContent='Купить';button.onclick=function(){if(cat==='room'&&id==='deep'&&!S.skinOwned['room:wide']){toast('Сначала нужно расширение вправо');return;}bcOpenCheckout(sku);};
  });
  var premium={};Object.values(shop29Items()).forEach(function(group){(group.list||[]).forEach(function(it){premium[it.n]=it.id;});});
- p.querySelectorAll('.sc29').forEach(function(card){var title=card.querySelector('.tx .t'),button=card.querySelector('.buy');if(!title)return;var sku=premium[title.textContent],product=BC_STORE[sku];if(sku)card.dataset.bcSku=sku;if(!product){if(button)button.disabled=true;return;}if(!button){var col=card.querySelector('.col');if(col)col.prepend(el('<div class="bc-star-price">'+bcPriceHTML(product)+'</div>'));return;}button.before(el('<div class="bc-star-price">'+bcPriceHTML(product)+'</div>'));button.textContent='Купить';button.onclick=function(){bcOpenCheckout(sku);};});
+ p.querySelectorAll('.sc29').forEach(function(card){var title=card.querySelector('.tx .t'),button=card.querySelector('.buy');if(!title)return;var sku=premium[title.textContent],product=BC_STORE[sku];if(sku)card.dataset.bcSku=sku;if(sku==='supply_auto')card.querySelector('.gift')?.remove();if(!product){if(button)button.disabled=true;return;}if(!button){var col=card.querySelector('.col');if(col)col.prepend(el('<div class="bc-star-price">'+bcPriceHTML(product)+'</div>'));return;}button.before(el('<div class="bc-star-price">'+bcPriceHTML(product)+'</div>'));button.textContent='Купить';button.onclick=function(){bcOpenCheckout(sku);};});
  p.querySelectorAll('.u6note').forEach(function(n){if(/рубл|игровые деньги/i.test(n.textContent)&&!/расшир|пол прохода/.test(n.textContent))n.textContent='Покупки за Telegram Stars. Оплата деньгами появится позже.';});
 };
 // A fitting can show an item, but cannot turn a local ruble spend into ownership.
@@ -15290,7 +15427,7 @@ function bcAssetRemoveProduct(sku){
  if(sku==='reward_pet'){S.szPet=false;S.c.adminPetGift=false;}
  if(sku==='sub_owner'&&S.ent)S.ent.sub=0;
  if((sku==='pass'||sku==='pass15')&&S.ent)S.ent.passes=[];
- if(['flagship','music','uniform','starter'].includes(sku)&&S.ent){S.ent.extras=(S.ent.extras||[]).filter(function(k){return k!==sku;});if(sku==='uniform')S.c.uf34=null;if(sku==='music')S.c.mu34=null;if(sku==='flagship'){S.c.flag34=0;if(S.c.signFrame==='flag')delete S.c.signFrame;}}
+ if(['flagship','music','uniform','starter','supply_auto'].includes(sku)&&S.ent){S.ent.extras=(S.ent.extras||[]).filter(function(k){return k!==sku;});if(sku==='uniform')S.c.uf34=null;if(sku==='music')S.c.mu34=null;if(sku==='flagship'){S.c.flag34=0;if(S.c.signFrame==='flag')delete S.c.signFrame;}}
 }
 function bcAssetEnforce(){if(!S)return;S.c=S.c||{};Object.keys(S.c.adminBlocks||{}).forEach(function(k){if(S.c.adminBlocks[k])bcAssetRemoveProduct(k);});}
 var bcRightsSkins=applySkins;applySkins=function(){bcAssetEnforce();return bcRightsSkins.apply(this,arguments);};window.applySkins=applySkins;
@@ -15368,7 +15505,7 @@ function grant(){ try{ if(!window.BrewCrewLab||!S) return; if(!((typeof bcAdminT
     if(sku.indexOf('frame_')===0) add(e.frames,sku);
     else if(sku.indexOf('lux_')===0){ add(e.lux,sku.slice(4)); S.skinOwned=S.skinOwned||{}; S.skinOwned['lux:'+sku.slice(4)]=1; }
     else if(sku.indexOf('int_')===0) add(e.interiors,sku);
-    else if(['flagship','uniform','music','starter'].indexOf(sku)>=0) add(e.extras,sku);
+    else if(['flagship','uniform','music','starter','supply_auto'].indexOf(sku)>=0) add(e.extras,sku);
   }); }catch(x){}
   try{ if(typeof SKIN_DEF!=='undefined'){ S.skinOwned=S.skinOwned||{}; Object.keys(SKIN_DEF).forEach(function(cat){ SKIN_DEF[cat].forEach(function(d){ if(!S.skinOwned[cat+':'+d[0]]){ S.skinOwned[cat+':'+d[0]]=1; ch=true; } }); }); } }catch(x){}
   try{ var z=szState(); var need=SZ_TIERS*SZ_TIER; if(z.sp<need){ z.sp=need; ch=true; } }catch(x){}
@@ -15380,7 +15517,7 @@ window.__grantNow=grant;
 })();
 
 function bcStarHTML(){return '<img class="bc-currency-star" src="img/ui/star.svg" alt="Stars">';}
-function bcPriceHTML(p){return '<span class="bc-money-price" aria-label="'+nf(p.currency==='GAME'?p.gamePrice:p.stars)+' '+(p.currency==='GAME'?'игровых рублей':'Telegram Stars')+'">'+nf(p.currency==='GAME'?p.gamePrice:p.stars)+(p.currency==='GAME'?' <span class="bc-cash-symbol">₽</span>':' '+bcStarHTML())+'</span>';}
+function bcPriceHTML(p){return (p.discount?'<s>'+nf(p.original)+' ★</s> <b style="color:#b44b25">−'+p.discount+'%</b> ':'')+'<span class="bc-money-price" aria-label="'+nf(p.currency==='GAME'?p.gamePrice:p.stars)+' '+(p.currency==='GAME'?'игровых рублей':'Telegram Stars')+'">'+nf(p.currency==='GAME'?p.gamePrice:p.stars)+(p.currency==='GAME'?' <span class="bc-cash-symbol">₽</span>':' '+bcStarHTML())+'</span>';}
 function bcGameHas(sku){var p=BC_STORE[sku];if(!S||!p)return false;if(S.c&&S.c.gameOwned&&S.c.gameOwned[sku])return true;if(p.category==='style')return (S.szStyles||[]).includes(sku)||(S.ent&&S.ent.interiors||[]).includes(sku);if(p.category)return !!(S.skinOwned&&S.skinOwned[p.category+':'+p.skin]);return !!(S.ent&&S.ent.extras||[]).includes(sku);}
 function bcGameRestore(force){
  if(!S)return;S.c=S.c||{};S.c.gameOwned=S.c.gameOwned||{};if(!force&&BC_GAME_RESTORED_STATE===S&&BC_GAME_OWNED_REF===S.c.gameOwned)return;BC_GAME_RESTORED_STATE=S;BC_GAME_OWNED_REF=S.c.gameOwned;
@@ -15453,7 +15590,7 @@ MODAL15.bc_checkout=function(box,m,btn){var p=BC_STORE[m.sku];if(!p){box.append(
 };
 function bcPolishStars(root){if(!root)return;var walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),nodes=[],n;while(n=walker.nextNode())if(n.nodeValue.includes('★'))nodes.push(n);nodes.forEach(function(t){if(t.parentElement&&['SCRIPT','STYLE','SVG'].includes(t.parentElement.tagName))return;var a=t.nodeValue.split('★'),f=document.createDocumentFragment();a.forEach(function(part,i){if(i){var im=document.createElement('img');im.className='bc-currency-star';im.src='img/ui/star.svg';im.alt='Stars';f.append(im);}f.append(document.createTextNode(part));});t.replaceWith(f);});}
 var bcMixedShop=shopPanel;
-shopPanel=function(p){bcGameRestore();bcMixedShop(p);
+shopPanel=function(p){if(!window.bcPriceAt||Date.now()-window.bcPriceAt>15000){window.bcPriceAt=Date.now();syncStarPrices()}bcGameRestore();bcMixedShop(p);
  p.querySelectorAll('[data-bc-sku]').forEach(function(card){var item=BC_STORE[card.dataset.bcSku];if(item&&item.currency==='GAME'){var gift=card.querySelector('.gift');if(gift)gift.remove();if(item.category==='room'&&S.c.roomLicenses&&S.c.roomLicenses[item.skin]&&!S.skinOwned['room:'+item.skin])card.querySelector('.u6act').append(el('<small class="bc-repeat-free">Без повторной оплаты</small>'));}});
  var legend=el('<div class="u6note bc-price-legend"><b>₽</b> — игровые деньги из кассы · '+bcStarHTML()+' — Telegram Stars</div>');p.prepend(legend);
  p.querySelectorAll('.u6note').forEach(function(n){if(/Покупки за Telegram Stars|Оплата деньгами появится/.test(n.textContent))n.textContent='Обычные вещи покупаются за выручку, редкое оформление — за Stars.';});bcPolishStars(p);
@@ -15472,7 +15609,7 @@ if(S)bcGameRestore();
 var bcBalanceItems=shop29Items;
 shop29Items=function(){var all=bcBalanceItems.apply(this,arguments);Object.values(all).forEach(function(group){(group.list||[]).forEach(function(item){var p=BC_STORE[item.id];if(p&&p.cashAmount){item.d=p.desc;item.k=item.id==='starter'?'набор':nf(p.cashAmount/1000000)+' млн ₽';}});});return all;};
 var bcBalanceApi=apiPost;
-apiPost=function(path,data){if(path==='/api/invoice')data=Object.assign({},data||{},{shopVersion:2});return bcBalanceApi.call(this,path,data);};
+apiPost=function(path,data){if(path==='/api/invoice')data=Object.assign({},data||{},{shopVersion:2,expectedStars:BC_STORE[data.item]?.stars});return bcBalanceApi.call(this,path,data);};
 var bcFixedCashNew=newState;
 newState=function(){var paid=S&&S.c&&S.c.fixedCashApplied,next=bcFixedCashNew.apply(this,arguments);if(paid)next.c.fixedCashApplied=JSON.parse(JSON.stringify(paid));return next;};
 var bcFixedCashTrack=onTrack;
@@ -15555,7 +15692,7 @@ var BC_SHOP_GROUPS=[
  {id:'furniture',name:'Мебель и интерьер',cats:['table','chair','bstool','floor','backfloor','wall','win','bar','barf']},
  {id:'equipment',name:'Техника',cats:['mach','grind','terminal','kassa']},
  {id:'decorgrp',name:'Декор',cats:['decor','art','sign','font','p:frames']},
- {id:'misc',name:'Разное',cats:['p:more','uni']}
+ {id:'misc',name:'Разное',cats:['p:more']}
 ];
 var bcGroupedShop=shopPanel;
 shopPanel=function(p){
@@ -16511,24 +16648,10 @@ MODAL15.nw=function(box,m,btn){ var st=nwState(); var w=S.nw;
 function avgRev(){ var h=(S.fin&&S.fin.hist)||[], a=h.slice(0,7).map(function(x){return Number(x&&x.rev)||0;}).filter(function(v){return v>0;}); return a.length?a.reduce(function(p,c){return p+c;},0)/a.length:0; }
 function rcCheck(){ if(!S) return; S.rc=S.rc||{}; var now=Date.now(), seen=S.rc.seen||PREV_SAVED||now; S.rc.seen=now;
   var gap=now-seen, days=Math.floor(gap/DAY); if(days<2||now-(S.rc.last||0)<5*DAY) return;
-  var tier=days>=21?4:days>=8?3:days>=4?2:1, base=Math.max(60000,Math.round(avgRev()/1000)*1000)||60000, mult=[0,0.5,1,1.5,2.5][tier];
-  var best=S.staff.filter(function(s){return !s.isYou;}).sort(function(a,c){return (c.lvl||0)-(a.lvl||0);})[0];
-  S.rc.last=now; S.rc.pending={days:days,tier:tier,money:base*mult,who:best?best.name:'',whoF:best&&best.sex==='f'}; save();
-  setTimeout(function(){ queueModal({kind:'rc'}); },1500); }
-var RC_T=['','Небольшой сундук','Сундук побольше','Большой сундук','Огромный сундук'];
-MODAL15.rc=function(box,m,btn){ var p=S.rc&&S.rc.pending; if(!p){ closeModal(); return; }
-  var story=p.who?('Пока тебя не было '+p.days+' '+plural(p.days,'день','дня','дней')+', '+p.who+' '+(p.whoF?'держала':'держал')+' кофейню. '+(p.whoF?'Устала':'Устал')+', но справил'+(p.whoF?'ась':'ся')+'. Постоянные гости спрашивали, где хозяин.'):'Пока тебя не было '+p.days+' '+plural(p.days,'день','дня','дней')+', соседи заглядывали в окно и спрашивали, когда откроешься.';
-  var list=['+'+fmt(p.money)+' ₽ в кассу','Гостей +'+[0,15,25,30,40][p.tier]+'% на '+[0,24,48,48,72][p.tier]+' игровых часов'];
-  if(p.tier>=2) list.push('Вся команда в отличном настроении');
-  if(p.tier===3) list.push('Опытный сотрудник 5 уровня в команду');
-  if(p.tier>=4) list.push('Легендарный сотрудник в команду');
-  box.append(el('<div class="rc-h"><div class="rc-box"><i></i></div><div class="eyebrow">С возвращением</div><h2>'+RC_T[p.tier]+'</h2><p>'+esc(story)+'</p><ul>'+list.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul><p class="rc-n">Чем дольше пауза, тем больше сундук. Но лучше заходи каждый день.</p></div>'));
-  box.append(btn('Открыть сундук',function(){ S.money+=p.money; earnedMod('traffic',1+[0,15,25,30,40][p.tier]/100,[0,24,48,48,72][p.tier],'Сундук возвращения');
-    if(p.tier>=2) S.staff.forEach(function(s){ if(!s.isYou) s.mood=100; });
-    if(p.tier===3) giveStaff(needRole(),5);
-    if(p.tier>=4){ try{ var L=makeLegend(); if(L){ hire(L,'main','white'); if(S.isOpen) L.today='work'; } }catch(e){} }
-    S.rc.pending=null; structDirty=true; try{ syncScene('main'); sfx('level'); }catch(e){} save(); closeModal(); toast('Сундук открыт: +'+fmt(p.money)+' ₽'); }));
-};
+  S.rc.last=now;S.rc.pending={days,money:Math.min(15000,Math.max(3000,Math.round(avgRev()*.02/100)*100))};save();
+  queueModal({kind:'rc'});}
+MODAL15.rc=function(box,m,btn){const p=S.rc?.pending;if(!p){closeModal();return}
+ box.append(el('<h2>С возвращением!</h2>'),el('<p>На первую закупку · '+fmt(p.money)+' ₽</p>'),btn('Забрать',()=>{if(S.rc.pending!==p)return;S.rc.pending=null;income(p.money,'events','С возвращением');save();closeModal()}));};
 function plural(n,a,b,c){ n=Math.abs(n)%100; var k=n%10; if(n>10&&n<20) return c; if(k>1&&k<5) return b; if(k===1) return a; return c; }
 
 /* ---------- кнопка подарка у сцены и запуск ---------- */
@@ -16549,7 +16672,7 @@ try{ var ORD=['money','pass','more','styles','atm','vip','frames']; SHOP29_TABS.
 var css=document.createElement('style'); css.textContent='.nw-h h2,.rc-h h2{margin:2px 0 6px}.nw-h p,.rc-h p{margin:0 0 10px;font-size:14px;line-height:1.4}.nw-g{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0 10px}.nw-c{position:relative;border:1.5px solid #e2cfae;border-radius:10px;padding:7px 7px 18px;background:#fbf4e6;font-size:11px;line-height:1.25;display:flex;flex-direction:column;gap:2px;min-height:78px}.nw-c b{font-size:11px;color:#8a6a46}.nw-c span{font-weight:800;font-size:12.5px;color:#2e1d10}.nw-c i{font-style:normal;color:#6b5039}.nw-c em{position:absolute;left:7px;bottom:4px;font-style:normal;font-weight:800;font-size:10.5px;color:#8a6a46}.nw-big{grid-column:1/-1;min-height:62px;background:#2e1d10;border-color:#2e1d10}.nw-big b,.nw-big i,.nw-big em{color:#f0d8a8}.nw-big span{color:#ffd27a;font-size:15px}.nw-got{opacity:.55}.nw-big.nw-now{background:#2e1d10;border-color:#f5c76a;box-shadow:0 0 0 2px #f5c76a inset}.nw-big.nw-now em{color:#ffd27a}.nw-got em{color:#3d8a4a}.nw-now{border-color:#e39b2e;background:#fff0cf;box-shadow:0 0 0 2px #f5c76a inset}.nw-now em{color:#c06a00}.nw-lock{filter:saturate(.6)}.nw-res{background:#e8f4e4;border-radius:10px;padding:10px;margin:0 0 10px;display:flex;flex-direction:column;gap:3px;font-size:13.5px}.nw-res b{color:#24602f}.nw-btn{position:relative}.nw-btn .nw-dot{position:absolute;top:3px;right:3px;width:9px;height:9px;border-radius:5px;background:#e5483a;display:none}.nw-btn.on .nw-dot{display:block}.nw-btn.on{animation:nwPulse 1.6s ease-in-out infinite}@keyframes nwPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}.rc-h{text-align:center}.rc-h ul{text-align:left;margin:8px 0 10px;padding-left:20px;font-size:14px;line-height:1.6;font-weight:700}.rc-n{font-size:12px!important;opacity:.7}.rc-box{width:84px;height:64px;margin:6px auto 10px;position:relative;background:#a5672f;border:4px solid #4a2a12;border-radius:8px 8px 6px 6px;box-shadow:inset 0 -10px 0 #8a5222}.rc-box:before{content:"";position:absolute;left:-4px;right:-4px;top:-4px;height:24px;background:#c07b38;border:4px solid #4a2a12;border-radius:10px 10px 2px 2px}.rc-box i{position:absolute;left:50%;top:14px;width:14px;height:16px;margin-left:-7px;background:#f2c14e;border:3px solid #4a2a12;border-radius:3px}';
 document.head.appendChild(css);
 window.nwForce=function(){ window.__nwForce=true; if(S.nw&&S.nw.off) delete S.nw; if(S.nw) S.nw.last=null; };
-window.rcForce=function(days){ window.__nwForce=true; S.rc=S.rc||{}; S.rc.last=0; S.rc.seen=Date.now()-days*86400000; booted=false; };
+
 })();
 
 /* ===== Монетизация: предложение при нехватке денег и набор выходных ===== */
@@ -17516,7 +17639,7 @@ function settle(m,handed){
    const rescued=!ok&&bar&&chance(Math.min(.9,.55+.015*(bar.lvl||1)));
    if(ok){income(bonus,'events','Точная сборка · '+o.d);addXp(8);repAdd(.005);sfx('coin');}
    if(ok||rescued)finishJob(id,{g});
-   else guestLeaves(id,g,'recipe');
+   else {g._rv=1;guestLeaves(id,g,'recipe');}
    const feedback=el('<div class="toast" role="status">'+(ok?'Супер! +'+fmt(bonus)+' ₽':rescued?'Бариста спас заказ':'Гость недоволен — не тот напиток')+'</div>');
    document.body.appendChild(feedback);setTimeout(()=>feedback.remove(),1800);
  }
@@ -17535,10 +17658,13 @@ window.offerBrew=function(id,item,g){
  queueModal(m);
  return true;
 };
+MODAL15.shiftIncome=function(box,m,btn){
+ box.append(el('<div class="eyebrow">Пока тебя не было</div>'),el('<h2>Кофейня заработала '+fmt(m.amount)+' ₽</h2>'),btn('Забрать',()=>{if(modals[0]!==m)return;closeModal();save();sfx('coin')}));
+};
 MODAL15.mk=function(box,m,btn){
  const {order:o,choice:c,options}=m;
  box.classList.add('brewTicket');
- const top=el('<div class="btTop"><b>Заказ · +'+fmt(m.bonus)+' ₽</b><strong>5,0 с</strong></div>');
+ const top=el('<div class="btTop"><b>Заказ · +'+fmt(m.bonus)+' ₽</b><strong>10,0 с</strong></div>');
  const time=top.querySelector('strong'),line=el('<div class="btLine"></div>');
  const title=el('<div class="btOrder">'+esc(o.d+' · '+o.s)+'<small>'+esc([o.milk&&o.milk+' молоко',o.extra,'Сахар ×'+o.sugar,o.spice?'Корица':'Без корицы'].filter(Boolean).join(' · '))+'</small></div>');
  box.append(top,line,title);
@@ -17566,13 +17692,13 @@ MODAL15.mk=function(box,m,btn){
  add.onclick=()=>{c.sugar=Math.min(3,c.sugar+1);extras()};
  spice.onclick=()=>{c.spice=!c.spice;extras()};
  bottom.append(minus,add,count,spice);box.append(bottom,give);extras();update();
- m.deadline??=Date.now()+5000;
+ m.deadline??=Date.now()+10000;
  clearInterval(m.timer);
  m.timer=setInterval(()=>{
    const left=Math.max(0,m.deadline-Date.now());
    if(!left||!modals.includes(m)){settle(m,false);return;}
    time.textContent=(Math.ceil(left/100)/10).toFixed(1).replace('.',',')+' с';
-   line.style.transform='scaleX('+left/5000+')';
+   line.style.transform='scaleX('+left/10000+')';
    if(left<1500)line.style.background='#ba452b';
  },50);
 };
@@ -18369,8 +18495,8 @@ function addRev(g,stars,txt,cause){ try{ S.reviews=S.reviews||[]; S.reviews.unsh
   S.reviews=S.reviews.slice(0,25); REP_CAUSE='reviews'; repAdd((stars-3)*0.025); REP_CAUSE=null;
   S.c.revG=S.c.revG||{}; S.c.revG[cause||'x']=(S.c.revG[cause||'x']||0)+1;
   if(stars<=2&&!HOOK.quiet) HOOK.toast('Гость оставил отзыв: '+stars+' из 5'); HOOK.struct(); }catch(e){} }
-var _gl=guestLeaves; guestLeaves=function(id,g,why){ var r=_gl.apply(this,arguments); try{ if(on()&&g&&!g._rv&&chance(0.4)){ g._rv=1; var k=why==='wait'?'wait':why==='empty'?'empty':(why==='dirty'||why==='mess')?'dirty':(RT_[why]?why:'other'); addRev(g, chance(0.6)?1:2, pick(RT_[k]||RT_.other), k); } }catch(e){} return r; };
-var _co=completeOrder; completeOrder=function(id,g,tapped){ var w=g?(g.waitMax||g.wait||0):0, pt=g?g.patience||60:60; var r=_co.apply(this,arguments); try{ if(on()&&g&&!g._rv&&g.state!=='leave'){
+var _gl=guestLeaves; guestLeaves=function(id,g,why){ var r=_gl.apply(this,arguments); try{ if(on()&&['dirty','mess'].includes(why)&&g&&!g._rv&&chance(0.4)){ g._rv=1; var k=why==='wait'?'wait':why==='empty'?'empty':(why==='dirty'||why==='mess')?'dirty':(RT_[why]?why:'other'); addRev(g, chance(0.6)?1:2, pick(RT_[k]||RT_.other), k); } }catch(e){} return r; };
+var _co=completeOrder; completeOrder=function(id,g,tapped){ var w=g?(g.waitMax||g.wait||0):0, pt=g?g.patience||60:60; var r=_co.apply(this,arguments); try{ if(on()&&g&&!g._rv&&g.state!=='brew'&&g.state!=='leave'){
   var tired=workingStaff(id).filter(function(s){ return s.role==='Бариста'&&!s.isYou; }).some(function(s){ return (s.fatigue||0)>80; });
   if(tired&&chance(0.05)){ g._rv=1; addRev(g,2,pick(RT_TIRED),'tired'); }
   else if(w>pt*0.7&&chance(0.12)){ g._rv=1; addRev(g,3,pick(RT_LONG),'long'); }
@@ -18872,6 +18998,33 @@ html body .modal .crew-actions .btn:last-child svg{width:20px;height:20px}
  if(sheet==='hall'||sheet==='shop')openSheet(null);
  document.querySelectorAll('#hallnav [data-t="season"]').forEach(b=>b.remove());
 })();
+</script>
+<style>
+#hud2 .h11 .shiftGoals{flex:1 1 0;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:3px;container-type:inline-size;pointer-events:auto}
+#hud2 .shiftGoals button{position:relative;display:flex;align-items:center;gap:4px;min-width:0;min-height:21px;padding:2px 6px 3px;border:0;border-radius:7px;background:#60412e;color:#ffe4ad;overflow:hidden;font:700 10px/1.1 "Golos Text",sans-serif;cursor:pointer}
+#hud2 .shiftGoals svg{width:13px;height:13px;flex:none}
+#hud2 .shiftGoals span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#hud2 .shiftGoals b{color:#fff9ec;margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+#hud2 .shiftGoals i{position:absolute;height:2px;bottom:0;left:0;background:#edb256}
+#hud2 .shiftGoals [data-shift=season]{background:#394c59;color:#d0efff}
+#hud2 .shiftGoals [data-shift=season] i{background:#94d9ff}
+@container(max-width:106px){#hud2 .shiftGoals span{display:none}#hud2 .shiftGoals button{padding-inline:3px;gap:1px}}
+@container(max-width:75px){#hud2 .shiftGoals svg{display:none}#hud2 .shiftGoals b{font-size:9px;margin:auto}}
+html body #panel .bc-task-events .card{display:block;transform:none!important;rotate:none!important;animation:none!important;background:var(--card,#fff9ed)!important;color:var(--ink)!important;border:1px solid #ae855459!important;border-left:4px solid #cc8d42!important;box-shadow:none!important;border-radius:15px!important;padding:12px!important;margin:8px 0!important}
+html body #panel .bc-task-events .hot{border-left-color:#d85434!important}
+#panel .bc-task-events .row{display:grid;grid-template-columns:1fr auto;gap:6px}
+#panel .bc-task-events .row .t{grid-column:1/-1;grid-row:2;font-weight:800}
+#panel .bc-task-events .row .sp{display:none}
+#panel .bc-task-events .tag{justify-self:start;font-size:11px}
+#panel .bc-task-events .d{line-height:1.35;margin-top:4px}
+</style>
+<style>
+#quickCrate{position:absolute;z-index:5;left:50%;bottom:56px;transform:translateX(-50%);border:1px solid #ffdc92;background:#482d20;color:#fff4d8;white-space:nowrap;max-width:98%;font:bold 12px var(--body);padding:10px 12px;border-radius:20px;box-shadow:0 3px 9px #24140850}
+.fly.bcCashFloat{padding:4px 8px;border-radius:16px;background:#412517dd;color:#ffdd85;font:800 15px var(--body);white-space:nowrap}
+.fly.bcCashFloat.jackpot{background:#ffcf61;color:#542b15;box-shadow:0 0 18px #ffdb67;font-size:19px;text-shadow:none}
+</style>
+<script>
+setInterval(()=>{if(!S||document.hidden)return;supplyButton();const panel=document.querySelector('#panel');if(sheet==='hall'&&hallTab==='stock'&&panel?.dataset.offer!==undefined&&panel.dataset.offer!==offerKey()){structDirty=true;renderSheet();return}const t=document.getElementById('dealClock');if(t){const left=Math.ceil((720000-Date.now()%7200000)/1000);if(left<=0){structDirty=true;renderSheet();return}t.textContent='Осталось '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')}},800);
 </script>
 </body>
 </html>

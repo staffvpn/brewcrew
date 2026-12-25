@@ -1,3 +1,4 @@
+import {price,readPrices} from '../_prices.js';
 import {passClosed} from '../_lib.js';
 // POST /api/invoice — создаёт ссылку на оплату звёздами для товара из каталога.
 import { seasonBoostError } from '../_purchases.js';
@@ -37,12 +38,14 @@ export async function onRequestPost({ request, env }) {
     if (!chk.ok) return json({ ok: false, error: chk.error });
     g = chk.id; gName = chk.cafe;
   }
+  const charge=item.sub?item.stars:price(body.item,await readPrices(env)).stars;
+  if((body.expectedStars??item.stars)!==charge)return json({ok:false,error:'Цена изменилась. Открой магазин заново.'},409);
   const n=crypto.randomUUID().replaceAll('-','').slice(0,16);
   const payload=JSON.stringify(g?{u:user.id,i:body.item,g,n}:{u:user.id,i:body.item,n});
-  await env.DB.prepare('INSERT OR REPLACE INTO cache (key,val,at) VALUES (?1,?2,?3)').bind('invoice_'+n,JSON.stringify({u:user.id,i:body.item,g,amount:item.stars,...(body.item==='pass_boost15'?{seasonAt:now}:{}),...(item.cashAmount?{cashVersion:2,cashAmount:item.cashAmount}:{})}),Date.now()).run();
+  await env.DB.prepare('INSERT OR REPLACE INTO cache (key,val,at) VALUES (?1,?2,?3)').bind('invoice_'+n,JSON.stringify({u:user.id,i:body.item,g,amount:charge,...(body.item==='pass_boost15'?{seasonAt:now}:{}),...(item.cashAmount?{cashVersion:2,cashAmount:item.cashAmount}:{})}),Date.now()).run();
   const title = g ? ('Подарок: ' + item.title).slice(0, 32) : item.title;
   const desc = g ? ('Подарок для кофейни «' + gName + '». ' + item.desc).slice(0, 255) : item.desc;
-  const req = { title, description: desc, payload, currency: 'XTR', prices: [{ label: title, amount: item.stars }] };
+  const req = { title, description: desc, payload, currency: 'XTR', prices: [{ label: title, amount: charge }] };
   if (item.sub) req.subscription_period = 2592000;
   const r = await tgApi(env, 'createInvoiceLink', req);
   if (!r.ok) return json({ ok: false, error: r.description || 'telegram error' }, 502);
