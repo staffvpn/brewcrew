@@ -52,31 +52,40 @@ trainCost=function(employee){
 staffModal=function(box,m,btn){
   const s=S.staff.find(x=>x.id===m.sid);
   if(!s || s.isYou || s.today==='sub'){closeModal();return;}
-  const acts=el('<div class="acts"></div>');
+  const acts=el('<div class="acts crew-actions"></div>');
   const onDuty=staffOnDuty(s)&&isWorking();
-  function action(label,fn,disabled=false,cls='ghost'){
+  const icons={
+    hit:'M14 2 4 14h7l-1 8 10-12h-7z',
+    rest:'M3 9h14v5a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5zM17 10h2a3 3 0 0 1 0 6h-2M7 6V3m5 3V2M3 22h15',
+    train:'M2 9l10-5 10 5-10 5zM6 11v6q6 5 12 0v-6M22 9v8',
+    promote:'M5 12l7-7 7 7M5 19l7-7 7 7',
+    bonus:'M3 9h18v4H3zM5 13v8h14v-8M12 9v12M12 9C2 9 5 0 9 4Q12 6 12 9C22 9 19 0 15 4Q12 6 12 9',
+    fire:'M10 3H4v18h6M9 12h12m-5-5 5 5-5 5'
+  };
+  function action(icon,label,fn,disabled=false,cls='ghost'){
     const b=btn(label,()=>{
       if(!S.staff.includes(s)||b.disabled)return;
       fn(b);
     },cls);
+    b.prepend(el('<span class="crew-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[icon]+'"/></svg></span>'));
     b.disabled=disabled;
     acts.append(b);
   }
   function finish(){
     save();structDirty=true;closeModal();
   }
-  action('Дать пиздюлей',()=>{
+  action('hit','Дать пиздюлей',()=>{
     if(!staffOnDuty(s)||!isWorking())return;
     punish(s,'hit');s.distract=null;checkPatience(s);finish();
   },!onDuty,'red');
-  action('Перерыв',()=>{if(staffTakeBreak(s))finish();},staffBreakStatus(s).disabled);
+  action('rest','Перерыв',()=>{if(staffTakeBreak(s))finish();},staffBreakStatus(s).disabled);
   if(s.lvl>=RANK_CAP[s.rank]){
-    action(s.rank===3?'Макс. уровень':'Повысить',()=>{
+    action('promote',s.rank===3?'Макс. уровень':'Повысить',()=>{
       const r=tryPromote(s);finish();if(!r.ok)toast(r.t);
     },!promoInfo(s).can,'');
   }else{
     const t=trainInfo(s);
-    action(s.trainNext?'На курсах':t.can?'Обучить · '+fmtR(t.cost):'Обучить',()=>{
+    action('train',s.trainNext?'На курсах':t.can?'Обучить · '+fmtR(t.cost):'Обучить',()=>{
       const current=trainInfo(s);
       if(!current.can||current.cost!==t.cost||S.money<current.cost){toast('Не хватает денег');return;}
       spend(current.cost,'other','Обучение: '+s.name);
@@ -84,14 +93,14 @@ staffModal=function(box,m,btn){
     },!t.can||s.today==='training'||S.money<t.cost,'');
   }
   const bonus=Math.max(100,Math.round(shiftPay(s)/100)*100);
-  action('Премия · '+fmtR(bonus),b=>{
+  action('bonus','Премия · '+fmtR(bonus),b=>{
     if(S.money<bonus)return;
     b.disabled=true;
     spend(bonus,'wages','Премия: '+s.name);
     giveBonus(s);finish();
   },S.money<bonus);
-  action('Уволить',b=>{
-    if(!b.dataset.sure){b.dataset.sure='1';b.textContent='Точно уволить?';return;}
+  action('fire','Уволить',b=>{
+    if(!b.dataset.sure){b.dataset.sure='1';b.lastChild.textContent='Точно уволить?';return;}
     applyFx({fire:1},{sid:s.id});
     for(const x of S.staff)if(x.room===s.room)x.mood=clamp(x.mood-4,0,100);
     achCheck();finish();
@@ -99,7 +108,7 @@ staffModal=function(box,m,btn){
   const close=btn('×',closeModal,'ghost');
   close.setAttribute('aria-label','Закрыть');
   close.style.cssText='width:42px;min-height:42px;margin:0 0 0 auto;font-size:22px';
-  const title=crewIdentity(s);title.append(close);
+  const title=crewIdentity(s);title.className='row crew-head';title.append(close);
   box.append(title,acts);
 };
 })();

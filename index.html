@@ -12936,7 +12936,7 @@ function hud2(){
   var html='<div class="h2row"><div class="h2name"><b>'+esc(S.name)+'</b><s>'+WEEKDAYS[weekday()]+' · день '+S.day+' · '+clockStr()+'</s></div>'+
     '<div class="h2money'+(S.money<0?' neg':'')+'">'+IC.coin+'<b>'+money+'</b></div></div>'+
     '<div class="h2chips"><span class="h2c">'+wIcon()+'<b>'+WEATHER[S.weather].n+'</b></span><span class="h2c">'+IC.star+'<b>'+(S.rep||0).toFixed(1).replace('.',',')+'</b></span>'+
-    '<span class="h2c">'+IC.lvl+'<b>ур. '+S.level+'</b></span><span class="h2c grow">'+IC.trend+'<b>'+rev+' ₽</b><em>сегодня</em></span></div>';
+    '<span class="h2c grow">'+IC.trend+'<b>'+rev+' ₽</b><em>сегодня</em></span></div>';
   if(html!==H2C){ H2C=html; box.innerHTML=html; }
   var pills=document.getElementById('pills');
   if(pills) Array.prototype.forEach.call(pills.children,function(p){ if(p.dataset.ic) return; p.dataset.ic='1'; var sp=document.createElement('span'); sp.className='pic'; sp.innerHTML=pillIcon(p.textContent||''); p.insertBefore(sp,p.firstChild); });
@@ -13307,7 +13307,7 @@ hud2=function(){
     '<span class="h2c">'+wIcon()+'<b>'+WEATHER[S.weather].n+'</b></span><i class="h2sp"></i>'+
     '<div class="h2money'+(S.money<0?' neg':'')+'">'+IC.coin+'<b>'+money+'</b></div></div>'+
     '<div class="h2chips"><span class="h2c">'+IC.star+'<b>'+(S.rep||0).toFixed(1).replace('.',',')+'</b></span>'+
-    '<span class="h2c">'+IC.lvl+'<b>ур. '+S.level+'</b></span><span class="h2c grow">'+IC.trend+'<b>'+rev+' ₽</b><em>сегодня</em></span></div>';
+    '<span class="h2c grow">'+IC.trend+'<b>'+rev+' ₽</b><em>сегодня</em></span></div>';
   if(html!==H2C){ H2C=html; box.innerHTML=html; }
 };
 var CSS7=`
@@ -13805,7 +13805,7 @@ hud2=function(){
   if(!box){ box=document.createElement('div'); box.id='hud2'; top.appendChild(box); top.classList.add('h2on'); }
 
   var html='<div class="h2row h11"><div class="h2time">'+wIcon()+'<b>'+clockStr()+'</b><s>'+WEEKDAYS[weekday()]+' · д.'+S.day+'</s></div>'+
-    '<span class="h2c">'+IC.lvl+'<b>'+S.level+'</b></span><i class="h2sp"></i>'+
+    '<i class="h2sp"></i>'+
     '<div class="h2money'+(S.money<0?' neg':'')+'">'+IC.coin+'<div class="h11m"><b>'+fmt(S.money)+' ₽</b></div></div></div>';
   if(html!==H2C){ H2C=html; box.innerHTML=html; }
 };
@@ -18696,7 +18696,7 @@ Promise.resolve(window.BrewCrewLab?.ready).then(function(){return BrewCrewFreeze
 </script>
 <script src="long-table-lab.js?v=2"></script>
 <link rel="stylesheet" href="cafe-ui.css?v=2">
-<script src="cafe-ui.js?v=4"></script>
+<script src="cafe-ui.js?v=5"></script>
 <script src="panel-scroll.js?v=1"></script>
 <link rel="stylesheet" href="supplier-lab.css?v=3">
 <script src="supplier-rules.js?v=10"></script>
@@ -18729,6 +18729,17 @@ html body .staff-settings .staff-setting select.field{width:auto;min-width:0;fle
 .staff-setting-note{margin:3px 0 0 31px;font-size:11px}
 html body .modal.staff-dialog .staff-rate{margin:0 0 0 auto!important;width:auto!important;min-height:36px;padding:4px 9px;font-size:12px}
 .staff-bio{margin:5px 0;color:var(--ink);font-size:12px}
+html body .modal .crew-head{display:flex;align-items:center;gap:12px;padding:12px;background:var(--soft);border-radius:18px;margin-bottom:12px;border:1px solid var(--line)}
+.crew-head .spr{flex:none;border-radius:12px;box-shadow:0 0 0 3px var(--card)}
+.crew-head>div:nth-child(2){min-width:0;overflow-wrap:anywhere;font-size:18px;line-height:1.15}
+.crew-head .d{margin:5px 0 0;font-size:13px}
+html body .crew-head .btn{flex:none;padding:0!important;margin:0 0 0 auto!important;border-radius:50%!important}
+html body .modal .crew-actions{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:0}
+html body .modal .crew-actions .btn{border-radius:16px!important;gap:6px;min-height:78px;font-size:14px!important;min-width:0}
+.crew-actions .crew-symbol{display:flex;flex:none;line-height:1}
+.crew-actions svg{width:24px;height:24px}
+html body .modal .crew-actions .btn:last-child{grid-column:1/-1;flex-direction:row;min-height:45px;color:var(--badI)!important;background:var(--badB)!important;gap:9px}
+html body .modal .crew-actions .btn:last-child svg{width:20px;height:20px}
 .staff-bio summary{cursor:pointer;font-weight:700}
 </style>
 <script src="expanded-queue.js?v=2"></script>
