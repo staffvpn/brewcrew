@@ -6,6 +6,8 @@ export const ADMINS = [929887068, 432943377, 5822259013];
 const WINTER_START = Date.parse('2026-12-05T08:28:43.325Z');
 const WINTER_END = Date.parse('2027-01-11T00:00:00+03:00');
 const MSK_OFFSET = 3 * 3600000;
+export function seasonClosed(ts=Date.now()){return ts>=WINTER_END}
+export function passClosed(sku){return seasonClosed()&&["pass","pass15","pass_boost15"].includes(sku)}
 export function sezId(ts = Date.now()) {
   const id = new Date(ts + MSK_OFFSET).toISOString().slice(0, 7);
   if (ts >= WINTER_START && ts < WINTER_END) return '2026-12';

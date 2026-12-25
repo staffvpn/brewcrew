@@ -1,3 +1,4 @@
+import {seasonClosed} from '../_lib.js';
 import {guardNewCafe} from '../_recovery.js';
 import {safeAdminSnapshot} from '../_admin-assets.js';
 import { publicCafe } from '../_cafe-public.js';
@@ -59,9 +60,9 @@ export async function onRequestPost({ request, env, waitUntil }) {
   // продажа сети: старая кофейня уходит из рейтинга сезона
   if (Number(s.sold) > 0) { try { const sk = 'sold_' + user.id + '_' + Math.round(Number(s.sold)); const was = await env.DB.prepare('SELECT key FROM cache WHERE key = ?1').bind(sk).first();
       if (!was) { await env.DB.prepare('INSERT OR IGNORE INTO cache (key, val, at) VALUES (?1, ?2, ?3)').bind(sk, '1', now).run(); await env.DB.prepare('UPDATE players SET best_day = ?2, earned = 0 WHERE tg_id = ?1').bind(user.id, Math.max(0, Number(s.bd_new) || 0)).run(); } } catch {} }
-  if (Number(s.sold) > 0) { try { const r = await env.DB.prepare('DELETE FROM season WHERE tg_id = ?1 AND season = ?2 AND updated_at < ?3').bind(user.id, sezId(now), Math.min(Number(s.sold), now)).run(); if (r && r.meta && r.meta.changes) await env.DB.prepare('DELETE FROM cache WHERE key = ?1').bind('sz3_' + sezId(now)).run(); } catch {} }
+  if (!seasonClosed(now)&&Number(s.sold) > 0) { try { const r = await env.DB.prepare('DELETE FROM season WHERE tg_id = ?1 AND season = ?2 AND updated_at < ?3').bind(user.id, sezId(now), Math.min(Number(s.sold), now)).run(); if (r && r.meta && r.meta.changes) await env.DB.prepare('DELETE FROM cache WHERE key = ?1').bind('sz3_' + sezId(now)).run(); } catch {} }
   // сезон: очки за месяц
-  if (!ADMINS.includes(user.id) && s.sz === sezId(now) && Number.isFinite(Number(s.sp))) {
+  if (!seasonClosed(now)&&!ADMINS.includes(user.id) && s.sz === sezId(now) && Number.isFinite(Number(s.sp))) {
     await env.DB.prepare(`INSERT INTO season (season, tg_id, sp, cafe, city, first_name, badge, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
       ON CONFLICT(season, tg_id) DO UPDATE SET sp = ?3, cafe = ?4, city = ?5, first_name = ?6, badge = ?7, updated_at = ?8
       WHERE season.sp IS NOT ?3 OR season.badge IS NOT ?7 OR season.cafe IS NOT ?4`).bind(s.sz, user.id, Math.max(0, Math.min(1e7, Math.round(Number(s.sp)))), str(s.cafe), str(s.city, 20), str(user.first_name), s.bd ? 1 : 0, now).run();

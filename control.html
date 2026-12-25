@@ -38,12 +38,13 @@ function dashboard(d){
  const m=d.metrics,g=d.goal;
  main.innerHTML='<div class="lead"><div class="line"><small><i class="live"></i>Онлайн за 3 минуты</small><button id="live">Кто в игре ›</button></div><div class="big">'+fmt(m.online)+'</div><div class="numbers">'+[['Сегодня',m.today],['Новые',m.newPlayers],['Всего',m.total]].map(([t,v])=>'<div><small>'+t+'</small><b>'+fmt(v)+'</b></div>').join('')+'</div></div>';
  $('#live').onclick=()=>go('online');
- if(d.paused)main.append(button('Включены техработы',()=>go('settings'),'warn'));
+ const line=node('div','','line');line.append(node('h2','Сейчас в игре'),button('Обновить',()=>go('home')));main.append(line);
+ const list=node('div');list.style.maxHeight='32vh';list.style.overflowY='auto';main.append(list);
+ if(!d.live.length)list.append(node('small','За последние три минуты активности нет'));
+ d.live.forEach((p,i)=>{const b=button('',()=>{section='players';return run({token:d.token,action:d.rows[i][0].action})},'line');b.style='width:100%;margin-bottom:5px;text-align:left;padding:11px;overflow-wrap:anywhere';const name=node('span',p.name,'left');name.append(node('small',p.cafe+' · ур. '+p.level));b.append(name,node('span','›'));list.append(b)});
  form('find',true);
  for(const [k,title,sub,page] of [['star',fmt(m.stars)+' Stars сегодня','7 дней · '+fmt(m.week)+'  /  Всего · '+fmt(m.allStars),'purchases'],['cup','Золотой стакан',fmt(g.total)+' из '+fmt(g.target)+' стаканов','goal']]){
  const b=button('',()=>go(page));b.style='display:flex;width:100%;align-items:center;text-align:left;gap:12px;padding:13px;margin-top:10px';b.innerHTML='<span class="badge">'+icon(k)+'</span><span class="left">'+title+'<small>'+sub+'</small>'+(k==='cup'?'<progress max="100" value="'+Math.min(100,100*g.total/g.target)+'"></progress>':'')+'</span>'+icon('arrow');main.append(b)}
- main.append(node('h2','Быстрый доступ'));const grid=node('div','','grid');main.append(grid);
- for(const [k,label,page] of [['reports','Возвраты','retention'],['season','Пропуск','season'],['messages','Сообщения','messages'],['settings','Настройки','settings']]){const b=button(label,()=>go(page),'quick');b.prepend(document.createRange().createContextualFragment(icon(k)));grid.append(b)}
  const stamp=node('small','Данные на '+new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Moscow'})+' МСК');stamp.style.marginTop='14px';main.append(stamp)
 }
 function render(d){
@@ -63,13 +64,13 @@ async function run(payload){
  try{
  const res=await fetch('/api/control',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,initData:tg.initData}),signal:AbortSignal.timeout?.(45000)});
  const d=await res.json();if(!res.ok){if([401,403,428].includes(res.status)){main.replaceChildren();nav.style.display='none';statusBox.textContent=res.status===428?'Сначала подтвердите документы на стартовом экране игры.':'Откройте /admin заново в личном чате с ботом.';return}throw Error(d.error)}
- if(payload.page)section=({lookup:'players',online:'players',purchases:'reports',goal:'reports',retention:'reports',stats:'reports',season:'reports'})[payload.page]||payload.page;
+ if(payload.page)section=({lookup:'players',online:'players',purchases:'reports',goal:'reports',stats:'reports'})[payload.page]||payload.page;
  render(d)
  }catch(e){statusBox.textContent=e.message?.startsWith('Откройте')?e.message:'Не удалось подтвердить результат. Обновите обзор и проверьте данные.';main.replaceChildren(button('К обзору',()=>go('home')));window.scrollTo(0,0)}
  finally{busy=false;main.inert=false;document.body.removeAttribute('aria-busy')}
 }
 nav.style.display='none';nav.hidden=false;
-for(const [k,n] of Object.entries({home:'Обзор',players:'Игроки',reports:'Отчёты',messages:'Связь',settings:'Ещё'})){const b=button('',()=>go(k));b.dataset.page=k;b.innerHTML=icon(k)+n;nav.append(b)}
+for(const [k,n] of Object.entries({home:'Обзор',players:'Игроки',reports:'Статистика'})){const b=button('',()=>go(k));b.dataset.page=k;b.innerHTML=icon(k)+n;nav.append(b)}
 $('#logo').innerHTML=icon('cup');$('#refresh').innerHTML=icon('refresh');$('#refresh').onclick=()=>go('home');
 tg?.ready();tg?.expand();if(tg?.isVersionAtLeast?.('6.1'))tg.BackButton.onClick(()=>go('home'));go('home');
 </script></body></html>

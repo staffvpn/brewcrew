@@ -1,7 +1,9 @@
+import {seasonClosed} from '../_lib.js';
 // GET /api/season — снимок топ-10 сезона (по очкам), общий для всех, обновляется раз в 5 часов.
 import { json, ADMINS, sezId } from '../_lib.js';
 const SNAP_MS = 5 * 3600000;
 export async function onRequestGet({ env }) {
+  if(seasonClosed())return json({ok:false},410);
   if (!env.DB) return json({ ok: false }, 503);
   const season = sezId(), key = 'sz3_' + season, now = Date.now();
   try { const c = await env.DB.prepare('SELECT val, at FROM cache WHERE key = ?1').bind(key).first(); if (c && now - c.at < SNAP_MS) return json(Object.assign({ ok: true, season, at: c.at }, JSON.parse(c.val))); } catch {}

@@ -27,15 +27,14 @@ export async function statsText(env, days = 7) {
   const now = Date.now(), day = mskDay(now);
   const end = Date.parse(day + 'T00:00:00+03:00') + 86400000;
   const since = end - days * 86400000, first = mskDay(since);
-  const [subsNow, subsWas, nw, sources, returns, activity] = await Promise.all([
+  const [subsNow, subsWas, nw, sources, activity] = await Promise.all([
     env.DB.prepare("SELECT key,val FROM cache WHERE key GLOB 'subs_????-??-??' AND key <= ?1 ORDER BY key DESC LIMIT 1").bind('subs_'+day).first(),
     subsAt(env, first),
     env.DB.prepare('SELECT COUNT(*) n FROM players WHERE created_at >= ?1 AND created_at <= ?2').bind(since,now).first(),
     env.DB.prepare("SELECT COALESCE(src, '') s, COUNT(*) n FROM players WHERE created_at >= ?1 AND created_at <= ?2 GROUP BY s ORDER BY n DESC").bind(since,now).all(),
-    env.DB.prepare('SELECT src, COUNT(DISTINCT tg_id) n FROM src_log WHERE at >= ?1 AND at <= ?2 AND is_new = 0 GROUP BY src ORDER BY n DESC').bind(since,now).all(),
     env.DB.prepare('SELECT COUNT(*) n FROM days WHERE day >= ?1 AND day <= ?2').bind(first,day).first()
   ]);
-  const bySrc = sources.results || [], back = returns.results || [];
+  const bySrc = sources.results || [];
   const lines = [`<b>Brew Crew за ${days} дн.</b>`, `${first} — ${day} · МСК`, ''];
   if (subsNow && Number.isFinite(Number(subsNow.val))) {
     const n = Number(subsNow.val), diff = subsWas != null ? n - subsWas : null;
@@ -44,7 +43,6 @@ export async function statsText(env, days = 7) {
   }
   lines.push(`Новых игроков: ${nw ? nw.n : 0}`);
   bySrc.forEach(r => lines.push(`— ${r.s ? (SRC_N[r.s] || r.s) : 'без ссылки (поиск, каталог, переслали бота)'}: ${r.n}`));
-  if (back.length) { lines.push('', 'Вернулись в игру по ссылкам:'); back.forEach(r => lines.push(`— ${SRC_N[r.src] || r.src}: ${r.n}`)); }
   lines.push('', `Игроков в день в среднем: ${Math.round((activity?.n || 0) / days)}`);
   return lines.join('\n');
 }

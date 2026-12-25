@@ -3,7 +3,7 @@ import {adminInput,adminCallback} from '../_admin.js';
 import {goalInfo} from '../_goal.js';
 import {getMaint} from '../_maint.js';
 
-const navigation={home:'p:home',players:'p:pl:last:0',online:'p:pl:on:0',reports:'p:reports',settings:'p:ops',messages:'p:messages',goal:'p:goal',season:'p:sz',purchases:'p:buy',retention:'p:retention',stats:'p:stats:7',search:'p:find'};
+const navigation={home:'p:home',players:'p:pl:last:0',online:'p:pl:on:0',reports:'p:reports',goal:'p:goal',purchases:'p:buy',stats:'p:stats:7',search:'p:find'};
 const noAccess=()=>json({error:'Откройте панель через /admin в личном чате с ботом.'},403);
 const stale=()=>json({error:'Экран устарел. Вернитесь на главную и проверьте результат.'},409);
 export async function onRequestPost({request,env}){
@@ -14,7 +14,7 @@ export async function onRequestPost({request,env}){
   if(typeof body?.initData!=='string'||!body.initData||body.initData.length>16000)return noAccess();
   const user=await verifyInitData(body.initData,env.BOT_TOKEN,3600);
   if(!user||!ADMINS.includes(user.id))return noAccess();
-  const id=user.id,key='control_v1_'+id,db=env.DB;
+  const id=user.id,key='control_v2_'+id,db=env.DB;
   const ctx={key,lock:crypto.randomUUID(),state:null};
   const local={...env,DB:db,control:ctx};
   let data,typing=false;
@@ -61,7 +61,7 @@ export async function onRequestPost({request,env}){
   const out={token,rows,input,text:v.text,screen:data?.split(':')[1]||'result',notice:ctx.view?ctx.notice:''};
   if(v.metrics){
     const [goal,maint]=await Promise.all([goalInfo(env,false),getMaint(env)]);
-    Object.assign(out,{metrics:v.metrics,goal,paused:maint.on});
+    Object.assign(out,{live:v.live,metrics:v.metrics,goal,paused:maint.on});
   }
   return json(out);
  }catch(e){console.error('control',e.name);return json({error:'Не удалось проверить результат. Обновите данные перед повтором.'},500);}

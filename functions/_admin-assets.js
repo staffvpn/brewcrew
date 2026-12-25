@@ -1,16 +1,15 @@
 // Only this allowlist can be changed by the administrator inventory controls.
 import {ADMINS,SHOP} from './_lib.js';
 import {TEST_UPGRADES} from './_test-catalog.js';
-export const ASSET_GROUPS={interior:'Оформление',equipment:'Оборудование',premium:'Пропуск и покупки',resources:'Ресурсы',staff:'Сотрудники',inventory:'Инвентарь',upgrades:'Улучшения',badges:'Значки',features:'Возможности'};
+export const ASSET_GROUPS={interior:'Оформление',equipment:'Оборудование',premium:'Покупки',resources:'Ресурсы',staff:'Сотрудники',inventory:'Инвентарь',upgrades:'Улучшения',badges:'Значки',features:'Возможности'};
 const group=p=>['mach','grind','terminal','room'].includes(p.category)?'equipment':p.category?'interior':'premium';
 const hidden=/^frame_(fire|bulbs|spark|aurora|cat)$/;
-export const ADMIN_ASSETS=Object.entries(SHOP).filter(([k,p])=>!hidden.test(k)&&!p.cash&&k!=='rename').map(([id,p])=>({id,kind:'product',title:p.title,group:group(p)}));
+export const ADMIN_ASSETS=Object.entries(SHOP).filter(([k,p])=>!hidden.test(k)&&!['pass','pass15','pass_boost15'].includes(k)&&!p.cash&&k!=='rename').map(([id,p])=>({id,kind:'product',title:p.title,group:group(p)}));
 for(const [id,title]of [['first','Утренний завоз'],['hall','Барная поставка'],['author','Поставка шефа']])ADMIN_ASSETS.push({id,kind:'supplier',title:'Открытия: '+title,max:1000000,group:'inventory'});
 ADMIN_ASSETS.push({id:'newbadge',kind:'badgegift',title:'Выдать новый значок',group:'badges'});
 for(const level of [10,20,30])ADMIN_ASSETS.push({id:'legend'+level,kind:'staffgift',title:'Выдать легенду '+level+' уровня',group:'staff'});
 for(const[id,title]of [['giftcash','Сертификат на 50 000 ₽'],['giftxp','Сертификат на 500 опыта'],['giftboost','Бонус: гостей +15% на сутки']])ADMIN_ASSETS.push({id,kind:'consumable',title,group:'inventory'});
-ADMIN_ASSETS.push({id:'reward_gold',kind:'reward',title:'Золотая кофемашина сезона',group:'equipment'},{id:'reward_pet',kind:'reward',title:'Кот-бариста сезона',group:'interior'});
-for(const[id,title,max]of [['money','Деньги в кассе',1e12],['xp','Опыт',1e9],['sp','Очки сезона',1e7],['level','Уровень',60],['rep','Рейтинг',5]])ADMIN_ASSETS.push({id,kind:'resource',title,max,group:'resources'});
+for(const[id,title,max]of [['money','Деньги в кассе',1e12],['xp','Опыт',1e9],['level','Уровень',60],['rep','Рейтинг',5]])ADMIN_ASSETS.push({id,kind:'resource',title,max,group:'resources'});
 for(const[id,title]of Object.entries({beans:'Зерно · граммы',milk:'Молоко · миллилитры',cups:'Стаканы · штуки',syrup:'Сироп · миллилитры',tea:'Чай · порции',desserts:'Десерты · штуки',matcha:'Матча · граммы',sandwiches:'Сэндвичи · штуки',pastry:'Круассаны · штуки',hoz:'Хозтовары · наборы',food:'Кухня · порции'}))ADMIN_ASSETS.push({id,kind:'stock',title,max:100000,group:'resources'});
 for(const id of TEST_UPGRADES)ADMIN_ASSETS.push({id,kind:'upgrade',title:({machine:'Кофемашина',register:'Касса',tables:'Столы',decor:'Уют',storage:'Хранение',sign:'Вывеска',showcase:'Витрина',menu:'Меню',ware:'Посуда',vent:'Вентиляция',delivery:'Доставка',clean:'Чистота',sink:'Мойка',safety:'Безопасность'})[id]||id,max:id==='tables'?28:20,group:'upgrades'});
 for(const[id,title]of Object.entries({kitchen:'Кухня',buyout:'Собственное помещение',roaster:'Обжарка'}))ADMIN_ASSETS.push({id,kind:'feature',title,group:'features'});

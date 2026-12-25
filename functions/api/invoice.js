@@ -1,3 +1,4 @@
+import {passClosed} from '../_lib.js';
 // POST /api/invoice — создаёт ссылку на оплату звёздами для товара из каталога.
 import { seasonBoostError } from '../_purchases.js';
 import { json, verifyInitData, tgApi, SHOP, giftCheck, weekendStart } from '../_lib.js';
@@ -10,6 +11,7 @@ export async function onRequestPost({ request, env }) {
   if (!user || !user.id) return json({ ok: false, error: 'bad initData' }, 401);
   if (!body || typeof body !== 'object' || typeof body.item !== 'string') return json({ok:false},400);
   const item = Object.hasOwn(SHOP, body.item) ? SHOP[body.item] : null;
+  if(passClosed(body.item))return json({ok:false,error:"Сезон завершён"},410);
   if (!item) return json({ ok: false, error: 'unknown item' }, 400);
   if (item.archived) return json({ ok: false, error: 'Предмет снят с продажи' }, 400);
   const now=Date.now();

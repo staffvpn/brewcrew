@@ -1,3 +1,4 @@
+import {passClosed} from '../_lib.js';
 import {seasonBoostError} from '../_purchases.js';
 import {paymentPayload} from '../_payment.js';
 // POST /tg/webhook — сюда Telegram присылает сообщения боту. Команды: /start, /admin (только для админов).
@@ -25,7 +26,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
       try{
         const p=await paymentPayload(env,q,q.from.id);
         // Pre-issued legacy pass bundles remain payable, including existing gift invoices.
-        if(p&&(!p.g||((GIFTABLE(p.i)||p.n&&(SHOP[p.i].currency==='GAME'||p.i==='pass15'))&&p.g!==p.u))){
+        if(p&&!passClosed(p.i)&&(!p.g||((GIFTABLE(p.i)||p.n&&(SHOP[p.i].currency==='GAME'||p.i==='pass15'))&&p.g!==p.u))){
           error=null;
           if(p.i==='pass_boost15'){
             const now=Date.now(),season=sezId(now);

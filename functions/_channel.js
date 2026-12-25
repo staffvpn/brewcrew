@@ -1,3 +1,4 @@
+import {seasonClosed} from './_lib.js';
 // Канал игры: бот сам публикует запуск, обновления, праздничные события и цель района.
 // Вызывается фоном из /api/track и вебхука. Ничего не делает, пока не задан CHANNEL_ID.
 import { tgApi, getBot, mskDay, ADMINS, sezId, SEZ_NAMES } from './_lib.js';
@@ -151,7 +152,7 @@ export async function channelTick(env, origin) {
       }
     }
     // итоги сезона: в начале нового месяца
-    const curS = sezId(); const prevS = sezId(Date.parse(curS + '-01T00:00:00+03:00') - 3600000);
+    const curS = sezId(); const prevS = seasonClosed()?"2026-12":sezId(Date.parse(curS + '-01T00:00:00+03:00') - 3600000);
     if (prevS !== curS) { const skey = 'season_' + prevS;
       if (!(await posted(env, skey))) {
         const top = (await env.DB.prepare(`SELECT * FROM season WHERE season = ?1 AND sp > 0 AND tg_id NOT IN (${ADMINS.join(',')}) AND tg_id NOT IN (SELECT CAST(j.value AS INTEGER) FROM cache c, json_each(c.val) j WHERE c.key = 'szhide_' || ?1) ORDER BY sp DESC LIMIT 5`).bind(prevS).all()).results || [];
