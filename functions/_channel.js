@@ -62,11 +62,48 @@ async function mark(env, key, ok, info) { const lp = key === 'record' ? null : L
 export async function post(env, origin, img, html, src = 'channel') {
   { const m = new Date(Date.now() + 3 * 3600000).getUTCMonth(); if (m === 11 || m <= 1) img = ({ 'events.jpg': 'events_winter.jpg', 'updates.jpg': 'updates_winter.jpg', 'promo.jpg': 'promo_winter.jpg' })[img] || img; else if (img === 'promo.jpg') img = 'events.jpg'; } // зимой — зимние баннеры
   if (html.replace(/<[^>]+>/g, '').length > 1020) html = html.slice(0, 1000).replace(/\n[^\n]*$/, '');
-  const bot = await getBot(env);
-  const url = bot ? `https://t.me/${bot.username}${env.APP_SHORT ? '/' + env.APP_SHORT : ''}?${env.APP_SHORT ? 'startapp' : 'start'}=${src}` : origin;
-  const r = await tgApi(env, 'sendPhoto', { chat_id: env.CHANNEL_ID, photo: `${origin}/img/${img}`, caption: html, parse_mode: 'HTML', reply_markup: { inline_keyboard: [[{ text: 'Открыть кофейню', url }]] } });
+  const r = await tgApi(env, 'sendPhoto', { chat_id: env.CHANNEL_ID, photo: `${origin}/img/${img}`, caption: html, parse_mode: 'HTML' });
   LASTPOST = r && r.ok ? { id: r.result.message_id, caption: html } : null;
   return r && r.ok ? { id: r.result.message_id } : false;
+}
+
+// One entry per player-facing release. Keep the key stable across retries.
+const RELEASE_POSTS = [
+  {
+    key: 'release_a6ad0cecf87a',
+    image: 'shift-a6ad0ce.png',
+    caption: [
+      '<b>Стаканов на три свадьбы. Молока на один капучино.</b>',
+      '',
+      'Теперь, когда запас на исходе, прямо в зале появляется цена срочной поставки. Один тап — и упаковка уже едет. Пока она в пути, случайно заказать её ещё раз не выйдет.',
+      '',
+      'Там же видно, сколько гостей осталось до премии. На первом уровне план начинается с восьми, дальше растёт вместе с кофейней. Поднять сотрудника с первого уровня до второго теперь вдвое дешевле.',
+      '',
+      '<b>В комментариях собираем объяснительные за смену.</b>',
+      'Начну. «Я потратил последние 7 500 ₽ на обучение бариста. Завтра он на курсах. За стойкой я».',
+      '',
+      'Продолжайте одной фразой «Я потратил последние ___ ₽ на ___. Теперь ___». Особенно ждём тех, кто уже открывал смену с нулём в кассе.'
+    ].join('\\n')
+  }
+];
+
+async function releaseTick(env, origin) {
+  if (origin !== 'https://brewcrew.pages.dev') return false;
+  for (const entry of RELEASE_POSTS) {
+    if (await posted(env, entry.key)) continue;
+    const claim = await env.DB.prepare("INSERT OR IGNORE INTO posts (key, at, ok, info) VALUES (?1, ?2, 0, 'sending')").bind(entry.key, Date.now()).run();
+    if (claim.meta?.changes !== 1) return false;
+    const reply = await tgApi(env, 'sendPhoto', {
+      chat_id: env.CHANNEL_ID, photo: origin + '/img/' + entry.image,
+      caption: entry.caption, parse_mode: 'HTML'
+    });
+    const msg = reply?.ok ? reply.result : null;
+    const info = msg ? (msg.chat.username ? 'https://t.me/' + msg.chat.username + '/' + msg.message_id : 'sent') : String(reply?.description || 'failed').slice(0,180);
+    await env.DB.prepare('UPDATE posts SET ok=?1, info=?2, msg_id=?3, caption=?4 WHERE key=?5')
+      .bind(msg ? 1 : 0, info, msg?.message_id || null, entry.caption, entry.key).run();
+    return true;
+  }
+  return false;
 }
 
 export async function channelTick(env, origin) {
@@ -83,6 +120,7 @@ export async function channelTick(env, origin) {
     await env.DB.prepare("INSERT OR IGNORE INTO cache (key, val, at) VALUES ('chan_lock', '', 0)").run();
     const lk = await env.DB.prepare("UPDATE cache SET at = ?1 WHERE key = 'chan_lock' AND at < ?2").bind(now, now - 90000).run();
     if (!lk || !lk.meta || lk.meta.changes !== 1) return;
+    if (await releaseTick(env, origin)) return;
     await statsTick(env);
 
     if (!(await posted(env, 'launch'))) {

@@ -82,8 +82,8 @@ async function markP(env, k, r, cap) { await env.DB.prepare('INSERT OR REPLACE I
 export async function feedTick(env, origin) {
   const now = Date.now();
   if (!(await done(env, 'howto_edit_1204'))) { const p = await env.DB.prepare("SELECT msg_id FROM posts WHERE key = 'feed_howto'").first(); let ok = false;
-    if (p && p.msg_id) { const f = FEED.find(x => x.key === 'howto'); const bot = await getBot(env); const url = bot ? `https://t.me/${bot.username}${env.APP_SHORT ? '/' + env.APP_SHORT : ''}?${env.APP_SHORT ? 'startapp' : 'start'}=feed` : origin;
-      const r = await tgApi(env, 'editMessageCaption', { chat_id: env.CHANNEL_ID, message_id: p.msg_id, caption: f.text.join('\n'), parse_mode: 'HTML', reply_markup: { inline_keyboard: [[{ text: 'Открыть кофейню', url }]] } }); ok = !!(r && r.ok); }
+    if (p && p.msg_id) { const f = FEED.find(x => x.key === 'howto');
+      const r = await tgApi(env, 'editMessageCaption', { chat_id: env.CHANNEL_ID, message_id: p.msg_id, caption: f.text.join('\n'), parse_mode: 'HTML' }); ok = !!(r && r.ok); }
     await markP(env, 'howto_edit_1204', ok ? { id: null } : false, ok ? 'закреп без шеф-повара' : 'не вышло поправить закреп'); }
   try { const wk = await env.DB.prepare("SELECT at FROM cache WHERE key = 'diag_wh'").first(); if(!wk || now - wk.at > 600000){ const r = await tgApi(env, 'getWebhookInfo', {}); await env.DB.prepare("INSERT OR REPLACE INTO cache (key, val, at) VALUES ('diag_wh', ?1, ?2)").bind(JSON.stringify(r && r.result ? {url:r.result.url, err:r.result.last_error_message, errAt:r.result.last_error_date, pend:r.result.pending_update_count} : r), now).run(); } } catch (e) {}
   try { const dk = await env.DB.prepare("SELECT at FROM cache WHERE key = 'diag_chan'").first(); if (!dk || now - dk.at > 6 * 3600000) { const r = await tgApi(env, 'getChat', { chat_id: env.CHANNEL_ID }); const me = await getBot(env); let adm = null; try { adm = await tgApi(env, 'getChatMember', { chat_id: env.CHANNEL_ID, user_id: me && me.id }); } catch {}
@@ -96,8 +96,8 @@ export async function feedTick(env, origin) {
     if (now < f.at || now - f.at > 20 * 3600000) continue; // пропущенный больше чем на 20 часов — не догоняем
     const k = 'feed_' + f.key; if (await done(env, k)) continue;
     if (f.poll) {
-      const bot = await getBot(env); const url = bot ? `https://t.me/${bot.username}${env.APP_SHORT ? '/' + env.APP_SHORT : ''}?${env.APP_SHORT ? 'startapp' : 'start'}=feed` : origin;
-      const r = await tgApi(env, 'sendPoll', { chat_id: env.CHANNEL_ID, question: f.poll.q, options: f.poll.o.map(t => ({ text: t })), is_anonymous: true, reply_markup: { inline_keyboard: [[{ text: 'Открыть кофейню', url }]] } });
+
+      const r = await tgApi(env, 'sendPoll', { chat_id: env.CHANNEL_ID, question: f.poll.q, options: f.poll.o.map(t => ({ text: t })), is_anonymous: true });
       await markP(env, k, r && r.ok ? { id: r.result.message_id } : false, f.poll.q); return true;
     }
     const cap = f.text.join('\n'); const r = await post(env, origin, f.img, cap, 'feed');
