@@ -128,7 +128,8 @@ staffModal=function(box,m,btn){
   let active=null;
   function target(id,x,y){
     const r=rt(id);
-    if((r.mess||[]).some(m=>Math.abs(m.x-x)<18&&Math.abs(m.y-y)<15))return;
+    const spot=(r.mess||[]).find(m=>Math.abs(m.x-x)<18&&Math.abs(m.y-y)<15);
+    if(spot)return {spot,ms:1300,valid:()=>rt(id)===r&&r.mess?.includes(spot)};
     for(const [p,w,h] of [[BARPILE,24,14],[DISHPILE,26,16]]){
       if(p&&dishCount(id)>0&&Math.abs(x-p.x)<w&&Math.abs(y-p.y)<h)
         return {x:p.x,y:p.y,ms:900,valid:()=>dishCount(id)>0};
@@ -163,6 +164,16 @@ staffModal=function(box,m,btn){
     a.fill.style.strokeDashoffset=String(100*left/t.ms);
     if(left){a.frame=requestAnimationFrame(tick);return;}
     stop();
+    if(t.spot){
+      {
+        const mess=rt(id).mess;
+        const index=mess.indexOf(t.spot);
+        if(index<0)return;
+        mess.splice(index,1);
+      }
+      meter('chaos',-1);addXp(2);tapFx(t.spot.x,t.spot.y-8);sfx('tap');taskProg('clean',1);
+      return;
+    }
     if(t.key){if(!cleanDirty(id,t.key))return;}
     else S.dishes[id]=Math.max(0,S.dishes[id]-4);
     tapFx(t.x,t.y-8);sfx('tap');addXp(t.table?2:1);
