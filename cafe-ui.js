@@ -189,7 +189,7 @@ staffModal=function(box,m,btn){
     unlockAudio();
     const box=document.createElement('div');
     const left=Math.max(6,Math.min(innerWidth-46,e.clientX-20));
-    box.style.cssText='position:fixed;pointer-events:none;z-index:5000;width:40px;height:40px;filter:drop-shadow(0 2px 3px #24130480);left:'+left+'px;top:'+Math.max(4,e.clientY-102)+'px';
+    box.style.cssText='position:fixed;pointer-events:none;z-index:5000;width:40px;height:40px;filter:drop-shadow(0 2px 3px #24130480);left:'+left+'px;top:'+Math.max(4,e.clientY-90)+'px';
     box.innerHTML='<svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><circle cx="20" cy="20" r="16" stroke="#432717" stroke-width="7"/><circle cx="20" cy="20" r="16" stroke="#ffda82" stroke-width="4" pathLength="100" stroke-dasharray="100 100" transform="rotate(-90 20 20)"/></svg>';
     document.body.append(box);
     active={pid:e.pointerId,x:e.clientX,y:e.clientY,state:S,id:S.active,t,box,fill:box.firstChild.lastChild,start:performance.now()};
@@ -212,7 +212,7 @@ staffModal=function(box,m,btn){
     const result=fly.apply(this,arguments);
     const node=document.body.lastElementChild;
     if(node!==prev&&node?.classList.contains('bcCashFloat')){
-      node.textContent=fmt(amount);
+      node.textContent='+'+fmt(amount);
       Object.assign(node.style,{background:'none',boxShadow:'none',padding:'0',border:'none',color:amount>=700?'#ffda74':'#fff7dd',textShadow:'0 1px 3px #351906,0 0 2px #351906'});
     }
     return result;
