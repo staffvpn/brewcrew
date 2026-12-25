@@ -5183,8 +5183,13 @@ function dispatchCheckouts(id,r,staff){
     const guest=previous[i]?.guest;
     return person?{person,guest:guest&&r.queue.includes(guest)&&['queue','toQueue'].includes(guest.state)?guest:null}:null;
   });
-  for(const slot of next)if(slot&&!slot.guest){
+  // Rotate the first free desk without moving a guest already assigned.
+  const start=r.nextDesk||0;
+  for(let n=0;n<next.length;n++){
+    const i=(start+n)%next.length,slot=next[i];
+    if(!slot||slot.guest)continue;
     slot.guest=r.queue.find(g=>['queue','toQueue'].includes(g.state)&&!g.hidden&&!next.some(other=>other?.guest===g))||null;
+    if(slot.guest)r.nextDesk=(i+1)%next.length;
   }
   return r.checkouts=next;
 }
@@ -5776,6 +5781,24 @@ let DISHPILE = null, BARPILE = null;
 const SINK_SPOT = [44, 150];
 const EXIT_X = 256;
 function routeTo(p, tx, ty, sp, dt){
+  if(S.active==='main'&&hasReg2()&&!p.h2){
+    // Approach the side passage behind the tills, never through their gap.
+    const side=318,back=FEET-44,front=BAR_BOT+14;
+    const toSink=ty<front-1;
+    if(!toSink&&tx>=196&&tx<=302&&ty<288)ty=288;
+    if(!toSink&&p.y<front-1){
+      if(p.x<side-1){
+        if(p.y>back+1)moveTo(p,p.x,back,sp,dt);
+        else moveTo(p,side,back,sp,dt);
+      }else moveTo(p,side,front,sp,dt);
+      return false;
+    }
+    if(toSink){
+      if(p.y>=front-1&&Math.hypot(p.x-side,p.y-front)>1.5){moveTo(p,side,front,sp,dt);return false;}
+      if(p.y>back+1){moveTo(p,side,back,sp,dt);return false;}
+    }
+    return moveTo(p,tx,ty,sp,dt);
+  }
   const HY = BAR_BOT + 14, inBack = p.y < HY - 1, tBack = ty < HY - 1;
   if(inBack && !tBack){ if(p.y < FEET + 1 && Math.abs(p.x - EXIT_X) > 1.5){ moveTo(p, EXIT_X, FEET, sp, dt); return false; } moveTo(p, EXIT_X, HY, sp, dt); return false; }
   if(!inBack && tBack){ if(Math.hypot(p.x - EXIT_X, p.y - HY) > 1.5){ moveTo(p, EXIT_X, HY, sp, dt); return false; } moveTo(p, EXIT_X, FEET, sp, dt); return false; }
@@ -5894,6 +5917,7 @@ function syncScene(id){
     if(spots){ used[s.role] = (used[s.role]||0); home = spots[used[s.role] % spots.length]; used[s.role]++; }
     else home = s.role==='Мойщица' ? [SINK[0]-20, SINK[1]+30] : [200,290];
     if(id==='main'&&s.role==='Кассир'&&hasReg2()&&used[s.role]===2)home=[268,FEET];
+    if(id==='main'&&s.role==='Мойщица'&&hasReg2()&&used[s.role]===2)home=[326,350];
     if(!p) p = r.staff[s.id] = {x: spots ? home[0] : DOOR[0], y:home[1], tx:home[0], ty:home[1], prog:0, flip:false, t:Math.random()*10};
     p.home = home; p.walker = !spots; p.k = spots ? used[s.role]-1 : 0;
   }
@@ -6397,7 +6421,9 @@ let nextDistract = Date.now() + 60000;
 function maybeDistract(){
   if(Date.now() < nextDistract || !S.isOpen) return;
   nextDistract = Date.now() + R(50000, 120000);
-  const list = workingStaff(S.active).filter(s=>s.quirk!=='workaholic' && s.legendId!==5 && !s.distract && !s.isYou);
+  const team=workingStaff(S.active);
+  const dual=S.active==='main'&&hasReg2()&&team.filter(s=>s.role==='Кассир'&&!s.isYou).length>=2;
+  const list = team.filter(s=>!(dual&&s.role==='Кассир')&&s.quirk!=='workaholic' && s.legendId!==5 && !s.distract && !s.isYou);
   if(!list.length) return;
   const wsh = list.filter(x=>x.role==='Мойщица'); const s = wsh.length && chance(0.5 * washerQ(wsh[0])) ? pick(wsh) : pick(list.filter(x=>x.role!=='Мойщица').length ? list.filter(x=>x.role!=='Мойщица') : list);
   const pref = {talker:'chat', sleepy:'sleep', smoker:'smoke', blogger:'phone', philo:'chat', drinker:'sleep'}[s.quirk];
