@@ -69,6 +69,7 @@ export async function post(env, origin, img, html, src = 'channel') {
 
 // One entry per player-facing release. Keep the key stable across retries.
 const RELEASE_POSTS = [
+  {key:'winter_close_20270110', image:'winter-final.jpg', caption:"<b>Зимний пропуск закрываем 10 января ❄️</b>\n\nДо 23:59 по Москве ещё можно добрать ступени и забрать открытые награды. Следующий сезон пока не запускаем.\n\nБариста уже снял гирлянду с кофемолки. Теперь выясняем, что оставить на память.\n\nНазовите в комментариях одну награду, за которой вы реально заходили в игру. Если такой не было — пишите «забрал бы…» и свой вариант."},
   {
     key: 'release_a6ad0cecf87a_repost', // Original message 141 was deleted by the channel owner.
     image: 'shift-a6ad0ce.png',
