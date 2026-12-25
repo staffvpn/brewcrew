@@ -72,25 +72,40 @@ const RELEASE_POSTS = [
   {
     key: 'release_a6ad0cecf87a',
     image: 'shift-a6ad0ce.png',
-    caption: [
-      '<b>Стаканов на три свадьбы. Молока на один капучино.</b>',
-      '',
-      'Теперь, когда запас на исходе, прямо в зале появляется цена срочной поставки. Один тап — и упаковка уже едет. Пока она в пути, случайно заказать её ещё раз не выйдет.',
-      '',
-      'Там же видно, сколько гостей осталось до премии. На первом уровне план начинается с восьми, дальше растёт вместе с кофейней. Поднять сотрудника с первого уровня до второго теперь вдвое дешевле.',
-      '',
-      '<b>В комментариях собираем объяснительные за смену.</b>',
-      'Начну. «Я потратил последние 7 500 ₽ на обучение бариста. Завтра он на курсах. За стойкой я».',
-      '',
-      'Продолжайте одной фразой «Я потратил последние ___ ₽ на ___. Теперь ___». Особенно ждём тех, кто уже открывал смену с нулём в кассе.'
-    ].join('\\n')
+    caption: `<b>Стаканов на три свадьбы. Молока на один капучино.</b>
+
+Теперь, когда запасы на исходе, прямо в зале видно цену срочной поставки. Один тап — и упаковка уже едет.
+
+Там же видно, сколько гостей осталось до премии. На первом уровне нужно обслужить восемь, дальше план растёт вместе с кофейней. А обучение сотрудника с первого уровня до второго теперь вдвое дешевле.
+
+<b>В комментариях принимаем объяснительные за смену.</b>
+
+«Потратил последние 7 500 ₽ на обучение бариста. Завтра он на курсах. За стойкой я».
+
+На что у вас ушли последние деньги из кассы и как потом выкручивались?`
   }
 ];
 
 async function releaseTick(env, origin) {
   if (origin !== 'https://brewcrew.pages.dev') return false;
   for (const entry of RELEASE_POSTS) {
-    if (await posted(env, entry.key)) continue;
+    const existing = await posted(env, entry.key);
+    if (existing) {
+      if (entry.key === 'release_a6ad0cecf87a' && existing.msg_id === 141 && existing.info === 'https://t.me/brewcrewcafe/141') {
+        const row = await env.DB.prepare('SELECT caption FROM posts WHERE key=?1').bind(entry.key).first();
+        if (row?.caption?.includes(String.fromCharCode(92)+'n')) {
+          const edit = await tgApi(env, 'editMessageCaption', {
+            chat_id: env.CHANNEL_ID, message_id: existing.msg_id, caption: entry.caption, parse_mode: 'HTML'
+          });
+          if (edit?.ok || edit?.description?.includes('message is not modified')) {
+            await env.DB.prepare('UPDATE posts SET caption=?1 WHERE key=?2 AND msg_id=?3').bind(entry.caption, entry.key, existing.msg_id).run();
+          }
+          return true;
+        }
+      }
+      continue;
+    }
+    if (entry.caption.includes(String.fromCharCode(92)+'n')) continue;
     const claim = await env.DB.prepare("INSERT OR IGNORE INTO posts (key, at, ok, info) VALUES (?1, ?2, 0, 'sending')").bind(entry.key, Date.now()).run();
     if (claim.meta?.changes !== 1) return false;
     const reply = await tgApi(env, 'sendPhoto', {
