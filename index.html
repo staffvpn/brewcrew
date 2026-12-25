@@ -12023,7 +12023,12 @@ function good(n,cx,by,hh){ var b=GOODS[n]; if(!b||!GD.naturalWidth) return;
 /* ---- навигация по залу: обход столов и стульев (A* по сетке) ---- */
 var VIS={}, VIS_PREV=[], NAVC=6; window.VIS_DBG=VIS;
 function visTables(){ var a=[], now=performance.now(); for(var k in VIS){ if(now-VIS[k].t<600) a.push(VIS[k]); } return a; }
+// Match sceneUpgradeProps: posts at 244 + EXT, from QUEUE_Y+14 to DOOR[1]-40.
+function wideRope(){return !!(S&&S.active==='main'&&S.skinOwned?.['room:wide']&&room('main').upg.register>=3);}
+function onRope(x,y){return Math.abs(x-316)<=6&&y>=264&&y<=DOOR[1]-34;}
+window.bcWideRope=wideRope;
 function blockedAt(x,y,tabs,own,own2){
+  if(onRope(x,y)&&wideRope())return true;
   if(x<4||x>RW()-4||y>H-4) return true;
   for(var i=0;i<tabs.length;i++){ var t=tabs[i], dx=Math.abs(x-t.x), dy=y-t.y;
     var mine=(own===t||own2===t), rx=mine?19:39;
@@ -12074,11 +12079,12 @@ window.moveTo=function(e,tx,ty,sp,dt){
   sp*=0.85;
   var inHall=e.y>BAR_BOT+6&&ty>BAR_BOT+6&&!e.h2&&S&&S.active!=='hall2';
   if(!inHall||e.isPet) return _mt0(e,tx,ty,sp,dt);
+  if(wideRope()&&onRope(tx,ty))tx=tx<=316?307:326;
   var tabs0=visTables(), strict=false; try{ strict=(e===VIPRUN||e===LZRUN); }catch(err){}
   if(strict){ if(blockedAt(tx,ty,tabs0,null,null)){ var nf0=nearestFree(tx,ty,tabs0,null,null); if(nf0){ tx=nf0[0]; ty=nf0[1]; } } }
   else { var ot=ownTable(tx,ty,tabs0); if(ot&&blockedAt(tx,ty,tabs0,ot,ot)){ ty=ot.y+24; tx=Math.max(ot.x-30,Math.min(ot.x+30,tx)); } }
   NAV_STRICT=strict;
-  var key=Math.round(tx)+','+Math.round(ty)+'|'+RW()+'|'+H+'|'+String(e.state||'')+'|'+tabs0.map(function(t){return t.x+','+t.y;}).join(';');
+  var key=Math.round(tx)+','+Math.round(ty)+'|'+RW()+'|'+H+'|'+wideRope()+'|'+String(e.state||'')+'|'+tabs0.map(function(t){return t.x+','+t.y;}).join(';');
   if(e._navK!==key||!e._nav){ e._navK=key; e._nav=findPath(e.x,e.y,tx,ty,visTables()); }
   var p=e._nav;
   if(!p||!p.length){e._nav=null;e.walk=false;return false;}
@@ -14688,6 +14694,13 @@ function bgBlocked(x,y,tables,people){
   return false;
 }
 function bgClear(ax,ay,bx,by,tables,people){
+  if(Math.max(ax,bx)>=310&&Math.min(ax,bx)<=322&&wideRope()){
+    // Clip the segment to the post strip before testing its vertical span.
+    const dx=bx-ax,dy=by-ay;
+    const a=dx?(310-ax)/dx:0,b=dx?(322-ax)/dx:1;
+    const y1=ay+dy*Math.max(0,Math.min(a,b)),y2=ay+dy*Math.min(1,Math.max(a,b));
+    if(Math.max(y1,y2)>=264&&Math.min(y1,y2)<=DOOR[1]-34)return false;
+  }
   if(bgBlocked(ax,ay,tables,people)||bgBlocked(bx,by,tables,people))return false;
   var dx=bx-ax,dy=by-ay;
   for(var i=0;i<tables.length;i++){
@@ -18769,7 +18782,7 @@ html body .modal .crew-actions .btn:last-child{grid-column:1/-1;flex-direction:r
 html body .modal .crew-actions .btn:last-child svg{width:20px;height:20px}
 .staff-bio summary{cursor:pointer;font-weight:700}
 </style>
-<script src="expanded-queue.js?v=2"></script>
+<script src="expanded-queue.js?v=3"></script>
 <script>
 (function finishWinter(){
  const left=Date.parse('2027-01-11T00:00:00+03:00')-Date.now();
