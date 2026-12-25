@@ -17,7 +17,12 @@ function admitReady(id,r,dt){if(!active(id))return true;r._expandedEntryWait=Mat
 const move=moveTo;
 window.moveTo=function(e,tx,ty,speed,dt){if(!active()||S.active!=='main'||!['toQueue','queue'].includes(e.state)||!rt('main').queue.includes(e))return move.apply(this,arguments);const nav=window.BrewCrewQueueNavigation,g=geometry(),obs=plan().tables;if(e.x>g.width-7&&Math.abs(e.y-DOOR[1])<20)return nav.step(e,g.width-7,DOOR[1],speed,dt)&&Math.hypot(e.x-tx,e.y-ty)<1;
  if(nav.blocked(e.x,e.y,obs)){const exit=nav.free(e.x,e.y,obs);if(!exit){e.walk=false;return false;}nav.step(e,exit[0],exit[1],speed,dt);e._cqRoute=null;return false;}
- const key=tx+','+ty+'|'+cacheKey;if(e._cqKey!==key){e._cqKey=key;e._cqRoute=null;}if(!e._cqRoute)e._cqRoute=nav.route(e.x,e.y,tx,ty,obs);if(!e._cqRoute?.length){e.walk=false;return Math.hypot(e.x-tx,e.y-ty)<1;}
- while(e._cqRoute.length>1&&Math.hypot(e.x-e._cqRoute[0][0],e.y-e._cqRoute[0][1])<.8)e._cqRoute.shift();const p=e._cqRoute[0],distance=Math.hypot(e.x-p[0],e.y-p[1]);const step=Math.min(distance,speed*.85*Math.min(.1,dt)),nx=distance?e.x+(p[0]-e.x)*step/distance:e.x,ny=distance?e.y+(p[1]-e.y)*step/distance:e.y;if(!nav.clear(e.x,e.y,nx,ny,obs)){e._cqRoute=null;e.walk=false;return false;}const arrived=nav.step(e,p[0],p[1],speed,Math.min(.1,dt));if(arrived){e._cqRoute.shift();if(!e._cqRoute.length)return true;}return false;};
+ // Arrivals must follow the outside of the rope, even when a desk opens
+ // before they reach the line. Never count reaching the turn as arrival.
+ const lane=g.width-30;
+ const approach=window.bcWideRope?.()&&e.x>=323&&e.y>260&&tx<lane&&ty<=258;
+ if(approach){tx=lane;ty=250;}
+ const key=tx+','+ty+'|'+cacheKey;if(e._cqKey!==key){e._cqKey=key;e._cqRoute=null;}if(!e._cqRoute)e._cqRoute=nav.route(e.x,e.y,tx,ty,obs);if(!e._cqRoute?.length){e.walk=false;return !approach&&Math.hypot(e.x-tx,e.y-ty)<1;}
+ while(e._cqRoute.length>1&&Math.hypot(e.x-e._cqRoute[0][0],e.y-e._cqRoute[0][1])<.8)e._cqRoute.shift();const p=e._cqRoute[0],distance=Math.hypot(e.x-p[0],e.y-p[1]);const step=Math.min(distance,speed*.85*Math.min(.1,dt)),nx=distance?e.x+(p[0]-e.x)*step/distance:e.x,ny=distance?e.y+(p[1]-e.y)*step/distance:e.y;if(!nav.clear(e.x,e.y,nx,ny,obs)){e._cqRoute=null;e.walk=false;return false;}const arrived=nav.step(e,p[0],p[1],speed,Math.min(.1,dt));if(arrived){e._cqRoute.shift();if(!e._cqRoute.length)return !approach;}return false;};
 window.BrewCrewQueues={active,capacity,admitAt,busyAt,admitReady,plan:()=>active()?structuredClone(plan()):null};
 })();
