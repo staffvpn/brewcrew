@@ -5510,6 +5510,7 @@ function baristaTarget(id, s, p){
 }
 
 /* ---------- сцена целиком ---------- */
+function staffRoomWidth(id){return id==='main'&&window.W26Width?window.W26Width():W;}
 let CUR_INT = null;
 function drawRoom(id){
   const r = rt(id), rm = room(id), u = rm.upg, def = roomDef(id), now = performance.now()/1000;
@@ -5529,7 +5530,7 @@ function drawRoom(id){
   sceneFloor(st, u);
   // персонал за баром
   const items = [], behind = [];
-  for(const s of workingStaff(id)){ staffSpr(s); const p = r.staff[s.id]; if(!p || p.x > W+4) continue;
+  for(const s of workingStaff(id)){ staffSpr(s); const p = r.staff[s.id]; if(!p || p.x > staffRoomWidth(id)+4) continue;
     const o = {y:p.y, f:()=>{ drawStaff(s,p,id); if(p.job && s.role==='Мойщица') drawMop(p, now); }}; if(!p.walker && p.y <= FEET+2) behind.push(o); else items.push(o); }
   behind.sort((a,b)=>a.y-b.y).forEach(o=>o.f());
   if(id==='main') sceneKitchenFront(st, now); else sceneKitchenFront(st, now);
@@ -5781,9 +5782,9 @@ let DISHPILE = null, BARPILE = null;
 const SINK_SPOT = [44, 150];
 const EXIT_X = 256;
 function routeTo(p, tx, ty, sp, dt){
-  if(S.active==='main'&&hasReg2()&&!p.h2){
+  if(S.active==='main'&&!p.h2){
     // Approach the side passage behind the tills, never through their gap.
-    const side=318,back=FEET-44,front=BAR_BOT+14;
+    const side=staffRoomWidth('main')>300?338:274,back=FEET-34,front=BAR_BOT+14;
     const toSink=ty<front-1;
     if(!toSink&&tx>=196&&tx<=302&&ty<288)ty=288;
     if(!toSink&&p.y<front-1){
@@ -5917,7 +5918,7 @@ function syncScene(id){
     if(spots){ used[s.role] = (used[s.role]||0); home = spots[used[s.role] % spots.length]; used[s.role]++; }
     else home = s.role==='Мойщица' ? [SINK[0]-20, SINK[1]+30] : [200,290];
     if(id==='main'&&s.role==='Кассир'&&hasReg2()&&used[s.role]===2)home=[268,FEET];
-    if(id==='main'&&s.role==='Мойщица'&&hasReg2()&&used[s.role]===2)home=[326,350];
+    if(id==='main'&&s.role==='Мойщица'&&used[s.role]===2)home=[staffRoomWidth(id)>300?338:274,350];
     if(!p) p = r.staff[s.id] = {x: spots ? home[0] : DOOR[0], y:home[1], tx:home[0], ty:home[1], prog:0, flip:false, t:Math.random()*10};
     p.home = home; p.walker = !spots; p.k = spots ? used[s.role]-1 : 0;
   }
@@ -6405,7 +6406,7 @@ cv.addEventListener('pointerdown', e => {
   if(id==='main' && window.bcTapReceiptOracle?.(x,y)) return;
   if(id==='main' && window.W26Tap?.(x,y)) return;
   let best = null;
-  for(const s of workingStaff(id)){ const p = r.staff[s.id]; if(!p || p.x>W+4) continue; const m = META[staffSpr(s)]; const w = m[3]*STAFF_H/m[4]; if(x>p.x-w/2-4 && x<p.x+w/2+4 && y>p.y-62 && y<p.y+4){ if(!best || p.y > best.p.y) best = {s,p}; } }
+  for(const s of workingStaff(id)){ const p = r.staff[s.id]; if(!p || p.x>staffRoomWidth(id)+4) continue; const m = META[staffSpr(s)]; const w = m[3]*STAFF_H/m[4]; if(x>p.x-w/2-4 && x<p.x+w/2+4 && y>p.y-62 && y<p.y+4){ if(!best || p.y > best.p.y) best = {s,p}; } }
   if(best){ sfx('tap'); if(best.s.isYou){ toast('Это ты. Тапай по гостю у кассы, по кофемашине и по гостям на выдаче — так работа идёт быстрее'); return; } queueModal({kind:'staff', sid:best.s.id}, true); return; }
   for(const g of r.guests){ if(g.hidden) continue; if(x>g.x-14 && x<g.x+14 && y>g.y-g.h && y<g.y+4){
     if(checkoutArrived(r,g,3)){ completeOrder(id, g, true); return; }
@@ -14476,9 +14477,12 @@ SKIN_DEF.grind=SKIN_DEF.grind.filter(function(x){return ['g_black','g_brass'].in
 // Preserve all seven current room styles.
 var auditApply=applySkins;
 applySkins=function(){var k=skinS();if(['m_white','m_black','m_lux'].indexOf(k.mach)>=0)k.mach='std';if(['g_black','g_brass'].indexOf(k.grind)>=0)k.grind='std';auditApply();};window.applySkins=applySkins;
-// Keep the terminal eight world pixels left of its barrier for both room sizes.
-var auditProps=window.sceneUpgradeProps;
-window.sceneUpgradeProps=function(st,u,items,now,r){auditProps(st,u,items,now,r);if(!st.outdoor)items.push({y:148,f:function(){pimg('fridge',294.5,146.5,72);}});};
+// The fridge stands against the back wall, behind the staff aisle.
+var floorBeforeFridge=window.sceneFloor;
+window.sceneFloor=function(st,u){
+  floorBeforeFridge(st,u);
+  if(!st.outdoor)pimg('fridge',294.5,146.5,72);
+};
 // Stable fallback direction for actors without a diagonal clip.
 dclip=function(pref,d,e){var m=md(d);if(CM[pref+m[0]])return[pref+m[0],m[1]];var c=CARD[d];if(!c)return null;var vx=Math.abs(e&&e._vx||0),vy=Math.abs(e&&e._vy||0);var pick=vx>vy?c[1]:c[0];if(e){e._clipAxes=e._clipAxes||{};var old=e._clipAxes[pref];if(old&&vx<vy*1.35&&vy<vx*1.35&&c.indexOf(old)>=0)pick=old;e._clipAxes[pref]=pick;}m=md(pick);return CM[pref+m[0]]?[pref+m[0],m[1]]:null;};
 // Back-facing counter seats: long bar-stool legs, with the seat facing the counter.
