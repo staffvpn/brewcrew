@@ -83,6 +83,13 @@ staffModal=function(box,m,btn){
       s.trainNext=true;sfx('buy');finish();
     },!t.can||s.today==='training'||S.money<t.cost,'');
   }
+  const bonus=Math.max(100,Math.round(shiftPay(s)/100)*100);
+  action('Премия · '+fmtR(bonus),b=>{
+    if(S.money<bonus)return;
+    b.disabled=true;
+    spend(bonus,'wages','Премия: '+s.name);
+    giveBonus(s);finish();
+  },S.money<bonus);
   action('Уволить',b=>{
     if(!b.dataset.sure){b.dataset.sure='1';b.textContent='Точно уволить?';return;}
     applyFx({fire:1},{sid:s.id});

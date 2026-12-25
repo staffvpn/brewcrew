@@ -8,10 +8,10 @@ import { feedTick } from './_feed.js';
 
 export const UNPOST = ['ver_8.5'];
 export const VERSION = '9.4';
-export const VERSION_TITLE = 'книга жалоб, драмы и увольнения';
+export const VERSION_TITLE = 'истории команды';
 export const VERSION_IMG = 'updates.jpg';
 export const VERSION_TAIL = 'Нашли что-то кривое — пишите в поддержку, поправим.';
-export const VERSION_SHORT = 'Книга жалоб и стена памяти, истории постоянных гостей, драмы команды, увольнения по идиотским причинам и свои ответы на отзывы.';
+export const VERSION_SHORT = 'Истории постоянных гостей, драмы команды, увольнения по идиотским причинам и свои ответы на отзывы.';
 export const VERSION_INTRO = '';
 // Обновление 10 публикуется само 1 декабря 2026 в 12:00 МСК (если не выключено командой /rel10off)
 export const R10 = {
@@ -27,12 +27,12 @@ export const R10 = {
 };
 export async function rel10Live(env) { return Date.now() >= REL10_AT && !(await rel10Off(env)); }
 export const CHANGELOG = [
-  'У кассы лежит книга жалоб. Гости пишут в неё всё, что думают. Рядом стена памяти: техника тоже умирает',
+
   'Пятеро постоянных гостей живут своей жизнью: женятся, прогорают, запускают стартапы. У каждого история на пять серий',
   'Сотрудники увольняются по ещё более идиотским причинам. Перед этим жалуются в чат смены, успейте заметить',
   'Жизнь команды: романы, караоке, война за полку в холодильнике',
-  'На отзывы отвечаете своими словами. Чаевые команда делит сама, а иногда гости оставляют что-то лично вам',
-  'Звонит телефон на стойке, к столикам прилетают голуби',
+  'На отзывы отвечаете своими словами. Чаевые команда делит сама',
+
   'За два уровня до закрепления пути игра предупредит, куда вы идёте. У каждого пути свои ситуации',
   'Вестник района выходит раз в неделю, с итогами',
   'В декабре будут события, которые бывают только в декабре',
@@ -124,7 +124,7 @@ export async function channelTick(env, origin) {
     await statsTick(env);
 
     if (!(await posted(env, 'launch'))) {
-      const ok = await post(env, origin, 'banner.jpg', ['<b>Brew Crew открыта</b>', '', 'Кофейня в Telegram, где всё на грани. Снимаешь пустое помещение, ставишь кофемашину, нанимаешь бариста, который завтра проспит, и разбираешься с проверками, гусями и бабушкой с купоном 2011 года.', '', '18+. Бесплатно. Работает, даже когда ты спишь.'].join('\n'));
+      const ok = await post(env, origin, 'banner.jpg', ['<b>Brew Crew открыта</b>', '', 'Кофейня в Telegram, где всё на грани. Снимаешь пустое помещение, ставишь кофемашину, нанимаешь бариста, который завтра проспит, и разбираешься с проверками и бабушкой с купоном 2011 года.', '', '18+. Бесплатно. Работает, даже когда ты спишь.'].join('\n'));
       await mark(env, 'launch', ok); return;
     }
     // снятые посты: удаляем из канала один раз
@@ -166,19 +166,19 @@ export async function channelTick(env, origin) {
     if (await feedTick(env, origin)) return;
     if (await lizaTick(env, origin)) return;
     if (await officePostTick(env, origin)) return;
-    if (await goalPushTick(env, origin)) return;
-    if (await goal2PostTick(env, origin)) return;
+
+
     if (await winterPostTick(env, origin)) return;
     if (await leraPostTick(env, origin)) return;
     if (await giftsPostTick(env, origin)) return;
     // особый гость недели: анонс в четверг, рассылка в пятницу, итоги в субботу
     if (await bossTick(env, origin)) return;
     // голосование в канале раз в неделю: что случится у всех
-    if (await pollTick(env, origin)) return;
+
     // рассылка игрокам о новой версии: коротко и со ссылкой на пост
     if (await bcastVersion(env, origin)) return;
-    // сводка дня: три самые крупные дуэли, только если ставки большие
-    if (await duelDigest(env, origin)) return;
+
+
     // цель района: посты на рубежах и итог
     await goalTick(env, origin);
   } catch (e) { /* канал не должен ломать игру */ }
@@ -213,8 +213,8 @@ async function goalTick(env, origin) {
   for (const m of GOAL.ms) {
     const k = 'goal_ms_' + GOAL.id + '_' + m; if (g.total < m || (await posted(env, k))) continue;
     const left = Math.max(0, Math.ceil((GOAL.until - Date.now()) / 86400000));
-    const bonus = { 125000: 'Всем — сутки гостей на 15% больше.', 250000: 'Всем — подарок поставщиков 150 000 ₽ в инвентарь.', 375000: 'Всем — двое суток гостей на 20% больше.' }[m];
-    const ok = await post(env, origin, 'events.jpg', [`<b>Район продал ${fmt(m)} стаканов</b>`, '', `До 500 000 осталось ${fmt(GOAL.target - g.total)}, до Нового года ${left} дн. ${bonus}`, '', 'Зовите друзей: каждый живой стакан считается.'].join('\n'));
+    const bonus = `В инвентаре +${fmt((GOAL.ms.indexOf(m)+1)*25000)} ₽.`;
+    const ok = await post(env, origin, 'events.jpg', [`<b>Район продал ${fmt(m)} стаканов</b>`, '', `До 150 000 осталось ${fmt(Math.max(0,GOAL.target - g.total))}, до Нового года ${left} дн. ${bonus}`, '', 'Зовите друзей: каждый живой стакан считается.'].join('\n'));
     await mark(env, k, ok); return;
   }
   const done = g.total >= GOAL.target, over = Date.now() >= GOAL.until;
@@ -222,61 +222,28 @@ async function goalTick(env, origin) {
   const fk = 'goal_final_' + GOAL.id; if (await posted(env, fk)) return;
   const top = (await env.DB.prepare(`SELECT tg_id, cafe, first_name, goal_cups FROM players WHERE goal_cups > 0 AND tg_id NOT IN (${ADMINS.join(',')}) ORDER BY goal_cups DESC LIMIT 3`).all()).results || [];
   if (done) for (let i = 0; i < top.length; i++) {
-    await env.DB.prepare("INSERT INTO admin_ops (tg_id, op, amount, text, created_at, by_admin) VALUES (?1, 'staff', 25, ?2, ?3, 0)").bind(top[i].tg_id, `Приз за ${i + 1} место по вкладу в 500 000 стаканов к Новому году.`, Date.now()).run();
+    await env.DB.prepare("INSERT INTO admin_ops (tg_id, op, amount, text, created_at, by_admin) VALUES (?1, 'staff', 25, ?2, ?3, 0)").bind(top[i].tg_id, `Приз за ${i + 1} место по вкладу в 150 000 стаканов к Новому году.`, Date.now()).run();
   }
   const lines = done
-    ? ['<b>500 000 стаканов к Новому году. Район сделал это</b>', '', 'Все, кто продал от 1 000 стаканов, получают Золотой стакан, три дня прибыли и трое суток +25% гостей. Значок «Новогодний рывок» — всем участникам.', '', ...top.map((t, i) => `${i + 1}. «${esc(t.cafe || '?')}» — ${fmt(t.goal_cups)} стаканов · легенда 25 уровня`)]
-    : ['<b>500 000 не взяли</b>', '', `Район продал ${fmt(g.total)} стаканов. Не хватило ${fmt(GOAL.target - g.total)}.`, '', 'Зато Новый год всё равно наступил. С праздником!'];
+    ? ['<b>150 000 стаканов к Новому году. Район сделал это</b>', '', 'Все, кто продал от 300 стаканов, получают Золотой стакан и 300 000 ₽. Значок «Новогодний рывок» — всем участникам.', '', ...top.map((t, i) => `${i + 1}. «${esc(t.cafe || '?')}» — ${fmt(t.goal_cups)} стаканов · легенда 25 уровня`)]
+    : ['<b>150 000 не взяли</b>', '', `Район продал ${fmt(g.total)} стаканов. Не хватило ${fmt(GOAL.target - g.total)}.`, '', 'Зато Новый год всё равно наступил. С праздником!'];
   const ok = await post(env, origin, 'events.jpg', lines.join('\n'));
   await mark(env, fk, ok);
 }
 
 // решение канала: раз в неделю опрос, победитель случается у всех на следующий день
-export const WORLD_OPTS = { goose: 'Гусь в каждой кофейне', water: 'Отключат горячую воду', blogger: 'Блогер-миллионник идёт по району', heat: 'Аномальная жара', inspect: 'Санэпид обходит всех', strike: 'Курьеры бастуют', pens: 'День пенсионера: кофе по 50 рублей', frog: 'Жабья среда (неважно, какой сегодня день)', rain: 'Ливень на весь день', blackout: 'Отключат свет на час', trend: 'Тренд в тиктоке: голубой латте', exes: 'День бывших', mayor: 'Глава района пьёт кофе инкогнито', crypto: 'Биткоин упал', doom: 'Конец света в 18:00' };
-async function pollTick(env, origin) {
-  const wk = tourWeek(); const pk = 'poll_' + wk; let p = await posted(env, pk);
-  // 28.11: опрос этой недели вышел со старыми вариантами — заменяем один раз на новый, с жабьей средой
-  if (p && wk === '2026-11-23' && p.ok && p.msg_id) { let ids0 = []; try { ids0 = JSON.parse(p.info) || []; } catch {}
-    if (!ids0.includes('frog') && !(await posted(env, 'world_' + wk))) { try { await tgApi(env, 'deleteMessage', { chat_id: env.CHANNEL_ID, message_id: p.msg_id }); } catch {} await env.DB.prepare('DELETE FROM posts WHERE key = ?1').bind(pk).run(); p = null; } }
-  const d = new Date(Date.now() + 3 * 3600000); const dow = d.getUTCDay(), hr = d.getUTCHours();
-  if (!p) {
-    if (dow !== 6 || hr < 12) return false; // суббота, после полудня по Москве
-    // не повторяем варианты прошлого опроса; жабья среда в опросе 28.11 обязательно
-    let prev = []; try { const pp = await env.DB.prepare("SELECT info FROM posts WHERE key LIKE 'poll_%' AND key != ?1 ORDER BY at DESC LIMIT 1").bind(pk).first(); prev = pp && pp.info ? JSON.parse(pp.info) : []; } catch {}
-    const force = wk === '2026-11-23' ? ['frog'] : [];
-    let pool = Object.keys(WORLD_OPTS).filter(k => !prev.includes(k) && !force.includes(k)); if (pool.length < 4 - force.length) pool = Object.keys(WORLD_OPTS).filter(k => !force.includes(k));
-    const ids = force.concat(pool.sort(() => Math.random() - 0.5).slice(0, 4 - force.length)).sort(() => Math.random() - 0.5);
-    const r = await tgApi(env, 'sendPoll', { chat_id: env.CHANNEL_ID, question: 'Что завтра случится во всех кофейнях игры? Победитель произойдёт у каждого', options: ids.map(id => ({ text: WORLD_OPTS[id] })), is_anonymous: true });
-    await env.DB.prepare('INSERT OR REPLACE INTO posts (key, at, ok, info, msg_id, caption) VALUES (?1, ?2, ?3, ?4, ?5, ?6)').bind(pk, Date.now(), r && r.ok ? 1 : 0, JSON.stringify(ids), r && r.ok ? r.result.message_id : null, 'Опрос: что случится у всех').run();
-    return true;
-  }
-  if (!p.ok || !p.msg_id) return false;
-  const rk = 'world_' + wk; if (await posted(env, rk)) return false;
-  if (Date.now() - p.at < 20 * 3600000) return false;
-  const r = await tgApi(env, 'stopPoll', { chat_id: env.CHANNEL_ID, message_id: p.msg_id });
-  let ids = []; try { ids = JSON.parse(p.info) || []; } catch {}
-  let win = ids[0], best = -1;
-  if (r && r.ok && r.result && r.result.options) r.result.options.forEach((o, i) => { if (o.voter_count > best) { best = o.voter_count; win = ids[i]; } });
-  if (!win) { await env.DB.prepare('INSERT OR REPLACE INTO posts (key, at, ok, info) VALUES (?1, ?2, 1, ?3)').bind(rk, Date.now(), null).run(); return true; }
-  const day = mskDay();
-  const ok = await post(env, origin, 'events.jpg', [`<b>Канал решил: ${esc(WORLD_OPTS[win])}</b>`, '', 'Сегодня это случится в каждой кофейне игры. Заходи и разбирайся.'].join('\n'));
-  await env.DB.prepare('INSERT OR REPLACE INTO posts (key, at, ok, info, msg_id, caption) VALUES (?1, ?2, ?3, ?4, ?5, ?6)').bind(rk, Date.now(), ok ? 1 : 0, JSON.stringify({ id: win, day }), ok && ok.id ? ok.id : null, 'Решение канала').run();
-  return true;
-}
-export async function worldInfo(env) {
-  const r = await env.DB.prepare("SELECT info FROM posts WHERE key LIKE 'world_%' ORDER BY at DESC LIMIT 1").first();
-  if (!r || !r.info) return null; try { const w = JSON.parse(r.info); return w && w.day === mskDay() ? w : null; } catch { return null; }
-}
+export const WORLD_OPTS = {};
+
+export async function worldInfo() { return null; }
 
 // особый гость недели — тот же порядок, что в игре
 export const BOSSES = [
-  { id: 'michelin', n: 'Мишленовский инспектор', d: 'Смотрит на пол, засекает время эспрессо и лезет в подсобку.', hint: 'Отмойте зал и подсобку, держите очередь короткой.' },
   { id: 'critic', n: 'Ресторанный критик с камерой', d: 'Миллион подписчиков, кольцевая лампа и ноль жалости.', hint: 'Нужны рейтинг, хороший раф и довольная команда.' },
   { id: 'owner', n: 'Владелец крупной сети', d: 'Хочет купить вашу кофейню. Целиком. С котом.', hint: 'Решите заранее: продаться или нет. И чтобы цифры были в плюсе.' },
   { id: 'millionaire', n: 'Тайный миллионер', d: 'Выглядит как бездомный, в пакете из «Пятёрочки» — миллион.', hint: 'Будьте людьми. И держите свободные места.' },
   { id: 'sanepid', n: 'Генерал санэпида', d: 'Его последний визит закрыл три кофейни и одну шаурму.', hint: 'Хозтовары на складе, свежий холодильник, чистота.' }
 ];
-export function bossOf(week) { const n = Math.floor(Date.parse(week + 'T00:00:00Z') / 604800000); return BOSSES[((n % BOSSES.length) + BOSSES.length) % BOSSES.length]; }
+export function bossOf(week) { const n = Math.floor(Date.parse(week + 'T00:00:00Z') / 604800000); const size=BOSSES.length+1; return BOSSES[Math.max(0,((n%size)+size)%size-1)]; }
 async function bossTick(env, origin) {
   const d = new Date(Date.now() + 3 * 3600000); const dow = d.getUTCDay(), hr = d.getUTCHours();
   const wk = tourWeek(); const b = bossOf(wk);
@@ -324,45 +291,8 @@ async function officePostTick(env, origin) {
   ].join('\n'));
   await mark(env, 'office_1127', ok); return true;
 }
-async function goalPushTick(env, origin) {
-  if (await posted(env, 'goal_push_1126')) return false;
-  const ok = await post(env, origin, 'goal_banner.jpg', [
-    "<b>Дожимаем миллион</b>",
-    "",
-    "Район продал уже 642 тысячи стаканов. До миллиона осталось 357 тысяч и четыре дня: цель закрывается 1 декабря в 00:00 по Москве.",
-    "",
-    "Это много. Но каждый стакан, проданный вживую, идёт в общий счётчик.",
-    "",
-    "Что нового, чтобы было чем заняться за стойкой:",
-    "— Гости иногда просят собрать заказ своими руками. И иногда передумывают. Терпите, они платят больше.",
-    "— На отзывы теперь отвечаете своими словами.",
-    "— Звонит телефон, прилетают голуби, гости роняют мелочь. Тапайте.",
-    "— Иногда гости оставляют чаевые лично вам. Не всегда деньгами.",
-    "",
-    "Открываем кофейни и дожимаем."
-  ].join('\n'));
-  await mark(env, 'goal_push_1126', ok); return true;
-}
-async function goal2PostTick(env, origin) {
-  if (await posted(env, 'goal2_1201')) return false;
-  const ok = await post(env, origin, 'goal2_banner.jpg', [
-    "<b>500 000 стаканов к бою курантов</b>",
-    "",
-    "Миллион в ноябре не взяли. Бывает. Кофемашины отдохнули, бариста выспались, начинаем заново — честнее и ближе.",
-    "",
-    "До Нового года всем районом продаём полмиллиона стаканов кофе. Каждая чашка, проданная вживую, идёт в общий счёт.",
-    "",
-    "125 000 — сутки гостей +15% всем",
-    "250 000 — подарок поставщиков 150 000 ₽",
-    "375 000 — двое суток гостей +20%",
-    "500 000 — Золотой стакан, три дня прибыли и +25% гостей на новогодние. Значок «Новогодний рывок» — каждому.",
-    "",
-    "Тройка самых продающих получит легенду 25 уровня.",
-    "",
-    "Прогресс — в игре, во вкладке «Дела». Зовите друзей: чем больше кофеен, тем ближе куранты."
-  ].join('\n'));
-  await mark(env, 'goal2_1201', ok); return true;
-}
+
+
 async function winterPostTick(env, origin) {
   if (await posted(env, 'winter_1124')) return false;
   const ok = await post(env, origin, 'winter_banner.jpg', [
@@ -437,19 +367,6 @@ async function lizaTick(env, origin) {
   return false;
 }
 
-// раз в день в 21:00 по Москве: три самые крупные дуэли за день, только если ставки по-настоящему большие
-const DIGEST_MIN_STAKE = 200000;
-async function duelDigest(env, origin) {
-  const msk = new Date(Date.now() + 3 * 3600000); if (msk.getUTCHours() < 21) return false;
-  const day = msk.toISOString().slice(0, 10), key = 'duels_' + day; if (await posted(env, key)) return false;
-  const from = Date.parse(day + 'T00:00:00+03:00');
-  const rows = (await env.DB.prepare("SELECT a_cafe, b_cafe, a, b, stake, a_score, b_score, winner FROM duel WHERE status = 'done' AND winner > 0 AND done_at >= ?1 AND stake >= ?2 ORDER BY stake DESC, ABS(a_score - b_score) DESC LIMIT 3").bind(from, DIGEST_MIN_STAKE).all()).results || [];
-  if (!rows.length) { await env.DB.prepare('INSERT OR REPLACE INTO posts (key, at, ok, info) VALUES (?1, ?2, 0, ?3)').bind(key, 0, 'none').run(); return false; }
-  const fm = n => Math.round(n).toLocaleString('ru-RU').replace(/,/g, ' ');
-  const lines = rows.map((d, i) => { const aw = d.winner === d.a; const w = aw ? d.a_cafe : d.b_cafe, l = aw ? d.b_cafe : d.a_cafe, ws = Math.max(d.a_score, d.b_score), ls = Math.min(d.a_score, d.b_score);
-    return `${i + 1}. «${esc(w)}» обыграла «${esc(l)}» ${ws} на ${ls} и забрала ${fm(d.stake * 2 * 0.9)} ₽`; });
-  const html = ['<b>Дуэли дня: самые крупные ставки</b>', '', ...lines, '', 'Игра «Помнить заказ»: пять гостей, заказ по памяти. Вызвать соперника можно в «Зал → Дела».'].join('\n');
-  const cl = await env.DB.prepare('INSERT OR IGNORE INTO posts (key, at, ok, info) VALUES (?1, ?2, 0, ?3)').bind(key, Date.now(), 'pending').run();
-  if (!cl || !cl.meta || cl.meta.changes !== 1) return true;
-  const ok = await post(env, origin, 'events.jpg', html); await mark(env, key, ok); return true;
-}
+
+
+
