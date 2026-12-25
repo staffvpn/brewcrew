@@ -4,6 +4,9 @@
 <script>/* переключатель игры: тестерам из редактора открывается bc2 */(function(){try{if(/[?&]main=1/.test(location.search))return;var d=new URLSearchParams(location.hash.slice(1)).get('tgWebAppData');if(!d){var s=JSON.parse(sessionStorage.getItem('__telegram__initParams')||'null');d=s&&s.tgWebAppData;}if(!d)return;var u=JSON.parse(new URLSearchParams(d).get('user')||'null');if(!u||!u.id)return;fetch('/api/variant?uid='+u.id,{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){if(j&&j.ok&&j.v==='bc2')location.replace('/bc2/'+location.search+location.hash);}).catch(function(){});}catch(e){}})();</script>
 <meta name="brewcrew-build" content="v15-full-account-recovery-20261116">
 <meta charset="utf-8">
+<link rel="stylesheet" href="/district/update.css">
+<script src="/district/stories.js"></script>
+<script src="/district/dialogue.js"></script>
 <script src="preview-sandbox.js?v=20261118-compact"></script>
 <script src="maintenance-clock.js"></script>
 <script src="legal-gate.js"></script>
@@ -2054,15 +2057,6 @@ function rivalTalk(rid, i){
   if(r.rel < -60 && chance(0.4)){ r.status = 'gone'; return 'Хозяин послал тебя и продал помещение кому-то другому.'; }
   return 'Не сработало. Он обиделся и поднял цену до '+fmtR(r.ask)+'.';
 }
-function rivalOffer(rid, frac){
-  const r = S.rivals.find(x=>x.id===rid), base = RIVALS.find(x=>x.id===rid);
-  const offer = Math.round(r.ask * frac / 1000) * 1000;
-  if(!canSpend(offer)) return {ok:false, t:'Не хватает денег'};
-  const need = 1 - (1-base.stub) * 0.25 - r.rel/400;
-  if(frac >= need || frac >= 1){ spend(offer, 'invest', 'Выкуп помещения конкурента'); r.status = 'sold'; r.owned = true; const id = 'rv_'+r.id; S.rooms.push(newRoom(id)); S.active = id; HOOK.sfx('level'); return {ok:true, t:'Сделка! Помещение «'+base.n+'» теперь ваше.'}; }
-  r.rel = clamp(r.rel - 6, -100, 100);
-  return {ok:false, t:'Хозяин отказался. Сказал, что за такие деньги отдаст только вывеску.'};
-}
 function rivalAction(rid, act){
   const r = S.rivals.find(x=>x.id===rid);
   if(r.actDay === S.day) return 'Сегодня с ними уже что-то было. Завтра.';
@@ -3254,7 +3248,7 @@ function decorDef(id){ return DECOR.find(d=>d.id===id); }
 function decorFree(slot){ return DECOR_SLOTS[slot] - decorOwned().filter(x=>decorDef(x.id) && decorDef(x.id).slot===slot && !decorDef(x.id).season).length; }
 function setsDone(){ return DECOR_SETS.filter(st=>st.need.every(hasDecor)); }
 function decorMul(k){ let m = 1;
-  for(const it of decorOwned()){ const d = decorDef(it.id); if(!d) continue; if(it.id==='ficus' && it.wilt) continue; const v = d.fx[k]; if(typeof v === 'number' && k!=='dessert' && k!=='daily' && k!=='repDay') m *= v; }
+  for(const it of decorOwned()){ const d = decorDef(it.id); if(!d||it.welcomeTree) continue; if(it.id==='ficus' && it.wilt) continue; const v = d.fx[k]; if(typeof v === 'number' && k!=='dessert' && k!=='daily' && k!=='repDay') m *= v; }
   for(const st of setsDone()) if(st.fx[k]) m *= st.fx[k];
   if(k==='traffic' && S.billboard > absNow()) m *= 1.25;
   return m; }
@@ -3265,7 +3259,15 @@ function buyDecor(id){
   if(S.money < d.price) return 'Не хватает денег';
   spend(d.price, 'decor', 'Интерьер: '+d.n); addDecor(id); HOOK.sfx('buy'); return null;
 }
-function addDecor(id){ S.decor = S.decor || {items:[]}; if(hasDecor(id)) return false; S.decor.items.push({id, day:S.day, water:S.day}); HOOK.struct(); return true; }
+function addDecor(id){
+ S.decor=S.decor||{items:[]};
+ const existing=decorOwned().find(item=>item.id===id);
+ if(existing){
+   if(id!=='tree'||!existing.welcomeTree)return false;
+   delete existing.welcomeTree;
+ }else S.decor.items.push({id,day:S.day,water:S.day});
+ HOOK.struct();return true;
+}
 function sellDecor(id){ const d = decorDef(id); if(!d) return; S.decor.items = S.decor.items.filter(x=>x.id!==id); if(d.price) income(Math.round(d.price*0.3), 'refunds', 'Продал с Авито: '+d.n); HOOK.struct(); }
 function decorDaily(){
   for(const it of decorOwned()){ const d = decorDef(it.id); if(!d) continue;
@@ -5608,7 +5610,7 @@ function drawGuestBadges(id){
 }
 function drawKitchen(){}
 function drawStoryVisitor(){
-  const inc = S.incidents.find(i=>{ const d = evDef(i); return d && d.who; }); if(!inc) return;
+  const inc = S.incidents.find(i=>{ const d = evDef(i); return d && d.who && !d.remote; }); if(!inc) return;
   const d = evDef(inc); const t = performance.now()/1000;
   const x = 196, y = H - 10;
   EL(x, y, 11, 3.8, 'rgba(0,0,0,.25)');
@@ -5619,7 +5621,7 @@ function drawStoryVisitor(){
 }
 function drawEventVisitors(){
   EV_SPOTS = [];
-  const list = S.incidents.filter(i=>{ const d = evDef(i); return d && !d.who && d.cat!=='staff' && d.cat!=='inspect' && d.cat!=='money' && i.id!=='absurd'; }).slice(-2);
+  const list = S.incidents.filter(i=>{ const d = evDef(i); return d && !d.who && !d.remote && d.cat!=='staff' && d.cat!=='inspect' && d.cat!=='money' && i.id!=='absurd'; }).slice(-2);
   const t = performance.now()/1000;
   list.forEach((inc, k)=>{
     const look = EV_LOOK[inc.id] || [GUESTS[inc.uid % GUESTS.length]];
@@ -6634,7 +6636,7 @@ const ICONS = {
   set:pxIcon(['................','......####......','..##..#..#..##..','..#.##....##.#..','...#........#...','..#...####...#..','###..#....#..###','#....#....#....#','#....#....#....#','###..#....#..###','..#...####...#..','...#........#...','..#.##....##.#..','..##..#..#..##..','......####......','................'])
 };
 let sheet = null, hallTab = 'team';
-const HALL_TABS = [['team','Команда'],['tasks','Дела'],['stock','Склад'],['money','Касса'],['guests','Гости'],['district','Район'],['story','Сюжет'],['owner','Опыт']];
+const HALL_TABS = [['team','Команда'],['tasks','Дела'],['stock','Склад'],['money','Финансы'],['guests','Гости'],['district','Район'],['story','Сюжет'],['owner','Опыт']];
 const TAB_N = Object.assign(Object.fromEntries(HALL_TABS), {up:'Улучшения'});
 function renderGame(){
   const app = $('#app'); app.innerHTML = ''; app.className = 'game';
@@ -7136,7 +7138,7 @@ function renderMore(p){
       const add = (label, fn, cls) => { const bt = el(`<button class="btn ${cls||''}">${esc(label)}</button>`); bt.onclick = fn; row.appendChild(bt); };
       if(r.status==='open'){
       }
-      if(r.status==='sale') add('Переговоры о покупке', ()=>queueModal({kind:'rival', rid:r.id}, true));
+
       if(r.status==='sold') add('Перейти в зал', ()=>{ S.active = 'rv_'+r.id; syncScene(S.active); renderHud(); tab='up'; renderPanel(); });
       p.appendChild(card);
     });
@@ -7331,17 +7333,6 @@ function showModal(){
   }
   else if(m.kind==='note'){ box.append(el(`<div class="eyebrow">${m.text?'Новости':'Последствия'}</div>`), el(`<h2>${esc(m.title)}</h2>`)); if(m.text) box.append(el(`<p>${esc(m.text)}</p>`)); box.append(chipsEl(m.chips), btn('Понятно', closeModal)); }
   else if(m.kind==='staff') staffModal(box, m, btn);
-  else if(m.kind==='rival'){
-    const r = S.rivals.find(x=>x.id===m.rid), b = RIVALS.find(x=>x.id===m.rid);
-    if(r.status!=='sale'){ closeModal(); return; }
-    box.append(el(`<div class="eyebrow">Переговоры</div>`), el(`<h2>«${esc(b.n)}»</h2>`), el(`<p>${esc(b.owner)} хочет за помещение <b>${fmt(r.ask)} ₽</b>. Отношения: ${Math.round(r.rel)}. Чем лучше отношения, тем дешевле он согласится. Говорить можно раз в игровой день.</p>`));
-    const opts = el(`<div class="opts"></div>`);
-    PITCH.forEach((pt,i)=>{ const bt = el(`<button class="opt">${esc(pt.t)}${pt.m?' ('+fmt(-pt.m)+' ₽)':''}</button>`); bt.onclick = () => { const t = rivalTalk(r.id, i); toast(t); save(); $('#modalRoot').innerHTML=''; if(r.status==='gone'){ closeModal(); } else showModal(); }; opts.appendChild(bt); });
-    box.append(el(`<div class="h">Уговорить</div>`), opts, el(`<div class="h">Сделать предложение</div>`));
-    const row = el(`<div class="row wrap"></div>`);
-    [0.75, 0.85, 1].forEach(f=>{ const bt = el(btnHtml(fmt(r.ask*f)+' ₽', r.ask*f, false, f<1?'ghost':'')); bt.onclick = () => { const res = rivalOffer(r.id, f); toast(res.t); if(res.ok){ achCheck(); save(); closeModal(); tab='team'; syncScene(S.active); renderPanel(); } else { save(); $('#modalRoot').innerHTML=''; showModal(); } }; row.appendChild(bt); });
-    box.append(row, btn('Закрыть', closeModal, 'ghost'));
-  }
   else if(m.kind==='away'){
     const h = Math.floor(m.mins/60), mm = m.mins%60;
     box.classList.add('paper');
@@ -7581,7 +7572,7 @@ function sheetBusy(){ const a = document.activeElement; if(a && a.tagName==='INP
 const CHAR_SPR = {palych:70, viktor:37, arseniy:50, lev:35, ashot:67, alena:64, somov:62, stepanych:69, kostya:68, tamara:71, korobkin:40};
 function charSpr(k){ const c = CHARS[k]; if(c._s==null){ if(CHAR_SPR[k]!=null) c._s = CHAR_SPR[k]; else { const [pool, i] = c.spr.split(':'); const arr = POOL[pool] || GUESTS; c._s = arr[(+i) % arr.length]; } } return c._s; }
 function drawStoryVisitor_old(){
-  const inc = S.incidents.find(i=>{ const d = evDef(i); return d && d.who; }); if(!inc) return;
+  const inc = S.incidents.find(i=>{ const d = evDef(i); return d && d.who && !d.remote; }); if(!inc) return;
   const d = evDef(inc); const t = performance.now()/1000;
   const x = 286, y = QUEUE_Y + 30;
   ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x, y, 10, 3.5, 0, 0, 7); ctx.fill();
@@ -7943,23 +7934,32 @@ let staffBT = 40;
 function bubblesTick(dt){
   const r = RT[S.active]; if(!r) return;
   bubbleT -= dt; staffBT -= dt;
-  if(bubbleT <= 0){ bubbleT = R(100, 200); const g = r.queue[0]; if(g && g.state==='queue') bubble2(0, 0, dirtLevel(S.active) > 0.5 && chance(0.5) ? pickLine(DIRT_LINES14, 'dirt') : pickLine(GUEST_LINES14, 'g'), 3200, g); }
+  if(bubbleT <= 0){ bubbleT = R(100, 200); const g = r.queue[0]; if(g && g.state==='queue') bubble2(0, 0, districtGuestLine(r), 3200, g); }
   if(r.pets.length && chance(dt/500)){ const g = r.queue[r.queue.length-1]; if(g) bubble2(0, 0, pickLine(CAT_LINES, 'cat'), 2400, g); }
   const rushOn = S.rush && S.rush.until > absNow(); if(rushOn && staffBT > 8) staffBT = Math.min(staffBT, R(4,8));
   if(staffBT <= 0){ staffBT = rushOn ? R(5, 9) : R(28, 60); const ws = workingStaff(S.active).filter(s=>!s.isYou); const s = pick(ws); if(s && r.staff[s.id]) bubble2(0, 0, staffState(s) < 45 && chance(0.5) ? pickLine(TIRED_LINES14, 'tired') : roleLine(s), 2800, r.staff[s.id]); }
 }
+function bc2BubblePlace(x,y,w,h,occupied,left,right,bottom){
+ if(![x,y,w,h,left,right,bottom].every(Number.isFinite)||w>right-left-4||h>bottom-6)return null;
+ const minX=left+w/2+2,maxX=right-w/2-2;
+ const fit=(xx,top)=>top>=2&&top+h+4<=bottom&&occupied.every(q=>Math.abs(q.x-xx)>=(q.w+w)/2+3||top>=q.top+q.h+4||top+h+4<=q.top);
+ const cx=clamp(x,minX,maxX),base=clamp(y-h,2,bottom-h-4);
+ for(const xx of [cx,clamp(cx-w*.65,minX,maxX),clamp(cx+w*.65,minX,maxX),minX,maxX]){
+  for(const yy of [base,base-h-8,base+h+8,base-2*(h+8),base+2*(h+8),2,bottom-h-4])if(fit(xx,yy))return {x:xx,top:yy,w,h};
+ }return null;
+}
 function drawBubbles(){
   const now = performance.now();
-  const placed = [];
+  const placed = window.bcBubbleRects = [], reserved=[];
+  if(S?.active==='main'){const r=RT.main;for(const s of workingStaff('main')){const p=r?.staff?.[s.id];if(!p||s.isYou||!s.distract)continue;const tag=window.bc2StaffTagText?.[s.distract.kind];if(!tag)continue;ctx.font='800 6.5px system-ui,sans-serif';reserved.push({x:p.x,top:p.y-74,w:ctx.measureText(tag).width+8,h:12});}}
   for(let i=BUBBLES.length-1;i>=0;i--){ const b = BUBBLES[i]; if(b.until < now){ BUBBLES.splice(i,1); continue; }
     let x = b.x, y = b.y; if(b.follow){ x = b.follow.x; y = b.follow.y - (b.follow.h||STAFF_H) - 8; }
     ctx.font = '600 7px "Golos Text",sans-serif';
     const words = b.text.split(' '); const lines = []; let cur = '';
     for(const w of words){ const t = cur ? cur+' '+w : w; if(ctx.measureText(t).width > 86 && cur){ lines.push(cur); cur = w; } else cur = t; } lines.push(cur);
     const w = Math.max(...lines.map(l=>ctx.measureText(l).width)) + 8, h = lines.length*8.5 + 5;
-    x = clamp(x, OX + w/2 + 2, OX + VW - w/2 - 2); let top = y - h;
-    for(let k=0;k<4;k++){ const hit = placed.find(q=>Math.abs(q.x - x) < (q.w + w)/2 + 2 && top < q.top + q.h + 2 && top + h > q.top - 2); if(!hit) break; top = hit.top - h - 6; y = top + h; }
-    placed.push({x, top, w, h});
+    const spot=bc2BubblePlace(x,y,w,h,placed.concat(reserved),OX,OX+VW,Math.min(H,cv.height/Math.max(scale,.01)));
+    if(!spot)continue; x=spot.x;const top=spot.top;y=top+h;placed.push(spot);
     ctx.fillStyle = '#fffaf0'; ctx.strokeStyle = '#2a1d15'; ctx.lineWidth = 1;
     ctx.fillRect(x-w/2, top, w, h); ctx.strokeRect(x-w/2+0.5, top+0.5, w-1, h-1);
     ctx.beginPath(); ctx.moveTo(x-3, y); ctx.lineTo(x, y+4); ctx.lineTo(x+3, y); ctx.fill();
@@ -7970,7 +7970,7 @@ const EV_LOOK = {blogger:[64], blogger_back:[64], dog:[45,'dog'], school:['kid',
 let EV_SPOTS = [];
 function drawEventVisitors_old(){
   EV_SPOTS = [];
-  const list = S.incidents.filter(i=>{ const d = evDef(i); return d && !d.who && d.cat!=='staff' && d.cat!=='inspect' && d.cat!=='money' && i.id!=='absurd'; }).slice(-2);
+  const list = S.incidents.filter(i=>{ const d = evDef(i); return d && !d.who && !d.remote && d.cat!=='staff' && d.cat!=='inspect' && d.cat!=='money' && i.id!=='absurd'; }).slice(-2);
   const t = performance.now()/1000;
   list.forEach((inc, k)=>{
     const look = EV_LOOK[inc.id] || [GUESTS[inc.uid % GUESTS.length]];
@@ -15094,7 +15094,7 @@ window.bcPaintCandleTables=function(items,now){
 };
 
 /* Stars checkout: the server catalogue owns prices and receipts own permanent items. */
-var BC_STORE={"skin_floor_herr":{"title":"Ёлочка","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"floor","skin":"herr","oldCoins":6500,"currency":"GAME","gamePrice":450000},"skin_floor_check":{"title":"Шахматка","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"floor","skin":"check","oldCoins":8200,"currency":"GAME","gamePrice":750000},"skin_floor_terr":{"title":"Терраццо","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"floor","skin":"terr","oldCoins":11900,"currency":"GAME","gamePrice":1100000},"skin_floor_dark":{"title":"Тёмный дуб","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"floor","skin":"dark","oldCoins":7400,"currency":"GAME","gamePrice":450000},"skin_floor_conc":{"title":"Бетон","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"floor","skin":"conc","oldCoins":5200,"currency":"GAME","gamePrice":450000},"skin_floor_hex":{"title":"Соты","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"floor","skin":"hex","oldCoins":9800,"currency":"GAME","gamePrice":750000},"skin_floor_pinkc":{"title":"Розовая шахматка","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"floor","skin":"pinkc","oldCoins":8800,"currency":"GAME","gamePrice":750000},"skin_floor_marble":{"title":"Мрамор","desc":"Оформление кофейни. Остаётся в коллекции.","stars":50,"once":1,"category":"floor","skin":"marble","oldCoins":16500,"currency":"GAME","gamePrice":1500000},"skin_floor_terra":{"title":"Терракота","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"floor","skin":"terra","oldCoins":9200,"currency":"GAME","gamePrice":750000},"skin_wall_sage":{"title":"Шалфей","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"wall","skin":"sage","oldCoins":4200,"currency":"GAME","gamePrice":250000},"skin_wall_clay":{"title":"Глина","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"wall","skin":"clay","oldCoins":4200,"currency":"GAME","gamePrice":250000},"skin_wall_night":{"title":"Полуночная","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"wall","skin":"night","oldCoins":9400,"currency":"GAME","gamePrice":900000},"skin_wall_white":{"title":"Белоснежная","desc":"Оформление кофейни. Остаётся в коллекции.","stars":10,"once":1,"category":"wall","skin":"white","oldCoins":3800,"currency":"GAME","gamePrice":250000},"skin_wall_pink":{"title":"Пудровая","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"wall","skin":"pink","oldCoins":4600,"currency":"GAME","gamePrice":250000},"skin_wall_blue":{"title":"Небесная","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"wall","skin":"blue","oldCoins":4600,"currency":"GAME","gamePrice":250000},"skin_wall_mustard":{"title":"Горчица","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"wall","skin":"mustard","oldCoins":5200,"currency":"GAME","gamePrice":250000},"skin_wall_olive":{"title":"Олива","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"wall","skin":"olive","oldCoins":5200,"currency":"GAME","gamePrice":250000},"skin_wall_stripe":{"title":"В полоску","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"wall","skin":"stripe","oldCoins":7800,"currency":"GAME","gamePrice":550000},"skin_wall_slat":{"title":"Рейки","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"wall","skin":"slat","oldCoins":8600,"currency":"GAME","gamePrice":550000},"skin_wall_wain":{"title":"Панели","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"wall","skin":"wain","oldCoins":9200,"currency":"GAME","gamePrice":900000},"skin_wall_brick":{"title":"Кирпич","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"wall","skin":"brick","oldCoins":12500,"currency":"GAME","gamePrice":900000},"skin_win_winA":{"title":"Лофт","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"win","skin":"winA","oldCoins":12000,"currency":"GAME","gamePrice":1500000},"skin_win_winB":{"title":"Арка","desc":"Оформление кофейни. Остаётся в коллекции.","stars":50,"once":1,"category":"win","skin":"winB","oldCoins":15500,"currency":"GAME","gamePrice":2000000},"skin_win_winC":{"title":"Панорамное","desc":"Оформление кофейни. Остаётся в коллекции.","stars":75,"once":1,"category":"win","skin":"winC","oldCoins":38000,"currency":"GAME","gamePrice":4000000},"skin_win_winE":{"title":"Со ставнями","desc":"Оформление кофейни. Остаётся в коллекции.","stars":100,"once":1,"category":"win","skin":"winE","oldCoins":46000,"currency":"GAME","gamePrice":5500000},"skin_win_winD":{"title":"Витраж","desc":"Оформление кофейни. Остаётся в коллекции.","stars":199,"once":1,"category":"win","skin":"winD","oldCoins":64000,"currency":"XTR","gamePrice":0},"skin_win_winF":{"title":"Золотая рама","desc":"Оформление кофейни. Остаётся в коллекции.","stars":299,"once":1,"category":"win","skin":"winF","oldCoins":120000,"currency":"XTR","gamePrice":0},"skin_table_dark":{"title":"Орех","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"table","skin":"dark","oldCoins":5400,"currency":"GAME","gamePrice":550000},"skin_table_green":{"title":"Малахит","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"table","skin":"green","oldCoins":7800,"currency":"GAME","gamePrice":900000},"skin_table_white":{"title":"Белый","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"table","skin":"white","oldCoins":5200,"currency":"GAME","gamePrice":550000},"skin_table_black":{"title":"Чёрный мрамор","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"table","skin":"black","oldCoins":9600,"currency":"GAME","gamePrice":1500000},"skin_table_pink":{"title":"Розовый","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"table","skin":"pink","oldCoins":6400,"currency":"GAME","gamePrice":900000},"skin_table_blue":{"title":"Голубой","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"table","skin":"blue","oldCoins":6400,"currency":"GAME","gamePrice":900000},"skin_table_t_marble":{"title":"Мрамор и латунь","desc":"Оформление кофейни. Остаётся в коллекции.","stars":249,"once":1,"category":"table","skin":"t_marble","oldCoins":96000,"currency":"XTR","gamePrice":0},"skin_chair_graph":{"title":"Графит","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"chair","skin":"graph","oldCoins":4600,"currency":"GAME","gamePrice":350000},"skin_chair_cream":{"title":"Крем","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"chair","skin":"cream","oldCoins":4600,"currency":"GAME","gamePrice":350000},"skin_chair_black":{"title":"Чёрные","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"chair","skin":"black","oldCoins":5200,"currency":"GAME","gamePrice":350000},"skin_chair_white":{"title":"Белые","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"chair","skin":"white","oldCoins":5200,"currency":"GAME","gamePrice":350000},"skin_chair_red":{"title":"Красные","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"chair","skin":"red","oldCoins":5600,"currency":"GAME","gamePrice":350000},"skin_chair_green":{"title":"Зелёные","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"chair","skin":"green","oldCoins":5600,"currency":"GAME","gamePrice":350000},"skin_chair_blue":{"title":"Синие","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"chair","skin":"blue","oldCoins":5600,"currency":"GAME","gamePrice":350000},"skin_chair_pink":{"title":"Розовые","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"chair","skin":"pink","oldCoins":5600,"currency":"GAME","gamePrice":350000},"skin_chair_yellow":{"title":"Жёлтые","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"chair","skin":"yellow","oldCoins":5600,"currency":"GAME","gamePrice":350000},"skin_chair_ch_shell":{"title":"Скандинавские","desc":"Оформление кофейни. Остаётся в коллекции.","stars":100,"once":1,"category":"chair","skin":"ch_shell","oldCoins":54000,"currency":"GAME","gamePrice":2000000},"skin_chair_ch_vienna":{"title":"Венские","desc":"Оформление кофейни. Остаётся в коллекции.","stars":100,"once":1,"category":"chair","skin":"ch_vienna","oldCoins":68000,"currency":"GAME","gamePrice":3000000},"skin_bstool_black":{"title":"Чёрный металл","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"bstool","skin":"black","oldCoins":4200,"currency":"GAME","gamePrice":300000},"skin_bstool_white":{"title":"Белые","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"bstool","skin":"white","oldCoins":4200,"currency":"GAME","gamePrice":300000},"skin_bstool_red":{"title":"Красные","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"bstool","skin":"red","oldCoins":4800,"currency":"GAME","gamePrice":300000},"skin_bstool_mint":{"title":"Мятные","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"bstool","skin":"mint","oldCoins":4800,"currency":"GAME","gamePrice":300000},"skin_bstool_gold":{"title":"Латунь","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"bstool","skin":"gold","oldCoins":7600,"currency":"GAME","gamePrice":600000},"skin_bstool_pink":{"title":"Розовые","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"bstool","skin":"pink","oldCoins":4800,"currency":"GAME","gamePrice":300000},"skin_bstool_bs_ind":{"title":"Индустриальные","desc":"Оформление кофейни. Остаётся в коллекции.","stars":75,"once":1,"category":"bstool","skin":"bs_ind","oldCoins":36000,"currency":"GAME","gamePrice":1800000},"skin_bstool_bs_back":{"title":"Со спинкой","desc":"Оформление кофейни. Остаётся в коллекции.","stars":100,"once":1,"category":"bstool","skin":"bs_back","oldCoins":52000,"currency":"GAME","gamePrice":2500000},"skin_bstool_bs_velvet":{"title":"Бархат и золото","desc":"Оформление кофейни. Остаётся в коллекции.","stars":199,"once":1,"category":"bstool","skin":"bs_velvet","oldCoins":110000,"currency":"XTR","gamePrice":0},"skin_bar_dark":{"title":"Морёный дуб","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"bar","skin":"dark","oldCoins":14000,"currency":"GAME","gamePrice":2000000},"skin_bar_white":{"title":"Белая","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"bar","skin":"white","oldCoins":14000,"currency":"GAME","gamePrice":2000000},"skin_bar_green":{"title":"Изумруд","desc":"Оформление кофейни. Остаётся в коллекции.","stars":50,"once":1,"category":"bar","skin":"green","oldCoins":18000,"currency":"GAME","gamePrice":2800000},"skin_bar_navy":{"title":"Синяя","desc":"Оформление кофейни. Остаётся в коллекции.","stars":50,"once":1,"category":"bar","skin":"navy","oldCoins":18000,"currency":"GAME","gamePrice":2800000},"skin_bar_pink":{"title":"Розовая","desc":"Оформление кофейни. Остаётся в коллекции.","stars":50,"once":1,"category":"bar","skin":"pink","oldCoins":18000,"currency":"GAME","gamePrice":2800000},"skin_bar_black":{"title":"Чёрная","desc":"Оформление кофейни. Остаётся в коллекции.","stars":50,"once":1,"category":"bar","skin":"black","oldCoins":21000,"currency":"GAME","gamePrice":3500000},"skin_mach_m_red":{"title":"Ретро-рычажная","desc":"Оформление кофейни. Остаётся в коллекции.","stars":75,"once":1,"category":"mach","skin":"m_red","oldCoins":38000,"currency":"GAME","gamePrice":6000000},"skin_mach_m_pink":{"title":"Розовая ретро","desc":"Оформление кофейни. Остаётся в коллекции.","stars":150,"once":1,"category":"mach","skin":"m_pink","oldCoins":88000,"currency":"GAME","gamePrice":12000000},"skin_mach_m_steam":{"title":"Стимпанк","desc":"Оформление кофейни. Остаётся в коллекции.","stars":499,"once":1,"category":"mach","skin":"m_steam","oldCoins":175000,"currency":"XTR","gamePrice":0},"skin_mach_m_cyber":{"title":"Киберпанк","desc":"Оформление кофейни. Остаётся в коллекции.","stars":699,"once":1,"category":"mach","skin":"m_cyber","oldCoins":240000,"currency":"XTR","gamePrice":0},"skin_grind_g_lux":{"title":"Розовое золото","desc":"Оформление кофейни. Остаётся в коллекции.","stars":65,"once":1,"category":"grind","skin":"g_lux","oldCoins":52000,"currency":"GAME","gamePrice":4500000},"skin_grind_g_copper":{"title":"Медная башня","desc":"Оформление кофейни. Остаётся в коллекции.","stars":65,"once":1,"category":"grind","skin":"g_copper","oldCoins":68000,"currency":"GAME","gamePrice":7500000},"skin_grind_g_neon":{"title":"Неоновая","desc":"Оформление кофейни. Остаётся в коллекции.","stars":349,"once":1,"category":"grind","skin":"g_neon","oldCoins":92000,"currency":"XTR","gamePrice":0},"skin_art_a_big3":{"title":"Большая: горное озеро","desc":"Оформление кофейни. Остаётся в коллекции.","stars":100,"once":1,"category":"art","skin":"a_big3","oldCoins":58000,"currency":"GAME","gamePrice":4000000},"skin_art_a_big4":{"title":"Большая: енот-воришка","desc":"Оформление кофейни. Остаётся в коллекции.","stars":199,"once":1,"category":"art","skin":"a_big4","oldCoins":72000,"currency":"XTR","gamePrice":0},"skin_art_a_big5":{"title":"Большая: кофейный круг","desc":"Оформление кофейни. Остаётся в коллекции.","stars":100,"once":1,"category":"art","skin":"a_big5","oldCoins":64000,"currency":"GAME","gamePrice":5000000},"skin_art_a_big6":{"title":"Большая: капучино на закате","desc":"Оформление кофейни. Остаётся в коллекции.","stars":249,"once":1,"category":"art","skin":"a_big6","oldCoins":85000,"currency":"XTR","gamePrice":0},"skin_art_a_big1":{"title":"Большая: дождливая улица","desc":"Оформление кофейни. Остаётся в коллекции.","stars":75,"once":1,"category":"art","skin":"a_big1","oldCoins":28000,"currency":"GAME","gamePrice":2000000},"skin_art_a_big2":{"title":"Большая: коты-бариста","desc":"Оформление кофейни. Остаётся в коллекции.","stars":75,"once":1,"category":"art","skin":"a_big2","oldCoins":34000,"currency":"GAME","gamePrice":2500000},"skin_art_posters":{"title":"Афиши","desc":"Оформление кофейни. Остаётся в коллекции.","stars":10,"once":1,"category":"art","skin":"posters","oldCoins":3200,"currency":"GAME","gamePrice":250000},"skin_art_a_cat":{"title":"Кот с кофе","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"art","skin":"a_cat","oldCoins":4800,"currency":"GAME","gamePrice":550000},"skin_art_a_capy":{"title":"Капибара-бариста","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"art","skin":"a_capy","oldCoins":6900,"currency":"GAME","gamePrice":950000},"skin_art_a_latte":{"title":"Латте-сердце","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"art","skin":"a_latte","oldCoins":4200,"currency":"GAME","gamePrice":550000},"skin_art_a_sloth":{"title":"Ленивец и эспрессо","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"art","skin":"a_sloth","oldCoins":6200,"currency":"GAME","gamePrice":950000},"skin_art_a_moka":{"title":"Гейзерка","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"art","skin":"a_moka","oldCoins":4200,"currency":"GAME","gamePrice":550000},"skin_art_a_botan":{"title":"Кофейная ветка","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"art","skin":"a_botan","oldCoins":5400,"currency":"GAME","gamePrice":950000},"skin_decor_garlandL":{"title":"Гирлянда огней","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"decor","skin":"garlandL","oldCoins":6400,"currency":"GAME","gamePrice":700000},"skin_decor_garlandA":{"title":"Гирлянда листьев","desc":"Оформление кофейни. Остаётся в коллекции.","stars":10,"once":1,"category":"decor","skin":"garlandA","oldCoins":3900,"currency":"GAME","gamePrice":450000},"skin_decor_d_floorlamp":{"title":"Торшер","desc":"Оформление кофейни. Остаётся в коллекции.","stars":50,"once":1,"category":"decor","skin":"d_floorlamp","oldCoins":22000,"currency":"GAME","gamePrice":2000000},"skin_decor_garlandF":{"title":"Флажки","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"decor","skin":"garlandF","oldCoins":8600,"currency":"GAME","gamePrice":900000},"skin_decor_garlandW":{"title":"Тёплые лампочки","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"decor","skin":"garlandW","oldCoins":9800,"currency":"GAME","gamePrice":1200000},"skin_decor_garlandH":{"title":"Гирлянда-сердечки","desc":"Оформление кофейни. Остаётся в коллекции.","stars":79,"once":1,"category":"decor","skin":"garlandH","oldCoins":12500,"currency":"XTR","gamePrice":0},"skin_decor_garlandN":{"title":"Неоновая лента","desc":"Оформление кофейни. Остаётся в коллекции.","stars":149,"once":1,"category":"decor","skin":"garlandN","oldCoins":24000,"currency":"XTR","gamePrice":0},"skin_lamp_lampL":{"title":"Лампы Эдисона","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"lamp","skin":"lampL","oldCoins":8800,"currency":"GAME","gamePrice":1200000},"skin_lamp_lampS":{"title":"Плетёные абажуры","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"lamp","skin":"lampS","oldCoins":8800,"currency":"GAME","gamePrice":1200000},"skin_sign_wood":{"title":"Деревянная","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"sign","skin":"wood","oldCoins":5400,"currency":"GAME","gamePrice":650000},"skin_sign_black":{"title":"Чёрная","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"sign","skin":"black","oldCoins":5400,"currency":"GAME","gamePrice":650000},"skin_sign_white":{"title":"Белая","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"sign","skin":"white","oldCoins":5400,"currency":"GAME","gamePrice":650000},"skin_sign_gold":{"title":"С лампочками","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"sign","skin":"gold","oldCoins":12800,"currency":"GAME","gamePrice":1800000},"skin_sign_neonP":{"title":"Розовый неон","desc":"Оформление кофейни. Остаётся в коллекции.","stars":50,"once":1,"category":"sign","skin":"neonP","oldCoins":16500,"currency":"GAME","gamePrice":2500000},"skin_sign_neonB":{"title":"Голубой неон","desc":"Оформление кофейни. Остаётся в коллекции.","stars":50,"once":1,"category":"sign","skin":"neonB","oldCoins":16500,"currency":"GAME","gamePrice":2500000},"skin_sign_neonG":{"title":"Зелёный неон","desc":"Оформление кофейни. Остаётся в коллекции.","stars":149,"once":1,"category":"sign","skin":"neonG","oldCoins":32000,"currency":"XTR","gamePrice":0},"skin_sign_marquee":{"title":"Бегущие огни","desc":"Оформление кофейни. Остаётся в коллекции.","stars":199,"once":1,"category":"sign","skin":"marquee","oldCoins":48000,"currency":"XTR","gamePrice":0},"skin_sign_rainbow":{"title":"Радужный неон","desc":"Оформление кофейни. Остаётся в коллекции.","stars":299,"once":1,"category":"sign","skin":"rainbow","oldCoins":75000,"currency":"XTR","gamePrice":0},"skin_sign_led":{"title":"Бегущая строка","desc":"Оформление кофейни. Остаётся в коллекции.","stars":349,"once":1,"category":"sign","skin":"led","oldCoins":95000,"currency":"XTR","gamePrice":0},"skin_sign_flip":{"title":"Перекидное табло","desc":"Оформление кофейни. Остаётся в коллекции.","stars":349,"once":1,"category":"sign","skin":"flip","oldCoins":110000,"currency":"XTR","gamePrice":0},"skin_font_serif":{"title":"Курсив с засечками","desc":"Оформление кофейни. Остаётся в коллекции.","stars":10,"once":1,"category":"font","skin":"serif","oldCoins":2400,"currency":"GAME","gamePrice":350000},"skin_font_script":{"title":"Рукописный","desc":"Оформление кофейни. Остаётся в коллекции.","stars":10,"once":1,"category":"font","skin":"script","oldCoins":3600,"currency":"GAME","gamePrice":450000},"skin_font_mono":{"title":"Печатная машинка","desc":"Оформление кофейни. Остаётся в коллекции.","stars":10,"once":1,"category":"font","skin":"mono","oldCoins":2400,"currency":"GAME","gamePrice":350000},"skin_font_slab":{"title":"Афишный","desc":"Оформление кофейни. Остаётся в коллекции.","stars":10,"once":1,"category":"font","skin":"slab","oldCoins":2400,"currency":"GAME","gamePrice":350000},"skin_font_round":{"title":"Круглый","desc":"Оформление кофейни. Остаётся в коллекции.","stars":10,"once":1,"category":"font","skin":"round","oldCoins":2400,"currency":"GAME","gamePrice":350000},"skin_room_wide":{"title":"Расширение вправо","desc":"Открывает уровни «Места» 21–24: два стола справа и продление гостевой стойки. Улучшения приобретаются отдельно. Построенную площадь нельзя уменьшить.","stars":250,"once":1,"category":"room","skin":"wide","oldCoins":250000,"currency":"GAME","gamePrice":6000000},"skin_room_deep":{"title":"Расширение вниз","desc":"После расширения вправо открывает уровни «Места» 25–28: два стола внизу и ещё два места у гостевой стойки. Улучшения приобретаются отдельно.","stars":500,"once":1,"category":"room","skin":"deep","oldCoins":600000,"currency":"GAME","gamePrice":15000000},"skin_uni_green":{"title":"Зелёная","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"uni","skin":"green","oldCoins":9800,"currency":"GAME","gamePrice":850000},"skin_uni_wine":{"title":"Бордовая","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"uni","skin":"wine","oldCoins":9800,"currency":"GAME","gamePrice":850000},"skin_uni_navy":{"title":"Синяя","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"uni","skin":"navy","oldCoins":9800,"currency":"GAME","gamePrice":850000},"skin_uni_mustard":{"title":"Горчичная","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"uni","skin":"mustard","oldCoins":9800,"currency":"GAME","gamePrice":850000},"skin_uni_pink":{"title":"Розовая","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"uni","skin":"pink","oldCoins":9800,"currency":"GAME","gamePrice":850000},"skin_uni_purple":{"title":"Фиолетовая","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"uni","skin":"purple","oldCoins":9800,"currency":"GAME","gamePrice":850000},"skin_uni_white":{"title":"Светлая","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"uni","skin":"white","oldCoins":12400,"currency":"GAME","gamePrice":1200000},"skin_barf_slat":{"title":"Рейки","desc":"Оформление кофейни. Остаётся в коллекции.","stars":150,"once":1,"category":"barf","skin":"slat","oldCoins":85000,"currency":"GAME","gamePrice":6000000},"skin_barf_tile":{"title":"Плитка «кабанчик»","desc":"Оформление кофейни. Остаётся в коллекции.","stars":150,"once":1,"category":"barf","skin":"tile","oldCoins":95000,"currency":"GAME","gamePrice":8000000},"skin_barf_marble":{"title":"Мраморная столешница","desc":"Оформление кофейни. Остаётся в коллекции.","stars":399,"once":1,"category":"barf","skin":"marble","oldCoins":160000,"currency":"XTR","gamePrice":0},"skin_barf_led":{"title":"С подсветкой","desc":"Оформление кофейни. Остаётся в коллекции.","stars":499,"once":1,"category":"barf","skin":"led","oldCoins":180000,"currency":"XTR","gamePrice":0},"lux_x_cat":{"title":"Золотой кот удачи","desc":"Предмет оформления кофейни. Остаётся в коллекции.","stars":199,"once":1,"category":"lux","skin":"x_cat","oldCoins":0,"currency":"XTR","gamePrice":0},"lux_x_gram":{"title":"Граммофон","desc":"Предмет оформления кофейни. Остаётся в коллекции.","stars":199,"once":1,"category":"lux","skin":"x_gram","oldCoins":0,"currency":"XTR","gamePrice":0},"lux_x_chand":{"title":"Хрустальная люстра","desc":"Предмет оформления кофейни. Остаётся в коллекции.","stars":249,"once":1,"category":"lux","skin":"x_chand","oldCoins":0,"currency":"XTR","gamePrice":0},"lux_clock":{"title":"Коллекционные часы","desc":"Предмет оформления кофейни. Остаётся в коллекции.","stars":149,"once":1,"category":"lux","skin":"clock","oldCoins":0,"currency":"XTR","gamePrice":0},"lux_d_aquarium":{"title":"Панорамный аквариум","desc":"Предмет оформления кофейни. Остаётся в коллекции.","stars":249,"once":1,"category":"lux","skin":"d_aquarium","oldCoins":0,"currency":"XTR","gamePrice":0},"skin_backfloor_check":{"title":"Шахматная плитка","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"backfloor","skin":"check","oldCoins":8200,"currency":"GAME","gamePrice":650000},"skin_backfloor_terra":{"title":"Терракотовая плитка","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"backfloor","skin":"terra","oldCoins":12000,"currency":"GAME","gamePrice":1000000},"skin_backfloor_conc":{"title":"Бетон","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"backfloor","skin":"conc","oldCoins":10000,"currency":"GAME","gamePrice":900000},"skin_backfloor_dark":{"title":"Тёмное дерево","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"backfloor","skin":"dark","oldCoins":14000,"currency":"GAME","gamePrice":1200000},"skin_backfloor_hex":{"title":"Шестигранная плитка","desc":"Оформление кофейни. Остаётся в коллекции.","stars":50,"once":1,"category":"backfloor","skin":"hex","oldCoins":16000,"currency":"GAME","gamePrice":1500000},"skin_barmat_sink":{"title":"Резиновый коврик у мойки","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"barmat","skin":"sink","oldCoins":12500,"currency":"GAME","gamePrice":1250000},"skin_barmat_coffee":{"title":"Резиновый коврик у кофемолки","desc":"Оформление кофейни. Остаётся в коллекции.","stars":50,"once":1,"category":"barmat","skin":"coffee","oldCoins":14500,"currency":"GAME","gamePrice":1500000},"int_loft":{"title":"Интерьер «Флагман»","desc":"Мягкий кирпич, бетонный пол, чёрный металл и лампы Эдисона. Средний чек +6%.","stars":399,"once":1,"category":"style","skin":"int_loft","oldCoins":0,"currency":"XTR","gamePrice":0},"int_scandi":{"title":"Интерьер «Фика»","desc":"Белые стены, светлый дуб и шалфейные кресла. Гости ждут на 15% дольше.","stars":299,"once":1,"category":"style","skin":"int_scandi","oldCoins":0,"currency":"XTR","gamePrice":0},"int_soviet":{"title":"Интерьер «Столовая №1»","desc":"Пастельный кафель, клетчатый пол и плакат «Пей кофе». Гостей +8%.","stars":199,"once":1,"category":"style","skin":"int_soviet","oldCoins":0,"currency":"XTR","gamePrice":0},"int_neon":{"title":"Интерьер «Не спим»","desc":"Вечерний сиреневый зал и мягкий неон. После 20:00 гостей +30%.","stars":499,"once":1,"category":"style","skin":"int_neon","oldCoins":0,"currency":"XTR","gamePrice":0},"int_autumn":{"title":"Интерьер «Листопад»","desc":"Полный стиль зала: стены, пол, стойки и мебель.","stars":349,"once":1,"category":"style","skin":"int_autumn","oldCoins":0,"currency":"XTR","gamePrice":0},"int_winter":{"title":"Интерьер «Снежный»","desc":"Полный стиль зала: стены, пол, стойки и мебель.","stars":349,"once":1,"category":"style","skin":"int_winter","oldCoins":0,"currency":"XTR","gamePrice":0},"frame_coffee_copper":{"title":"Медная кофейня","desc":"Предмет оформления кофейни. Остаётся в коллекции.","stars":149,"once":1,"currency":"XTR","gamePrice":0},"frame_coffee_moon":{"title":"Лунный кофе","desc":"Предмет оформления кофейни. Остаётся в коллекции.","stars":249,"once":1,"currency":"XTR","gamePrice":0},"frame_coffee_cream":{"title":"Ванильные искры","desc":"Предмет оформления кофейни. Остаётся в коллекции.","stars":199,"once":1,"currency":"XTR","gamePrice":0},"sub_owner":{"title":"Подписка «Владелец»","desc":"Сейф без тебя копит выручку 10 часов вместо 6, доход без тебя 80%. На 30 дней.","stars":299,"sub":true,"currency":"XTR","gamePrice":0},"rename":{"title":"Новое название кофейни","desc":"Одна смена названия. Новое название должно быть свободным.","stars":99,"currency":"XTR","gamePrice":0},"pass":{"title":"Пропуск сезона","desc":"Платная ветка наград сезона: стиль зала, кот-бариста, легенда сезона, напиток сезона, золотая кофемашина, значок и дивиденды каждый день. Всё пройденное забирается сразу.","stars":499,"currency":"XTR","gamePrice":0},"pass15":{"title":"Пропуск сезона +15 ступеней","desc":"Пропуск сезона и сразу 15 ступеней вперёд: награды падают мгновенно.","stars":999,"currency":"XTR","gamePrice":0},"pass_boost15":{"title":"+15 ступеней пропуска","desc":"Добавляет до 15 ступеней к активному пропуску, максимум до 50-й. Один раз за сезон.","stars":500,"currency":"XTR","gamePrice":0},"frame_fire":{"title":"Рамка «Огонь»","desc":"Анимированная рамка: пиксельное пламя над вывеской, огненная строка в рейтингах и дуэлях. Навсегда.","stars":1000,"once":1,"currency":"XTR","gamePrice":0},"frame_bulbs":{"title":"Рамка «Огни кинотеатра»","desc":"Анимированная рамка: лампочки бегут по кругу вывески. Видна в рейтингах и дуэлях. Навсегда.","stars":1000,"once":1,"currency":"XTR","gamePrice":0},"frame_spark":{"title":"Рамка «Золотые искры»","desc":"Анимированная рамка: блик по золоту и падающие монетки. Видна в рейтингах и дуэлях. Навсегда.","stars":1000,"once":1,"currency":"XTR","gamePrice":0},"frame_aurora":{"title":"Рамка «Северное сияние»","desc":"Анимированная рамка: цвета медленно переливаются. Видна в рейтингах и дуэлях. Навсегда.","stars":1000,"once":1,"currency":"XTR","gamePrice":0},"frame_cat":{"title":"Рамка «Кот на вывеске»","desc":"Анимированная рамка: кот гуляет по вывеске и садится сверху. Виден в рейтингах и дуэлях. Навсегда.","stars":1000,"once":1,"currency":"XTR","gamePrice":0},"flagship":{"title":"Флагман района","desc":"Навсегда: золотая анимированная вывеска, золотое имя в рейтингах и дуэлях, легендарный сотрудник с твоим именем, а гости других кофеен рассказывают о тебе.","stars":1499,"once":1,"currency":"XTR","gamePrice":0},"uniform":{"title":"Форма персонала","desc":"Три стиля формы для всей команды: классика, джинса и бордо. Переключается в Настройках. Навсегда.","stars":100,"once":1,"currency":"GAME","gamePrice":1500000},"music":{"title":"Музыка в зале","desc":"Три плейлиста: джаз, лоу-фай и русский рок. Гости подпевают и обсуждают музыку. Навсегда.","stars":75,"once":1,"currency":"GAME","gamePrice":2500000},"starter":{"title":"Набор «Первый месяц»","desc":"3 000 000 ₽ в кассу, интерьер «Столовая №1» и двое суток гостей +30%. Один раз.","stars":199,"cash":1,"once":1,"currency":"XTR","gamePrice":0,"cashAmount":3000000,"cashVersion":2},"cash_s":{"title":"Конверт от инвестора","desc":"3 000 000 ₽ в кассу. Фиксированная сумма, не зависит от выручки. Без налога; гостей +20% на сутки.","stars":149,"cash":1,"currency":"XTR","gamePrice":0,"cashAmount":3000000,"cashVersion":2},"cash_m":{"title":"Мама дала в долг без процентов","desc":"10 000 000 ₽ в кассу. Фиксированная сумма, не зависит от выручки. Без налога; гостей +20% на сутки.","stars":449,"cash":3,"currency":"XTR","gamePrice":0,"cashAmount":10000000,"cashVersion":2},"cash_l":{"title":"Чемодан из девяностых","desc":"25 000 000 ₽ в кассу. Фиксированная сумма, не зависит от выручки. Без налога; гостей +20% на сутки.","stars":999,"cash":8,"currency":"XTR","gamePrice":0,"cashAmount":25000000,"cashVersion":2},"cash_xl":{"title":"Спонсор из Дубая","desc":"65 000 000 ₽ в кассу. Фиксированная сумма, не зависит от выручки. Без налога; гостей +20% на сутки.","stars":2299,"cash":20,"currency":"XTR","gamePrice":0,"cashAmount":65000000,"cashVersion":2},"skin_terminal_self_service":{"title":"Терминал самообслуживания","desc":"Сам принимает заказ у гостя, когда в очереди от двух человек. Разгружает кассира. Отдельная постоянная покупка, не зависит от уровня кассы.","stars":999,"once":1,"category":"terminal","skin":"self_service","currency":"XTR","gamePrice":0,"oldCoins":0},"lux_x_orbit":{"title":"Орбита обжарщика","desc":"Гости ждут на 3% дольше","stars":149,"once":1,"category":"lux","skin":"x_orbit","oldCoins":0,"currency":"XTR","gamePrice":0},"lux_x_crystal":{"title":"Хрустальная витрина","desc":"+2,5% к среднему чеку","stars":199,"once":1,"category":"lux","skin":"x_crystal","oldCoins":0,"currency":"XTR","gamePrice":0},"lux_x_midnight":{"title":"Знак полуночи","desc":"+2,5% гостей","stars":149,"once":1,"category":"lux","skin":"x_midnight","oldCoins":0,"currency":"XTR","gamePrice":0},"int_lux_art_deco":{"title":"Интерьер «Ар-деко»","desc":"Тёмный паркет, латунные веера и изумрудный бархат.","stars":299,"once":1,"category":"style","skin":"int_lux_art_deco","oldCoins":0,"currency":"XTR","gamePrice":0},"int_lux_palace":{"title":"Интерьер «Версаль»","desc":"Слоновая кость, золочёные панели и бордовый бархат.","stars":299,"once":1,"category":"style","skin":"int_lux_palace","oldCoins":0,"currency":"XTR","gamePrice":0},"int_lux_emerald":{"title":"Интерьер «Изумрудный клуб»","desc":"Изумрудный бархат, тёмное дерево и витражи.","stars":249,"once":1,"category":"style","skin":"int_lux_emerald","oldCoins":0,"currency":"XTR","gamePrice":0},"int_lux_sakura":{"title":"Интерьер «Сакура»","desc":"Розовая штукатурка, ясень и бумажные фонари.","stars":249,"once":1,"category":"style","skin":"int_lux_sakura","oldCoins":0,"currency":"XTR","gamePrice":0},"int_lux_onyx":{"title":"Интерьер «Оникс»","desc":"Графитовый камень, сталь и холодный свет.","stars":249,"once":1,"category":"style","skin":"int_lux_onyx","oldCoins":0,"currency":"XTR","gamePrice":0},"int_lux_terrace":{"title":"Интерьер «Ривьера»","desc":"Лазурная плитка, песчаный камень и обивка цвета моря.","stars":249,"once":1,"category":"style","skin":"int_lux_terrace","oldCoins":0,"currency":"XTR","gamePrice":0},"int_lux_library":{"title":"Интерьер «Библиотека»","desc":"Ореховые панели, зелёная кожа и полки с книгами.","stars":299,"once":1,"category":"style","skin":"int_lux_library","oldCoins":0,"currency":"XTR","gamePrice":0},"int_lux_desert":{"title":"Интерьер «Медина»","desc":"Охристые арки, медь и бирюзовая мозаика.","stars":249,"once":1,"category":"style","skin":"int_lux_desert","oldCoins":0,"currency":"XTR","gamePrice":0},"int_lux_gallery":{"title":"Интерьер «Белая галерея»","desc":"Светлый известняк, терраццо с кобальтовой крошкой и синие кресла.","stars":249,"once":1,"category":"style","skin":"int_lux_gallery","oldCoins":0,"currency":"XTR","gamePrice":0},"int_lux_violet":{"title":"Интерьер «Сумерки»","desc":"Глубокий индиго, угольное дерево, винный бархат и тёплый бронзовый свет.","stars":249,"once":1,"category":"style","skin":"int_lux_violet","oldCoins":0,"currency":"XTR","gamePrice":0},"int_lux_orangery":{"title":"Интерьер «Оранжерея»","desc":"Шалфейные рейки, ротанг и ботанические панно.","stars":249,"once":1,"category":"style","skin":"int_lux_orangery","oldCoins":0,"currency":"XTR","gamePrice":0},"int_lux_copper":{"title":"Интерьер «Медный цех»","desc":"Тёмный кирпич, заклёпки и патинированная медь.","stars":249,"once":1,"category":"style","skin":"int_lux_copper","oldCoins":0,"currency":"XTR","gamePrice":0},"int_lux_observatory":{"title":"Интерьер «Обсерватория»","desc":"Ночной сине-зелёный зал, бронза и кофемашина в духе старого телескопа.","stars":299,"once":1,"category":"style","skin":"int_lux_observatory","oldCoins":0,"currency":"XTR","gamePrice":0},"int_lux_coral":{"title":"Интерьер «Коралловый риф»","desc":"Коралловая штукатурка, светлый травертин и бирюзовая эмаль.","stars":249,"once":1,"category":"style","skin":"int_lux_coral","oldCoins":0,"currency":"XTR","gamePrice":0}},BC_PAID_WANTED=null;
+var BC_STORE={"skin_chair_high_five":{"title":"Кресло «Дай пять»","desc":"Кресло-ладонь из красного велюра. Гости сидят прямо на ладони.","category":"chair","skin":"high_five","currency":"GAME","stars":0,"once":1,"oldCoins":0,"gamePrice":325000},"skin_decor_receipt_oracle":{"title":"Автомат «Чек судьбы»","desc":"Нажми на автомат на стойке и вытяни чек с предсказанием.","category":"decor","skin":"receipt_oracle","currency":"GAME","stars":0,"once":1,"oldCoins":0,"gamePrice":140000},"lux_coffee_ufo":{"title":"Кофейное НЛО","desc":"Подвесная тарелка с лучом, в котором завис последний стаканчик.","category":"lux","skin":"coffee_ufo","currency":"XTR","stars":179,"once":1,"oldCoins":0,"gamePrice":0},"skin_wall_lux_rehearsal":{"archived":true,"title":"Стена репетиционной","desc":"Пыльная штукатурка и потёртый кирпич, как в подвале, где репетирует группа.","stars":0,"category":"wall","skin":"lux_rehearsal","once":1,"oldCoins":0,"currency":"GAME","gamePrice":95000},"skin_floor_lux_asphalt":{"archived":true,"title":"Бетон до ремонта","desc":"Пол зала из старых бетонных плит со сколами и следами краски.","stars":0,"category":"floor","skin":"lux_asphalt","once":1,"oldCoins":0,"currency":"GAME","gamePrice":150000},"lux_riot_raccoon":{"archived":true,"title":"Енот на разогреве","desc":"Граффити с енотом, который держит стакан как микрофон.","stars":119,"category":"lux","skin":"riot_raccoon","once":1,"oldCoins":0,"currency":"XTR","gamePrice":0},"lux_pigeon_hole":{"archived":true,"title":"Дыра к соседям","desc":"Пролом в штукатурке. Изнутри за твоим заказом наблюдает голубь.","stars":149,"category":"lux","skin":"pigeon_hole","once":1,"oldCoins":0,"currency":"XTR","gamePrice":0},"lux_party_rug":{"archived":true,"title":"Ковёр с вписки","desc":"Вытершийся бордовый ковёр с ромбами и одной заметной заплаткой.","stars":129,"category":"lux","skin":"party_rug","once":1,"oldCoins":0,"currency":"XTR","gamePrice":0},"skin_decor_lost_tapes":{"archived":true,"title":"Кассеты без подписей","desc":"Три старые демки на настенной полке. Средняя держится на скотче.","stars":0,"category":"decor","skin":"lost_tapes","once":1,"oldCoins":0,"currency":"GAME","gamePrice":55000},"lux_jump_rope_owl":{"title":"Сова на скакалке","desc":"Фигурка на стойке. На случай фразы «Да тут точно ничего не случится».","stars":149,"category":"lux","skin":"jump_rope_owl","once":1,"oldCoins":0,"currency":"XTR","gamePrice":0},"skin_decor_bluti_fruti":{"archived":true,"title":"Блути-фрути","desc":"Наклейка на стойку с двумя стаканчиками, которые шепчутся о гостях.","stars":0,"category":"decor","skin":"bluti_fruti","once":1,"oldCoins":0,"currency":"GAME","gamePrice":75000},"skin_floor_herr":{"title":"Ёлочка","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"floor","skin":"herr","oldCoins":6500,"currency":"GAME","gamePrice":450000},"skin_floor_check":{"title":"Шахматка","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"floor","skin":"check","oldCoins":8200,"currency":"GAME","gamePrice":750000},"skin_floor_terr":{"title":"Терраццо","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"floor","skin":"terr","oldCoins":11900,"currency":"GAME","gamePrice":1100000},"skin_floor_dark":{"title":"Тёмный дуб","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"floor","skin":"dark","oldCoins":7400,"currency":"GAME","gamePrice":450000},"skin_floor_conc":{"title":"Бетон","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"floor","skin":"conc","oldCoins":5200,"currency":"GAME","gamePrice":450000},"skin_floor_hex":{"title":"Соты","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"floor","skin":"hex","oldCoins":9800,"currency":"GAME","gamePrice":750000},"skin_floor_pinkc":{"title":"Розовая шахматка","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"floor","skin":"pinkc","oldCoins":8800,"currency":"GAME","gamePrice":750000},"skin_floor_marble":{"title":"Мрамор","desc":"Оформление кофейни. Остаётся в коллекции.","stars":50,"once":1,"category":"floor","skin":"marble","oldCoins":16500,"currency":"GAME","gamePrice":1500000},"skin_floor_terra":{"title":"Терракота","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"floor","skin":"terra","oldCoins":9200,"currency":"GAME","gamePrice":750000},"skin_wall_sage":{"title":"Шалфей","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"wall","skin":"sage","oldCoins":4200,"currency":"GAME","gamePrice":250000},"skin_wall_clay":{"title":"Глина","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"wall","skin":"clay","oldCoins":4200,"currency":"GAME","gamePrice":250000},"skin_wall_night":{"title":"Полуночная","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"wall","skin":"night","oldCoins":9400,"currency":"GAME","gamePrice":900000},"skin_wall_white":{"title":"Белоснежная","desc":"Оформление кофейни. Остаётся в коллекции.","stars":10,"once":1,"category":"wall","skin":"white","oldCoins":3800,"currency":"GAME","gamePrice":250000},"skin_wall_pink":{"title":"Пудровая","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"wall","skin":"pink","oldCoins":4600,"currency":"GAME","gamePrice":250000},"skin_wall_blue":{"title":"Небесная","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"wall","skin":"blue","oldCoins":4600,"currency":"GAME","gamePrice":250000},"skin_wall_mustard":{"title":"Горчица","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"wall","skin":"mustard","oldCoins":5200,"currency":"GAME","gamePrice":250000},"skin_wall_olive":{"title":"Олива","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"wall","skin":"olive","oldCoins":5200,"currency":"GAME","gamePrice":250000},"skin_wall_stripe":{"title":"В полоску","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"wall","skin":"stripe","oldCoins":7800,"currency":"GAME","gamePrice":550000},"skin_wall_slat":{"title":"Рейки","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"wall","skin":"slat","oldCoins":8600,"currency":"GAME","gamePrice":550000},"skin_wall_wain":{"title":"Панели","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"wall","skin":"wain","oldCoins":9200,"currency":"GAME","gamePrice":900000},"skin_wall_brick":{"title":"Кирпич","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"wall","skin":"brick","oldCoins":12500,"currency":"GAME","gamePrice":900000},"skin_win_winA":{"title":"Лофт","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"win","skin":"winA","oldCoins":12000,"currency":"GAME","gamePrice":1500000},"skin_win_winB":{"title":"Арка","desc":"Оформление кофейни. Остаётся в коллекции.","stars":50,"once":1,"category":"win","skin":"winB","oldCoins":15500,"currency":"GAME","gamePrice":2000000},"skin_win_winC":{"title":"Панорамное","desc":"Оформление кофейни. Остаётся в коллекции.","stars":75,"once":1,"category":"win","skin":"winC","oldCoins":38000,"currency":"GAME","gamePrice":4000000},"skin_win_winE":{"title":"Со ставнями","desc":"Оформление кофейни. Остаётся в коллекции.","stars":100,"once":1,"category":"win","skin":"winE","oldCoins":46000,"currency":"GAME","gamePrice":5500000},"skin_win_winD":{"title":"Витраж","desc":"Оформление кофейни. Остаётся в коллекции.","stars":199,"once":1,"category":"win","skin":"winD","oldCoins":64000,"currency":"XTR","gamePrice":0},"skin_win_winF":{"title":"Золотая рама","desc":"Оформление кофейни. Остаётся в коллекции.","stars":299,"once":1,"category":"win","skin":"winF","oldCoins":120000,"currency":"XTR","gamePrice":0},"skin_table_dark":{"title":"Орех","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"table","skin":"dark","oldCoins":5400,"currency":"GAME","gamePrice":550000},"skin_table_green":{"title":"Малахит","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"table","skin":"green","oldCoins":7800,"currency":"GAME","gamePrice":900000},"skin_table_white":{"title":"Белый","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"table","skin":"white","oldCoins":5200,"currency":"GAME","gamePrice":550000},"skin_table_black":{"title":"Чёрный мрамор","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"table","skin":"black","oldCoins":9600,"currency":"GAME","gamePrice":1500000},"skin_table_pink":{"title":"Розовый","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"table","skin":"pink","oldCoins":6400,"currency":"GAME","gamePrice":900000},"skin_table_blue":{"title":"Голубой","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"table","skin":"blue","oldCoins":6400,"currency":"GAME","gamePrice":900000},"skin_table_t_marble":{"title":"Мрамор и латунь","desc":"Оформление кофейни. Остаётся в коллекции.","stars":249,"once":1,"category":"table","skin":"t_marble","oldCoins":96000,"currency":"XTR","gamePrice":0},"skin_chair_graph":{"title":"Графит","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"chair","skin":"graph","oldCoins":4600,"currency":"GAME","gamePrice":350000},"skin_chair_cream":{"title":"Крем","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"chair","skin":"cream","oldCoins":4600,"currency":"GAME","gamePrice":350000},"skin_chair_black":{"title":"Чёрные","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"chair","skin":"black","oldCoins":5200,"currency":"GAME","gamePrice":350000},"skin_chair_white":{"title":"Белые","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"chair","skin":"white","oldCoins":5200,"currency":"GAME","gamePrice":350000},"skin_chair_red":{"title":"Красные","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"chair","skin":"red","oldCoins":5600,"currency":"GAME","gamePrice":350000},"skin_chair_green":{"title":"Зелёные","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"chair","skin":"green","oldCoins":5600,"currency":"GAME","gamePrice":350000},"skin_chair_blue":{"title":"Синие","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"chair","skin":"blue","oldCoins":5600,"currency":"GAME","gamePrice":350000},"skin_chair_pink":{"title":"Розовые","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"chair","skin":"pink","oldCoins":5600,"currency":"GAME","gamePrice":350000},"skin_chair_yellow":{"title":"Жёлтые","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"chair","skin":"yellow","oldCoins":5600,"currency":"GAME","gamePrice":350000},"skin_chair_ch_shell":{"title":"Скандинавские","desc":"Оформление кофейни. Остаётся в коллекции.","stars":100,"once":1,"category":"chair","skin":"ch_shell","oldCoins":54000,"currency":"GAME","gamePrice":2000000},"skin_chair_ch_vienna":{"title":"Венские","desc":"Оформление кофейни. Остаётся в коллекции.","stars":100,"once":1,"category":"chair","skin":"ch_vienna","oldCoins":68000,"currency":"GAME","gamePrice":3000000},"skin_bstool_black":{"title":"Чёрный металл","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"bstool","skin":"black","oldCoins":4200,"currency":"GAME","gamePrice":300000},"skin_bstool_white":{"title":"Белые","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"bstool","skin":"white","oldCoins":4200,"currency":"GAME","gamePrice":300000},"skin_bstool_red":{"title":"Красные","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"bstool","skin":"red","oldCoins":4800,"currency":"GAME","gamePrice":300000},"skin_bstool_mint":{"title":"Мятные","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"bstool","skin":"mint","oldCoins":4800,"currency":"GAME","gamePrice":300000},"skin_bstool_gold":{"title":"Латунь","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"bstool","skin":"gold","oldCoins":7600,"currency":"GAME","gamePrice":600000},"skin_bstool_pink":{"title":"Розовые","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"bstool","skin":"pink","oldCoins":4800,"currency":"GAME","gamePrice":300000},"skin_bstool_bs_ind":{"title":"Индустриальные","desc":"Оформление кофейни. Остаётся в коллекции.","stars":75,"once":1,"category":"bstool","skin":"bs_ind","oldCoins":36000,"currency":"GAME","gamePrice":1800000},"skin_bstool_bs_back":{"title":"Со спинкой","desc":"Оформление кофейни. Остаётся в коллекции.","stars":100,"once":1,"category":"bstool","skin":"bs_back","oldCoins":52000,"currency":"GAME","gamePrice":2500000},"skin_bstool_bs_velvet":{"title":"Бархат и золото","desc":"Оформление кофейни. Остаётся в коллекции.","stars":199,"once":1,"category":"bstool","skin":"bs_velvet","oldCoins":110000,"currency":"XTR","gamePrice":0},"skin_bar_dark":{"title":"Морёный дуб","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"bar","skin":"dark","oldCoins":14000,"currency":"GAME","gamePrice":2000000},"skin_bar_white":{"title":"Белая","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"bar","skin":"white","oldCoins":14000,"currency":"GAME","gamePrice":2000000},"skin_bar_green":{"title":"Изумруд","desc":"Оформление кофейни. Остаётся в коллекции.","stars":50,"once":1,"category":"bar","skin":"green","oldCoins":18000,"currency":"GAME","gamePrice":2800000},"skin_bar_navy":{"title":"Синяя","desc":"Оформление кофейни. Остаётся в коллекции.","stars":50,"once":1,"category":"bar","skin":"navy","oldCoins":18000,"currency":"GAME","gamePrice":2800000},"skin_bar_pink":{"title":"Розовая","desc":"Оформление кофейни. Остаётся в коллекции.","stars":50,"once":1,"category":"bar","skin":"pink","oldCoins":18000,"currency":"GAME","gamePrice":2800000},"skin_bar_black":{"title":"Чёрная","desc":"Оформление кофейни. Остаётся в коллекции.","stars":50,"once":1,"category":"bar","skin":"black","oldCoins":21000,"currency":"GAME","gamePrice":3500000},"skin_mach_m_red":{"title":"Ретро-рычажная","desc":"Оформление кофейни. Остаётся в коллекции.","stars":75,"once":1,"category":"mach","skin":"m_red","oldCoins":38000,"currency":"GAME","gamePrice":6000000},"skin_mach_m_pink":{"title":"Розовая ретро","desc":"Оформление кофейни. Остаётся в коллекции.","stars":150,"once":1,"category":"mach","skin":"m_pink","oldCoins":88000,"currency":"GAME","gamePrice":12000000},"skin_mach_m_steam":{"title":"Стимпанк","desc":"Оформление кофейни. Остаётся в коллекции.","stars":499,"once":1,"category":"mach","skin":"m_steam","oldCoins":175000,"currency":"XTR","gamePrice":0},"skin_mach_m_cyber":{"title":"Киберпанк","desc":"Оформление кофейни. Остаётся в коллекции.","stars":699,"once":1,"category":"mach","skin":"m_cyber","oldCoins":240000,"currency":"XTR","gamePrice":0},"skin_grind_g_lux":{"title":"Розовое золото","desc":"Оформление кофейни. Остаётся в коллекции.","stars":65,"once":1,"category":"grind","skin":"g_lux","oldCoins":52000,"currency":"GAME","gamePrice":4500000},"skin_grind_g_copper":{"title":"Медная башня","desc":"Оформление кофейни. Остаётся в коллекции.","stars":65,"once":1,"category":"grind","skin":"g_copper","oldCoins":68000,"currency":"GAME","gamePrice":7500000},"skin_grind_g_neon":{"title":"Неоновая","desc":"Оформление кофейни. Остаётся в коллекции.","stars":349,"once":1,"category":"grind","skin":"g_neon","oldCoins":92000,"currency":"XTR","gamePrice":0},"skin_art_a_big3":{"title":"Большая: горное озеро","desc":"Оформление кофейни. Остаётся в коллекции.","stars":100,"once":1,"category":"art","skin":"a_big3","oldCoins":58000,"currency":"GAME","gamePrice":4000000},"skin_art_a_big4":{"title":"Большая: енот-воришка","desc":"Оформление кофейни. Остаётся в коллекции.","stars":199,"once":1,"category":"art","skin":"a_big4","oldCoins":72000,"currency":"XTR","gamePrice":0},"skin_art_a_big5":{"title":"Большая: кофейный круг","desc":"Оформление кофейни. Остаётся в коллекции.","stars":100,"once":1,"category":"art","skin":"a_big5","oldCoins":64000,"currency":"GAME","gamePrice":5000000},"skin_art_a_big6":{"title":"Большая: капучино на закате","desc":"Оформление кофейни. Остаётся в коллекции.","stars":249,"once":1,"category":"art","skin":"a_big6","oldCoins":85000,"currency":"XTR","gamePrice":0},"skin_art_a_big1":{"title":"Большая: дождливая улица","desc":"Оформление кофейни. Остаётся в коллекции.","stars":75,"once":1,"category":"art","skin":"a_big1","oldCoins":28000,"currency":"GAME","gamePrice":2000000},"skin_art_a_big2":{"title":"Большая: коты-бариста","desc":"Оформление кофейни. Остаётся в коллекции.","stars":75,"once":1,"category":"art","skin":"a_big2","oldCoins":34000,"currency":"GAME","gamePrice":2500000},"skin_art_posters":{"title":"Афиши","desc":"Оформление кофейни. Остаётся в коллекции.","stars":10,"once":1,"category":"art","skin":"posters","oldCoins":3200,"currency":"GAME","gamePrice":250000},"skin_art_a_cat":{"title":"Кот с кофе","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"art","skin":"a_cat","oldCoins":4800,"currency":"GAME","gamePrice":550000},"skin_art_a_capy":{"title":"Капибара-бариста","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"art","skin":"a_capy","oldCoins":6900,"currency":"GAME","gamePrice":950000},"skin_art_a_latte":{"title":"Латте-сердце","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"art","skin":"a_latte","oldCoins":4200,"currency":"GAME","gamePrice":550000},"skin_art_a_sloth":{"title":"Ленивец и эспрессо","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"art","skin":"a_sloth","oldCoins":6200,"currency":"GAME","gamePrice":950000},"skin_art_a_moka":{"title":"Гейзерка","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"art","skin":"a_moka","oldCoins":4200,"currency":"GAME","gamePrice":550000},"skin_art_a_botan":{"title":"Кофейная ветка","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"art","skin":"a_botan","oldCoins":5400,"currency":"GAME","gamePrice":950000},"skin_decor_garlandL":{"title":"Гирлянда огней","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"decor","skin":"garlandL","oldCoins":6400,"currency":"GAME","gamePrice":700000},"skin_decor_garlandA":{"title":"Гирлянда листьев","desc":"Оформление кофейни. Остаётся в коллекции.","stars":10,"once":1,"category":"decor","skin":"garlandA","oldCoins":3900,"currency":"GAME","gamePrice":450000},"skin_decor_d_floorlamp":{"title":"Торшер","desc":"Оформление кофейни. Остаётся в коллекции.","stars":50,"once":1,"category":"decor","skin":"d_floorlamp","oldCoins":22000,"currency":"GAME","gamePrice":2000000},"skin_decor_garlandF":{"title":"Флажки","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"decor","skin":"garlandF","oldCoins":8600,"currency":"GAME","gamePrice":900000},"skin_decor_garlandW":{"title":"Тёплые лампочки","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"decor","skin":"garlandW","oldCoins":9800,"currency":"GAME","gamePrice":1200000},"skin_decor_garlandH":{"title":"Гирлянда-сердечки","desc":"Оформление кофейни. Остаётся в коллекции.","stars":79,"once":1,"category":"decor","skin":"garlandH","oldCoins":12500,"currency":"XTR","gamePrice":0},"skin_decor_garlandN":{"title":"Неоновая лента","desc":"Оформление кофейни. Остаётся в коллекции.","stars":149,"once":1,"category":"decor","skin":"garlandN","oldCoins":24000,"currency":"XTR","gamePrice":0},"skin_lamp_lampL":{"title":"Лампы Эдисона","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"lamp","skin":"lampL","oldCoins":8800,"currency":"GAME","gamePrice":1200000},"skin_lamp_lampS":{"title":"Плетёные абажуры","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"lamp","skin":"lampS","oldCoins":8800,"currency":"GAME","gamePrice":1200000},"skin_sign_wood":{"title":"Деревянная","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"sign","skin":"wood","oldCoins":5400,"currency":"GAME","gamePrice":650000},"skin_sign_black":{"title":"Чёрная","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"sign","skin":"black","oldCoins":5400,"currency":"GAME","gamePrice":650000},"skin_sign_white":{"title":"Белая","desc":"Оформление кофейни. Остаётся в коллекции.","stars":15,"once":1,"category":"sign","skin":"white","oldCoins":5400,"currency":"GAME","gamePrice":650000},"skin_sign_gold":{"title":"С лампочками","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"sign","skin":"gold","oldCoins":12800,"currency":"GAME","gamePrice":1800000},"skin_sign_neonP":{"title":"Розовый неон","desc":"Оформление кофейни. Остаётся в коллекции.","stars":50,"once":1,"category":"sign","skin":"neonP","oldCoins":16500,"currency":"GAME","gamePrice":2500000},"skin_sign_neonB":{"title":"Голубой неон","desc":"Оформление кофейни. Остаётся в коллекции.","stars":50,"once":1,"category":"sign","skin":"neonB","oldCoins":16500,"currency":"GAME","gamePrice":2500000},"skin_sign_neonG":{"title":"Зелёный неон","desc":"Оформление кофейни. Остаётся в коллекции.","stars":149,"once":1,"category":"sign","skin":"neonG","oldCoins":32000,"currency":"XTR","gamePrice":0},"skin_sign_marquee":{"title":"Бегущие огни","desc":"Оформление кофейни. Остаётся в коллекции.","stars":199,"once":1,"category":"sign","skin":"marquee","oldCoins":48000,"currency":"XTR","gamePrice":0},"skin_sign_rainbow":{"title":"Радужный неон","desc":"Оформление кофейни. Остаётся в коллекции.","stars":299,"once":1,"category":"sign","skin":"rainbow","oldCoins":75000,"currency":"XTR","gamePrice":0},"skin_sign_led":{"title":"Бегущая строка","desc":"Оформление кофейни. Остаётся в коллекции.","stars":349,"once":1,"category":"sign","skin":"led","oldCoins":95000,"currency":"XTR","gamePrice":0},"skin_sign_flip":{"title":"Перекидное табло","desc":"Оформление кофейни. Остаётся в коллекции.","stars":349,"once":1,"category":"sign","skin":"flip","oldCoins":110000,"currency":"XTR","gamePrice":0},"skin_font_serif":{"title":"Курсив с засечками","desc":"Оформление кофейни. Остаётся в коллекции.","stars":10,"once":1,"category":"font","skin":"serif","oldCoins":2400,"currency":"GAME","gamePrice":350000},"skin_font_script":{"title":"Рукописный","desc":"Оформление кофейни. Остаётся в коллекции.","stars":10,"once":1,"category":"font","skin":"script","oldCoins":3600,"currency":"GAME","gamePrice":450000},"skin_font_mono":{"title":"Печатная машинка","desc":"Оформление кофейни. Остаётся в коллекции.","stars":10,"once":1,"category":"font","skin":"mono","oldCoins":2400,"currency":"GAME","gamePrice":350000},"skin_font_slab":{"title":"Афишный","desc":"Оформление кофейни. Остаётся в коллекции.","stars":10,"once":1,"category":"font","skin":"slab","oldCoins":2400,"currency":"GAME","gamePrice":350000},"skin_font_round":{"title":"Круглый","desc":"Оформление кофейни. Остаётся в коллекции.","stars":10,"once":1,"category":"font","skin":"round","oldCoins":2400,"currency":"GAME","gamePrice":350000},"skin_room_wide":{"title":"Расширение вправо","desc":"Открывает уровни «Места» 21–24: два стола справа и продление гостевой стойки. Улучшения приобретаются отдельно. Построенную площадь нельзя уменьшить.","stars":250,"once":1,"category":"room","skin":"wide","oldCoins":250000,"currency":"GAME","gamePrice":6000000,"archived":true},"skin_room_deep":{"title":"Расширение вниз","desc":"После расширения вправо открывает уровни «Места» 25–28: два стола внизу и ещё два места у гостевой стойки. Улучшения приобретаются отдельно.","stars":500,"once":1,"category":"room","skin":"deep","oldCoins":600000,"currency":"GAME","gamePrice":15000000,"archived":true},"skin_uni_green":{"title":"Зелёная","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"uni","skin":"green","oldCoins":9800,"currency":"GAME","gamePrice":850000},"skin_uni_wine":{"title":"Бордовая","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"uni","skin":"wine","oldCoins":9800,"currency":"GAME","gamePrice":850000},"skin_uni_navy":{"title":"Синяя","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"uni","skin":"navy","oldCoins":9800,"currency":"GAME","gamePrice":850000},"skin_uni_mustard":{"title":"Горчичная","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"uni","skin":"mustard","oldCoins":9800,"currency":"GAME","gamePrice":850000},"skin_uni_pink":{"title":"Розовая","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"uni","skin":"pink","oldCoins":9800,"currency":"GAME","gamePrice":850000},"skin_uni_purple":{"title":"Фиолетовая","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"uni","skin":"purple","oldCoins":9800,"currency":"GAME","gamePrice":850000},"skin_uni_white":{"title":"Светлая","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"uni","skin":"white","oldCoins":12400,"currency":"GAME","gamePrice":1200000},"skin_barf_slat":{"title":"Рейки","desc":"Оформление кофейни. Остаётся в коллекции.","stars":150,"once":1,"category":"barf","skin":"slat","oldCoins":85000,"currency":"GAME","gamePrice":6000000},"skin_barf_tile":{"title":"Плитка «кабанчик»","desc":"Оформление кофейни. Остаётся в коллекции.","stars":150,"once":1,"category":"barf","skin":"tile","oldCoins":95000,"currency":"GAME","gamePrice":8000000},"skin_barf_marble":{"title":"Мраморная столешница","desc":"Оформление кофейни. Остаётся в коллекции.","stars":399,"once":1,"category":"barf","skin":"marble","oldCoins":160000,"currency":"XTR","gamePrice":0},"skin_barf_led":{"title":"С подсветкой","desc":"Оформление кофейни. Остаётся в коллекции.","stars":499,"once":1,"category":"barf","skin":"led","oldCoins":180000,"currency":"XTR","gamePrice":0},"lux_x_cat":{"title":"Золотой кот удачи","desc":"Предмет оформления кофейни. Остаётся в коллекции.","stars":199,"once":1,"category":"lux","skin":"x_cat","oldCoins":0,"currency":"XTR","gamePrice":0},"lux_x_gram":{"title":"Граммофон","desc":"Предмет оформления кофейни. Остаётся в коллекции.","stars":199,"once":1,"category":"lux","skin":"x_gram","oldCoins":0,"currency":"XTR","gamePrice":0},"lux_x_chand":{"title":"Хрустальная люстра","desc":"Предмет оформления кофейни. Остаётся в коллекции.","stars":249,"once":1,"category":"lux","skin":"x_chand","oldCoins":0,"currency":"XTR","gamePrice":0},"lux_clock":{"title":"Коллекционные часы","desc":"Предмет оформления кофейни. Остаётся в коллекции.","stars":149,"once":1,"category":"lux","skin":"clock","oldCoins":0,"currency":"XTR","gamePrice":0},"lux_d_aquarium":{"title":"Панорамный аквариум","desc":"Предмет оформления кофейни. Остаётся в коллекции.","stars":249,"once":1,"category":"lux","skin":"d_aquarium","oldCoins":0,"currency":"XTR","gamePrice":0},"skin_backfloor_check":{"title":"Шахматная плитка","desc":"Оформление кофейни. Остаётся в коллекции.","stars":25,"once":1,"category":"backfloor","skin":"check","oldCoins":8200,"currency":"GAME","gamePrice":650000},"skin_backfloor_terra":{"title":"Терракотовая плитка","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"backfloor","skin":"terra","oldCoins":12000,"currency":"GAME","gamePrice":1000000},"skin_backfloor_conc":{"title":"Бетон","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"backfloor","skin":"conc","oldCoins":10000,"currency":"GAME","gamePrice":900000},"skin_backfloor_dark":{"title":"Тёмное дерево","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"backfloor","skin":"dark","oldCoins":14000,"currency":"GAME","gamePrice":1200000},"skin_backfloor_hex":{"title":"Шестигранная плитка","desc":"Оформление кофейни. Остаётся в коллекции.","stars":50,"once":1,"category":"backfloor","skin":"hex","oldCoins":16000,"currency":"GAME","gamePrice":1500000},"skin_barmat_sink":{"title":"Резиновый коврик у мойки","desc":"Оформление кофейни. Остаётся в коллекции.","stars":35,"once":1,"category":"barmat","skin":"sink","oldCoins":12500,"currency":"GAME","gamePrice":1250000},"skin_barmat_coffee":{"title":"Резиновый коврик у кофемолки","desc":"Оформление кофейни. Остаётся в коллекции.","stars":50,"once":1,"category":"barmat","skin":"coffee","oldCoins":14500,"currency":"GAME","gamePrice":1500000},"int_loft":{"title":"Интерьер «Флагман»","desc":"Мягкий кирпич, бетонный пол, чёрный металл и лампы Эдисона. Средний чек +6%.","stars":399,"once":1,"category":"style","skin":"int_loft","oldCoins":0,"currency":"XTR","gamePrice":0},"int_scandi":{"title":"Интерьер «Фика»","desc":"Белые стены, светлый дуб и шалфейные кресла. Гости ждут на 15% дольше.","stars":299,"once":1,"category":"style","skin":"int_scandi","oldCoins":0,"currency":"XTR","gamePrice":0},"int_soviet":{"title":"Интерьер «Столовая №1»","desc":"Пастельный кафель, клетчатый пол и плакат «Пей кофе». Гостей +8%.","stars":199,"once":1,"category":"style","skin":"int_soviet","oldCoins":0,"currency":"XTR","gamePrice":0},"int_neon":{"title":"Интерьер «Не спим»","desc":"Вечерний сиреневый зал и мягкий неон. После 20:00 гостей +30%.","stars":499,"once":1,"category":"style","skin":"int_neon","oldCoins":0,"currency":"XTR","gamePrice":0},"int_autumn":{"title":"Интерьер «Листопад»","desc":"Полный стиль зала: стены, пол, стойки и мебель.","stars":349,"once":1,"category":"style","skin":"int_autumn","oldCoins":0,"currency":"XTR","gamePrice":0},"int_winter":{"title":"Интерьер «Снежный»","desc":"Полный стиль зала: стены, пол, стойки и мебель.","stars":349,"once":1,"category":"style","skin":"int_winter","oldCoins":0,"currency":"XTR","gamePrice":0},"int_lux_art_deco":{"title":"Интерьер «Ар-деко»","desc":"Тёмный паркет, латунные веера и изумрудный бархат.","stars":299,"once":1,"category":"style","skin":"int_lux_art_deco","oldCoins":0,"currency":"XTR","gamePrice":0},"int_lux_palace":{"title":"Интерьер «Версаль»","desc":"Слоновая кость, золочёные панели и бордовый бархат.","stars":299,"once":1,"category":"style","skin":"int_lux_palace","oldCoins":0,"currency":"XTR","gamePrice":0},"int_lux_emerald":{"title":"Интерьер «Изумрудный клуб»","desc":"Изумрудный бархат, тёмное дерево и витражи.","stars":249,"once":1,"category":"style","skin":"int_lux_emerald","oldCoins":0,"currency":"XTR","gamePrice":0},"int_lux_sakura":{"title":"Интерьер «Сакура»","desc":"Розовая штукатурка, ясень и бумажные фонари.","stars":249,"once":1,"category":"style","skin":"int_lux_sakura","oldCoins":0,"currency":"XTR","gamePrice":0},"int_lux_onyx":{"title":"Интерьер «Оникс»","desc":"Графитовый камень, сталь и холодный свет.","stars":249,"once":1,"category":"style","skin":"int_lux_onyx","oldCoins":0,"currency":"XTR","gamePrice":0},"int_lux_terrace":{"title":"Интерьер «Ривьера»","desc":"Лазурная плитка, песчаный камень и обивка цвета моря.","stars":249,"once":1,"category":"style","skin":"int_lux_terrace","oldCoins":0,"currency":"XTR","gamePrice":0},"int_lux_library":{"title":"Интерьер «Библиотека»","desc":"Ореховые панели, зелёная кожа и полки с книгами.","stars":299,"once":1,"category":"style","skin":"int_lux_library","oldCoins":0,"currency":"XTR","gamePrice":0},"int_lux_desert":{"title":"Интерьер «Медина»","desc":"Охристые арки, медь и бирюзовая мозаика.","stars":249,"once":1,"category":"style","skin":"int_lux_desert","oldCoins":0,"currency":"XTR","gamePrice":0},"int_lux_gallery":{"title":"Интерьер «Белая галерея»","desc":"Светлый известняк, терраццо с кобальтовой крошкой и синие кресла.","stars":249,"once":1,"category":"style","skin":"int_lux_gallery","oldCoins":0,"currency":"XTR","gamePrice":0},"int_lux_violet":{"title":"Интерьер «Сумерки»","desc":"Глубокий индиго, угольное дерево, винный бархат и тёплый бронзовый свет.","stars":249,"once":1,"category":"style","skin":"int_lux_violet","oldCoins":0,"currency":"XTR","gamePrice":0},"int_lux_orangery":{"title":"Интерьер «Оранжерея»","desc":"Шалфейные рейки, ротанг и ботанические панно.","stars":249,"once":1,"category":"style","skin":"int_lux_orangery","oldCoins":0,"currency":"XTR","gamePrice":0},"int_lux_copper":{"title":"Интерьер «Медный цех»","desc":"Тёмный кирпич, заклёпки и патинированная медь.","stars":249,"once":1,"category":"style","skin":"int_lux_copper","oldCoins":0,"currency":"XTR","gamePrice":0},"int_lux_observatory":{"title":"Интерьер «Обсерватория»","desc":"Ночной сине-зелёный зал, бронза и кофемашина в духе старого телескопа.","stars":299,"once":1,"category":"style","skin":"int_lux_observatory","oldCoins":0,"currency":"XTR","gamePrice":0},"int_lux_coral":{"title":"Интерьер «Коралловый риф»","desc":"Коралловая штукатурка, светлый травертин и бирюзовая эмаль.","stars":249,"once":1,"category":"style","skin":"int_lux_coral","oldCoins":0,"currency":"XTR","gamePrice":0},"skin_terminal_self_service":{"title":"Терминал самообслуживания","desc":"Сам принимает заказ у гостя, когда в очереди от двух человек. Разгружает кассира. Отдельная постоянная покупка, не зависит от уровня кассы.","stars":999,"once":1,"category":"terminal","skin":"self_service","currency":"XTR","gamePrice":0,"oldCoins":0},"lux_x_orbit":{"title":"Орбита обжарщика","desc":"Гости ждут на 3% дольше","stars":149,"once":1,"category":"lux","skin":"x_orbit","oldCoins":0,"currency":"XTR","gamePrice":0},"lux_x_crystal":{"title":"Хрустальная витрина","desc":"+2,5% к среднему чеку","stars":199,"once":1,"category":"lux","skin":"x_crystal","oldCoins":0,"currency":"XTR","gamePrice":0},"lux_x_midnight":{"title":"Знак полуночи","desc":"+2,5% гостей","stars":149,"once":1,"category":"lux","skin":"x_midnight","oldCoins":0,"currency":"XTR","gamePrice":0},"frame_coffee_copper":{"title":"Медная кофейня","desc":"Предмет оформления кофейни. Остаётся в коллекции.","stars":149,"once":1,"currency":"XTR","gamePrice":0},"frame_coffee_moon":{"title":"Лунный кофе","desc":"Предмет оформления кофейни. Остаётся в коллекции.","stars":249,"once":1,"currency":"XTR","gamePrice":0},"frame_coffee_cream":{"title":"Ванильные искры","desc":"Предмет оформления кофейни. Остаётся в коллекции.","stars":199,"once":1,"currency":"XTR","gamePrice":0},"sub_owner":{"title":"Подписка «Владелец»","desc":"Сейф копит выручку 12 часов вместо 6, команда без тебя держит темп 4 часа вместо 2, доход без тебя 80% вместо 60%. На 30 дней.","stars":299,"sub":true,"currency":"XTR","gamePrice":0},"rename":{"title":"Новое название кофейни","desc":"Одна смена названия. Новое название должно быть свободным.","stars":99,"currency":"XTR","gamePrice":0},"pass":{"title":"Пропуск сезона","desc":"Платная ветка наград сезона: стиль зала, кот-бариста, легенда сезона, напиток сезона, золотая кофемашина, значок и дивиденды каждый день. Всё пройденное забирается сразу.","stars":499,"currency":"XTR","gamePrice":0},"pass15":{"title":"Пропуск сезона +15 ступеней","desc":"Пропуск сезона и сразу 15 ступеней вперёд.","stars":999,"archived":true,"currency":"XTR","gamePrice":0},"pass_boost15":{"title":"+15 ступеней пропуска","desc":"Добавляет до 15 ступеней к активному пропуску, максимум до 50-й. Один раз за сезон.","stars":500,"noGift":true,"currency":"XTR","gamePrice":0},"frame_fire":{"title":"Рамка «Огонь»","desc":"Анимированная рамка: пиксельное пламя над вывеской, огненная строка в рейтингах и дуэлях. Навсегда.","stars":1000,"once":1,"currency":"XTR","gamePrice":0},"frame_bulbs":{"title":"Рамка «Огни кинотеатра»","desc":"Анимированная рамка: лампочки бегут по кругу вывески. Видна в рейтингах и дуэлях. Навсегда.","stars":1000,"once":1,"currency":"XTR","gamePrice":0},"frame_spark":{"title":"Рамка «Золотые искры»","desc":"Анимированная рамка: блик по золоту и падающие монетки. Видна в рейтингах и дуэлях. Навсегда.","stars":1000,"once":1,"currency":"XTR","gamePrice":0},"frame_aurora":{"title":"Рамка «Северное сияние»","desc":"Анимированная рамка: цвета медленно переливаются. Видна в рейтингах и дуэлях. Навсегда.","stars":1000,"once":1,"currency":"XTR","gamePrice":0},"frame_cat":{"title":"Рамка «Кот на вывеске»","desc":"Анимированная рамка: кот гуляет по вывеске и садится сверху. Виден в рейтингах и дуэлях. Навсегда.","stars":1000,"once":1,"currency":"XTR","gamePrice":0},"flagship":{"title":"Флагман района","desc":"Навсегда: золотая анимированная вывеска, золотое имя в рейтингах и дуэлях, легендарный сотрудник с твоим именем, а гости других кофеен рассказывают о тебе.","stars":1499,"once":1,"currency":"XTR","gamePrice":0},"uniform":{"title":"Форма персонала","desc":"Три стиля формы для всей команды: классика, джинса и бордо. Переключается в Настройках. Навсегда.","stars":100,"once":1,"currency":"GAME","gamePrice":1500000},"music":{"title":"Музыка в зале","desc":"Три плейлиста: джаз, лоу-фай и русский рок. Гости подпевают и обсуждают музыку. Навсегда.","stars":75,"once":1,"currency":"GAME","gamePrice":2500000},"starter":{"title":"Набор «Первый месяц»","desc":"3 000 000 ₽ в кассу, интерьер «Столовая №1» и двое суток гостей +30%. Один раз.","stars":199,"cash":1,"once":1,"currency":"XTR","gamePrice":0,"cashAmount":3000000,"cashVersion":2},"cash_s":{"title":"Конверт от инвестора","desc":"3 000 000 ₽ в кассу. Фиксированная сумма, не зависит от выручки. Без налога; гостей +20% на сутки.","stars":149,"cash":1,"currency":"XTR","gamePrice":0,"cashAmount":3000000,"cashVersion":2},"cash_m":{"title":"Мама дала в долг без процентов","desc":"10 000 000 ₽ в кассу. Фиксированная сумма, не зависит от выручки. Без налога; гостей +20% на сутки.","stars":449,"cash":3,"currency":"XTR","gamePrice":0,"cashAmount":10000000,"cashVersion":2},"cash_l":{"title":"Чемодан из девяностых","desc":"25 000 000 ₽ в кассу. Фиксированная сумма, не зависит от выручки. Без налога; гостей +20% на сутки.","stars":999,"cash":8,"currency":"XTR","gamePrice":0,"cashAmount":25000000,"cashVersion":2},"cash_xl":{"title":"Спонсор из Дубая","desc":"65 000 000 ₽ в кассу. Фиксированная сумма, не зависит от выручки. Без налога; гостей +20% на сутки.","stars":2299,"cash":20,"currency":"XTR","gamePrice":0,"cashAmount":65000000,"cashVersion":2},"weekend":{"title":"Набор выходных","desc":"12 000 000 ₽ в кассу, вдвое выгоднее обычных пакетов. Без налога; гостей +20% на сутки. Только в выходные, один раз.","stars":249,"cash":5,"cashAmount":12000000,"cashVersion":2,"currency":"XTR","gamePrice":0,"weekend":1}},BC_PAID_WANTED=null;
 (function(){try{fetch('/api/cfg',{cache:'no-store'}).then(function(r){return r.json();}).then(function(c){if(!c||!c.ok||!c.shop)return;Object.keys(c.shop).forEach(function(k){var o=c.shop[k],p=BC_STORE[k];if(!p||!o)return;['title','desc','gamePrice','stars','archived'].forEach(function(f){if(o[f]!==undefined)p[f]=o[f];});});}).catch(function(){});}catch(e){}})();
 function bcStoreSku(cat,id){if(cat==='style')return id;if(cat==='lux')return 'lux_'+id;return 'skin_'+cat+'_'+id;}
 function bcStoreReceipt(r){
@@ -15114,7 +15114,7 @@ apiPost=function(path,data){return bcStoreApi(path,data).then(function(r){if(r&&
 var bcExecuteStars=buyStars;
 function bcOpenCheckout(sku){
  var p=BC_STORE[sku];if(!p){toast('Цена обновляется. Открой магазин ещё раз');return;}
- if(p.archived){toast('Предмет снят с продажи');return;}
+ if(p.archived&&!(p.category==='room'&&bcGameHas(sku))){toast('Предмет снят с продажи');return;}
  queueModal({kind:'bc_checkout',sku:sku},true);
 }
 buyStars=function(sku){bcOpenCheckout(sku);};
@@ -15137,6 +15137,7 @@ shopPanel=function(p){
   if(cat==='style'){var st=STYLES8.find(function(x){return x[2]===title.textContent;});id=st&&st[0];}
   else {var entries=cat==='atmosphere'?atmosphereEntries:(SKIN_DEF[cat]||[]).map(function(x){return[cat,x];});var pair=entries.find(function(x){return x[1][1]===title.textContent;});if(pair){cat=pair[0];id=pair[1][0];}}
   var sku=id&&bcStoreSku(cat,id),product=BC_STORE[sku];if(sku)card.dataset.bcSku=sku;
+  if(product?.category==='room'&&!bcGameHas(sku)&&!owns(cat,id)){card.remove();return;}
   if(!button){var label=el('<div class="bc-star-price">'+(product?bcPriceHTML(product):'Бесплатно')+'</div>');var act=card.querySelector('.u6act');if(act)act.prepend(label);else card.append(label);return;}
   if(!product){button.disabled=true;button.textContent='Цена уточняется';return;}
   var price=el('<div class="bc-star-price">'+bcPriceHTML(product)+'</div>');button.before(price);button.disabled=false;button.textContent='Купить';button.onclick=function(){if(cat==='room'&&id==='deep'&&!S.skinOwned['room:wide']){toast('Сначала нужно расширение вправо');return;}bcOpenCheckout(sku);};
@@ -15407,7 +15408,7 @@ window.BrewCrewSupplierShop={
    applySkins();structDirty=true;
  }
 };
-async function bcBuyGame(sku){bcGameRestore();var p=BC_STORE[sku],state=S;if(!p||p.currency!=='GAME'||!state)return false;var admin=await bcAdminStatus();if(S!==state)return false;
+async function bcBuyGame(sku){bcGameRestore();var p=BC_STORE[sku],state=S;if(!p||p.currency!=='GAME'||!state)return false;if((p.archived||p.category==='room')&&!bcGameHas(sku))return false;var admin=await bcAdminStatus();if(S!==state)return false;
  if(S.c.adminBlocks&&S.c.adminBlocks[sku]){toast('Доступ к предмету отозван');return false;}
  if(p.category==='room'&&p.skin==='deep'&&!expanded()){toast('Сначала построй расширение вправо');return false;}
  if(bcGameHas(sku)){if(p.category==='room'&&!S.skinOwned['room:'+p.skin]){bcGameEquip(sku);save();saveCloud();renderSheet();return true;}toast('Уже куплено');return false;}
@@ -15756,9 +15757,7 @@ window.setInteriorStyle = function(id,roomId='main'){
 const bcLuxury = BrewCrewLuxuryInteriors;
 const bcLuxuryDecor = BrewCrewLuxuryDecor;
 const bcLuxuryDecorBySku = Object.fromEntries(bcLuxuryDecor.map(item=>[item.sku,item]));
-for(const {sku,title,desc,category,skin,currency,price,archived} of bcLuxuryDecor){
-  BC_STORE[sku]={title,desc,category,skin,once:1,oldCoins:0,currency,archived,
-    stars:currency==='XTR'?price:0,gamePrice:currency==='GAME'?price:0};
+for(const {title,category,skin,price,archived} of bcLuxuryDecor){
   if(category==='chair' && !archived) SKIN_DEF.chair.push([skin,title,price]);
 }
 const bcBaseLuxuryDecorPreview=preview;
@@ -16344,7 +16343,9 @@ if(retiredHallDef)ROOMS.splice(ROOMS.indexOf(retiredHallDef),1);
 function retireSecondHall(){
  if(!S)return 0;S.c=S.c||{};let amount=0;
  const owned=(S.rooms||[]).concat(S.sublet||[],S.closedRooms||[]).find(r=>r.id==='hall2');
- if(!S.c.hall2Retired){
+ if(owned&&!S.c.hall2Archive)S.c.hall2Archive={room:owned,interior:S.interior?.hall2,cine:S.cine,spends:{hall2:S.spends?.hall2,proj:S.spends?.proj,sofa:S.spends?.sofa}};
+ const receipt=S.c.hall2Retired;
+ if(!receipt||(receipt.amount===0&&(owned||S.cine?.proj||S.cine?.sofa))){
   if(owned){amount=1500000;const catalog=UPG.concat([{id:'pets',base:40000}]);for(const u of catalog){const L=Math.max(0,Math.min(20,Math.floor(Number(owned.upg&&owned.upg[u.id])||0)));for(let i=0;i<L;i++)amount+=Math.round(u.base*2.5*Math.pow(1.5,i)*Math.pow(1.9,Math.floor(i/5))*1.3/100)*100;}}
   if(S.cine&&S.cine.proj)amount+=8000000;if(S.cine&&S.cine.sofa)amount+=3000000;
   S.c.hall2Retired={version:1,amount,upgrades:owned&&owned.upg||{},at:Date.now(),notified:amount===0};
@@ -17363,7 +17364,7 @@ var WEIRD={
  call:{n:'Гость на созвоне', in:['Да, Илья, я на связи. Нет, я не в кофейне','Сейчас скину презентацию. Мне раф, пожалуйста'], tap:['Я на мьюте, говорите','Коллеги, у меня всё. Мне ещё эклер','Илья, вы пропадаете. Это кофемолка']},
  runner:{n:'Бегун', in:['Мне что-нибудь без всего. Я на пробежке','Двадцать километров позади, хочу круассан'], tap:['Не задерживайте, у меня пульс остывает','Это не пот, это энтузиазм','Пробежка закончилась у вас, совпадение']}
 };
-var WK=Object.keys(WEIRD), weirdActive=null;
+var WK=Object.keys(WEIRD).filter(key=>key!=='blogger'), weirdActive=null;
 var _sg=spawnGuest; spawnGuest=function(id,reg){ var r=_sg.apply(this,arguments); try{ if(reg||id!==S.active||weirdActive||(S.level||1)<2||!chance(0.07)) return r; var rr=rt(id), g=rr.guests[rr.guests.length-1]; if(!g||g.reg||g.weird) return r;
   var k=pick(WK); g.weird=k; weirdActive=g; cnt('weird'); setTimeout(function(){ try{ if(g.state!=='leave'&&!g.hidden) bubble2(0,0,pick(WEIRD[k].in),3000,g); }catch(e){} },1400); }catch(e){} return r; };
 function gh(g){ return 62*((g.h||56)/56); }
@@ -17654,10 +17655,16 @@ var ASKS={
 var KEYS=['laptop','loud','ownfood','regular','date','complain','kid'];
 var cur=null, askT=120;
 function eligible(g,who){ if(!g||g.hidden||g.reg||g.weird||g.askDone||g.state==='leave'||g.kicked||g.vip||g.ask) return false; var r=rt(S.active); if(g===r.queue[0]) return false; if(g.state==='wait'||g.state==='toPick') return false; if(who==='sit') return g.state==='sit'; return g.state==='sit'||g.state==='queue'; }
-function assign(){ var r=rt(S.active); if(!r||cur) return false; var k=pick(KEYS), a=ASKS[k]; var pool=r.guests.filter(function(g){ return eligible(g,a.who); }); if(!pool.length) return false; var g=pick(pool); g.ask=k; g.askAt=Date.now(); cur=g; return true; }
+function assign(){ var r=rt(S.active); if(!r||cur) return false; var neighbor=typeof window.bcDistrictLocal==='function'&&chance(.44); var k=neighbor?'near_'+RI(0,5):pick(KEYS), a=ASKS[k]; var pool=r.guests.filter(function(g){ return eligible(g,a?.who||'any')&&(!neighbor||g.h!==SPR_KID); }); if(!pool.length) return false; var g=pick(pool); g.ask=k; g.askAt=Date.now(); cur=g; return true; }
 window.GMENU_WEIRD=function(g,name){ if(!g||g.state==='leave'||g.askDone) return; g.ask='weird'; g.askName=name; g.askAt=Date.now(); openMenu(g); };
 function openMenu(g){ if(modals.length||sheet) return; queueModal({kind:'gmenu', gid:g.gid, g:g},true); }
-MODAL15.gmenu=function(box,m,btn){ var g=m.g; if(!g||g.state==='leave'||!g.ask){ setTimeout(closeModal,0); return; } var a=ASKS[g.ask]||ASKS.weird;
+MODAL15.gmenu=function(box,m,btn){ var g=m.g; if(!g||g.state==='leave'||!g.ask){ setTimeout(closeModal,0); return; }
+ if(/^near_[0-5]$/.test(g.ask)&&window.bcDistrictLocal)return window.bcDistrictLocal(g,box,btn,(leave,line)=>{
+   g.ask=null;g.askDone=true;if(cur===g)cur=null;
+   if(leave)kick(g,line);else say(g,line);
+   structDirty=true;closeModal();
+ });
+ var a=ASKS[g.ask]||ASKS.weird;
   box.append(el('<div class="eyebrow">Гость</div>'));
   box.append(el('<h2>'+esc(g.ask==='weird'?(g.askName||'Странный гость'):a.t)+'</h2>'));
   box.append(el('<p>'+esc(g.ask==='weird'?'Ведёт себя необычно. Остальные гости уже косятся.':a.d)+'</p>'));
@@ -17719,10 +17726,16 @@ var EV=[
  {t:'Кандидат спрашивает, можно ли ему работать в наушниках. «Я так лучше слышу гостей».', o:null}
 ];
 var BOSS={none:'Хороший. Жалко, что ушёл', genius:'Гений. Но раз в неделю уходит обиженным. Мы его так и звали: «Гений, вернись»', late:'Если он придёт до обеда, это праздник', talker:'Он у нас очередь разговорами держал. Гости не уходили, но и не покупали', thief:'Десерты при нём уходили. Не через кассу', smoker:'Он курит больше, чем работает', sleepy:'Будите его, если что. Он не обижается', blogger:'Он нас прославил. И опозорил. Одним видео', bore:'Это тот, что учил гостей пить кофе? Удачи вам', drinker:'Понедельник у него выходной. Неофициальный', philo:'Мы до сих пор думаем над его фразой про капучино', workaholic:'Он у нас ночевал. Буквально', lover:'Он женился на нашем администраторе. Потом развёлся. Потом на кассире'};
+IQ.unshift({q:'Когда тебе удобнее выходить на смену?',n:[
+ 'До восьми удобно. Потом я уже с утра на ногах и нормально открываю точку.',
+ 'Вечером проще. Только предупреди заранее, если нужно задержаться после закрытия.',
+ 'Могу подменять, если скажешь хотя бы за день. Уже завтра с утра не обещаю.'
+],late:'На открытие не ставь, первая электричка приходит после восьми.',
+ sleepy:'Предпочитаю вечер. На прошлом месте я однажды проспал даже первую чашку.'});
 function iq(x,c){ var t=x[c.quirk]; return t?{a:t,catch:true}:{a:pick(x.n),catch:false}; }
 var _qm=queueModal; queueModal=function(m,front){ if(m&&m.kind==='interview'){ var c=(S.cands||[]).find(function(x){ return x.id===m.cid; }); if(c&&!c.iv2done&&!c.interviewed){ return _qm.call(this,{kind:'iv2', cid:m.cid},front); } } return _qm.apply(this,arguments); };
 MODAL15.iv2=function(box,m,btn){ var c=(S.cands||[]).find(function(x){ return x.id===m.cid; }); if(!c){ setTimeout(closeModal,0); return; }
-  var st=m.st||(m.st={pool:IQ.slice().sort(function(){ return Math.random()-0.5; }).slice(0,5), asked:[], left:3, test:false, ev:chance(0.45)?pick(EV):null, evDone:false, caught:false, log:[]});
+  var st=m.st||(m.st={pool:[IQ[0],...IQ.slice(1).sort(function(){ return Math.random()-0.5; }).slice(0,4)], asked:[], left:3, test:false, ev:chance(0.45)?pick(EV):null, evDone:false, caught:false, log:[]});
   box.append(el('<div class="row"><div class="spr" style="'+sprStyle(staffSpr(c),60)+'"></div><div><div class="eyebrow">Собеседование · '+esc(c.role)+'</div><h2>'+esc(c.name)+'</h2><div class="d">'+(st.test?'Уровень '+c.lvl+', проверено':'Говорит, что уровень '+c.lvl)+'</div></div></div>'));
   var qd=el('<div class="qa"></div>'); box.appendChild(qd);
   st.log.forEach(function(l){ qd.appendChild(el('<div class="'+l[0]+'">'+esc(l[1])+'</div>')); });
@@ -18802,6 +18815,766 @@ var LINES=['Вы видели окно напротив? Там хот-дог с
 var lT=90; var _bt2=bubblesTick; bubblesTick=function(dt){ _bt2.apply(this,arguments); try{ var o=S&&S.okno; if(!o||o.st<3||o.end==='rival'||HOOK.quiet) return; lT-=dt; if(lT>0) return; lT=R(120,240);
   var gs=rt(S.active).guests.filter(function(g){ return g.state==='sit'&&!g.hidden; }); if(gs.length) bubble2(0,0,pick(LINES),2800,pick(gs)); }catch(e){} };
 window.OKNO={s:O, next:function(){ var p=S.pending.filter(function(x){ return /^ok/.test(x.ev); }); p.forEach(function(x){ x.at=nowMin(); }); }};
+})();
+
+function districtGuestLine(r){
+ const d=window.BrewCrewDistrictDialogue, head=r.queue[0];
+ if(!d)return pickLine(GUEST_LINES14,'g');
+ if(dirtLevel(S.active)>.55)return pickLine(d.dirt,'districtDirt');
+ if(r.queue.length>=5)return pickLine(d.queue,'districtQueue');
+ if(head?.wait>25)return pickLine(d.slow,'districtSlow');
+ if(stockQty('milk')<750||stockQty('cups')<16)return pickLine(d.stock,'districtStock');
+ return pickLine(GUEST_LINES14,'g');
+}
+/* BC2 · декабрь: жизнь общепита, новые цепочки и разбор ошибок.
+   Все данные в сохранении текущей кофейни. */
+(function(){
+function state(){const l=S.bc2Life||(S.bc2Life={});l.arcs=l.arcs||{};l.chat=Array.isArray(l.chat)?l.chat:[];return l;}
+function scale(n){return Math.round(n/100)*100;}
+function choice(t,fx,out){return {t,fx:function(){const f=Object.assign({},fx);if(f.m)f.m=scale(f.m);return {fx:f,out};}};}
+function situation(id,t,x,options,cond){def('bc2x_'+id,{cat:'normal',t,x,o:options.map(a=>choice(...a)),cond:cond||(()=>true)});}
+const events=[
+['brunch','Завтрак с поправками','Гость попросил сырники без творога, муки и сахара. Потом уточнил: «И чтобы как у мамы». Повар смотрит на тебя.',[
+ ['Предложить другое блюдо',{soul:1,rep:1},'Гость выбрал омлет, выжил и даже поблагодарил.'],['Повар, импровизируй',{m:-600,chaos:2,moodAll:-3},'Вышло произведение искусства. Его не стали есть.'],['Сказать, что у мамы тоже стоп-лист',{pathos:2,rep:-1},'Гость написал отзыв: «Атмосфера — как у мамы, когда я не убрал комнату».']]],
+['phone','Контент вместо кофе','Девушка снимает один и тот же латте уже 19 минут. Просит сделать ещё один: на первом сердечко слишком маленькое.',[
+ ['Сделать красиво ещё раз',{m:-350,soul:1,mod:['traffic',1.06,12,'Рилс про кофейню']},'Рилс набрал просмотры, пришли двое зрителей. Остальные спросили рецепт.'],['Дать ей ложку и свободу творчества',{chaos:1},'Она нарисовала сердце сама. Это было больше похоже на картошку.'],['Второй — по меню',{pathos:1,m:300},'Купила. Назвала это инвестицией в личный бренд.']]],
+['milk','Литр молока в никуда','Бариста открыл молоко, поставил на край, задел локтем. Пол теперь на альтернативном. У стойки очередь.',[
+ ['Убрать и поставить новый пакет',{m:-300,moodAll:2},'Через минуту всё чисто. Бариста подозрительно тихий.'],['Назначить виновного старшим по молоку',{chaos:2,moodAll:-4},'Должность появилась. Молоко всё ещё падает.'],['Закрыть бар на уборку',{close:0.25,rep:-1},'Пять гостей ушли. Пол наконец-то не молочный.']]],
+['wifi','Пароль на жизнь','Гость три часа сидит с ноутбуком, ничего не заказал. Говорит: «Я вообще-то здесь работаю, просто не у вас».',[
+ ['Попросить сделать заказ',{m:250,pathos:1},'Заказал фильтр и потребовал отпускные.'],['Оставить в покое',{soul:1,mod:['traffic',0.96,12,'Стол занял фрилансер']},'Он провёл ещё два созвона. Теперь ты знаешь весь его проект.'],['Выключить гостевой Wi-Fi',{rep:-1,chaos:2},'Через секунду он заметил, что в помещении есть люди.']]],
+['playlist','Музыка для всех','Гость просит поставить его плейлист. Там 94 трека, первый длится 23 минуты. Команда умоляет не соглашаться.',[
+ ['Оставить нашу музыку',{pathos:1},'Он сказал, что не понимает концепцию. Именно.'],['Один трек, не больше',{soul:1,moodAll:-2},'Трек оказался ремиксом звука подъездного домофона.'],['Пусть выбирает команда',{moodAll:5},'Повар поставил музыку для уборки. Убрали и на удивление довольны.']]],
+['courier','Курьер уже здесь','Курьер пришёл за заказом, который ещё не принят. Говорит, что приложение показало «готово вчера».',[
+ ['Объяснить и ускориться',{moodAll:-3,m:700},'Собрали. Курьер исчез быстрее, чем чек вышел.'],['Отдать кофе, пока ждёт',{m:-150,soul:2},'Оставил отзыв «хорошие люди, плохое приложение».'],['Отправить разбираться с поддержкой',{chaos:2,rep:-1},'Поддержка попросила фото кофе в фас и профиль.']]],
+['invoice','Опять не сходится','В накладной 32 упаковки стаканов. Привезли 23 и коробку с надписью «Ванна детская». Поставщик на связи.',[
+ ['Потребовать пересчёт',{pathos:1,m:900},'Недостачу компенсировали. Ванну забрали.'],['Принять и заказать недостающее',{m:-2300,chaos:1},'Стаканов хватает, а поставщик зовёт тебя любимым клиентом.'],['Отложить до завтра',{mod:['supply',1.08,24,'Спор с поставщиком'],chaos:1},'Завтра менеджер будет на обучении. Послезавтра — тоже.']]],
+['allergens','Без всего','Гость просит латте без кофеина, сахара, молока и воды. Уверяет, что в другой кофейне ему делали.',[
+ ['Уточнить пожелания и предложить чай',{soul:1,rep:1},'Оказалось, он просто хотел тёплый стакан.'],['Предложить пустую чашку',{pathos:2,rep:-1},'Поставил одну звезду за отсутствие вкуса.'],['Позвать бариста на переговоры',{moodAll:-2,chaos:1},'Переговоры завершились заказом обычного капучино.']]],
+['construction','Перфоратор напротив','С утра сосед сверлит стену. Гости думают, что это новый кофейный сет в стиле индустриального техно.',[
+ ['Договориться о тишине',{m:-500,soul:1,mod:['traffic',1.05,12,'Тихий час у соседей']},'Сосед согласился. С 3:00 до 3:07.'],['Поставить табличку «Живой звук»',{pathos:2,chaos:1},'Кто-то реально спросил, когда следующий концерт.'],['Закрыть на полчаса',{close:0.5,moodAll:4},'Команда впервые услышала собственные мысли.']]],
+['tip','Чаевые словами','Компания оставила на чеке «Вы лучшие!». Рядом лежит монета в один рубль. Бариста предлагает повесить чек на стену.',[
+ ['Повесить как есть',{soul:1,chaos:1},'Теперь это памятник щедрости.'],['Премировать смену',{m:-800,moodAll:8},'Команда решила, что владелец неплохо воспитан.'],['Сделать из рубля переходящий кубок',{pathos:1,moodAll:2},'Кубок уже у кассира. Он его охраняет.']]],
+['chair','Стул в отпуске','Стул под гостем сложился. Гость уверяет, что это «чисто конструктивный момент» и продолжает пить фильтр на полу.',[
+ ['Извиниться и угостить',{m:-500,rep:1,soul:2},'Гость оценил. Стул больше никогда не выйдет на смену.'],['Заменить мебель',{m:-3500,moodAll:4},'Новый стул выдержал тест повара.'],['Сделать место для стоячих завтраков',{pathos:2,rep:-1},'В интернете вас назвали «новым урбанистическим форматом».']]],
+['shift','Тайная подмена','Сотрудник привёл друга вместо себя. Друг в фартуке, говорит: «Я в целом кофе пил».',[
+ ['Отправить друга домой',{moodAll:-2,rep:1},'Смену вытянули. Сотрудник прислал голосовое на три минуты.'],['Поставить на простую работу',{m:-600,chaos:2},'Заказал себе кофе и пробил его как служебный. Учится быстро.'],['Налить ему чай и объяснить правила',{soul:2,moodAll:3},'Друг написал заявление на стажировку.']]],
+['delivery','Упаковка на миллион','Гость хочет один американо в два стакана, четыре крышки, пакет, ещё пакет и «что-нибудь, чтобы не пролилось».',[
+ ['Собрать как просит',{m:-150,chaos:1},'Заказ напоминает груз для космической станции.'],['Дать безопасно упакованный стакан',{rep:1,pathos:1},'Он донёс его ровно до двери. Не пролил.'],['Предложить кружку с собой',{m:400,soul:1},'Купил кружку и забыл её на стойке.']]],
+['meeting','Собрание под столом','Утром вся команда одновременно попросила поговорить «на минутку». У каждого своя минута, и всё в час пик.',[
+ ['Назначить встречу после смены',{moodAll:3},'Наконец-то появился график жалоб.'],['Слушать по одному сейчас',{close:0.35,soul:2},'Выяснили, что главный конфликт — кто забирает последние салфетки.'],['Предложить общий чат',{chaos:2,moodAll:-3},'Через час 68 сообщений. Ни одного по делу.']]],
+['clock','Опоздал по уважительной причине','Сотрудник сказал, что проспал, потому что телефон ночью обновил будильник. Телефон тоже пришёл на смену с 2% заряда.',[
+ ['Предупреждение и план на завтра',{pathos:1,moodAll:1},'Поставил три будильника. Один на кофемашине.'],['Дать смене разрулить',{chaos:2,moodAll:-4},'Кассир уже работает за троих и пишет резюме.'],['Подвезти завтра кофе и зарядку',{m:-300,soul:2},'Обещал прийти раньше. Сомнительно, но мило.']]],
+['review','Одна звезда за погоду','Отзыв: «Латте хороший, но позади окна шёл дождь. Не понравилось». Менеджер сервиса советует быть клиентоориентированным.',[
+ ['Ответить вежливо',{rep:1,soul:1},'Пообещали, что будем работать над атмосферными осадками.'],['Ответить с юмором',{pathos:2,rep:1},'Другие гости поставили лайки. Дождь остался.'],['Промолчать',{chaos:1},'Автор дополнил отзыв: «И не отвечают за погоду».']]],
+['inventory','Загадка коробки','Ревизия нашла коробку без маркировки. Внутри пять крышек, три ложки, старый ценник и записка «НЕ ТРОГАТЬ».',[
+ ['Разобрать и маркировать',{moodAll:2,soul:1},'Ложки вернулись в оборот. Записка ушла в музей.'],['Оставить наследникам',{chaos:2},'Коробка получила ещё одну записку: «СЕРЬЁЗНО, НЕ ТРОГАТЬ».'],['Провести расследование',{m:-300,pathos:1},'Виновным признали бывшего владельца помещения.']]],
+['dog','Собака заказала первой','Пёс в очереди сел у кассы и никак не реагирует на хозяина. У него уверенный вид постоянного гостя.',[
+ ['Предложить миску воды',{m:-100,soul:2,rep:1},'Собака довольна. Хозяин заказал второй кофе.'],['Объявить его новым управляющим',{pathos:1,moodAll:3},'Управляющий не сказал ни слова, впервые все счастливы.'],['Попросить хозяина освободить очередь',{rep:-1},'Пёс обиделся, но сохранил достоинство.']]],
+['cash','Терминал обиделся','Терминал показывает «Попробуйте ещё раз» даже на попытку отменить оплату. Гость говорит, что проще открыть свой банк.',[
+ ['Перезагрузить',{close:0.15,chaos:1},'Заработало. Гость успел открыть только вкладку банка.'],['Принять другой способ оплаты',{soul:1,rep:1},'Очередь облегчённо вздохнула.'],['Вызвать техподдержку',{m:-450,pathos:1},'Оператор предложил перезагрузить. Вот бы сразу.']]],
+['fridge','Маленький холодильник, большая мечта','Повар хочет поставить в холодильник ещё восемь заготовок. Холодильник закрывается только при помощи колена.',[
+ ['Сократить заготовки',{m:-700,chaos:-2},'Списали лишнее. Дверь снова является дверью.'],['Купить дополнительный контейнер',{m:-1200,moodAll:2},'Контейнер не влез. Но его уже полюбили.'],['Предложить планировать производство',{soul:2,mod:['wear',0.96,24,'Аккуратная загрузка техники']},'Повар составил таблицу. Холодильник благодарен.']]]
+];
+events.forEach(e=>situation(...e));
+GUEST_LINES14.push(
+'Можно я сам выберу температуру воды? У меня приложение','Я заказал фильтр, а где фильтр?','Мне как обычно. Я у вас впервые','Я не опаздываю, это город торопится','Есть что-нибудь маленькое, чтобы не считалось завтраком?','Можете написать на стакане «Конфиденциально»?','Я на самоизоляции от коллег, можно у окна?','Бариста, а вы сами в состоянии пить это в семь утра?','Мне горячий шоколад, но как в рекламе, только лучше','Я не хочу скидку, я хочу почувствовать, что меня узнали','Мой ребёнок хочет ваш терминал','А где здесь бесплатная парковка для самоката?','Я просто посмотреть, как вы работаете','Можно не пробивать, а просто показать мне чек?','Я уже выбрал. Нет, подождите','Какой кофе поможет перестать читать рабочий чат?','А вы можете уменьшить сахар, но увеличить вкус?','Мне фильтр. Нефильтрованный','Вот эту крошечку на витрине тоже пробейте','А можно стакан не брать? Я принёс банку','Я в Zoom, говорите со мной по слогам','Сначала фотка, потом пью. Не трогайте','У вас тихо. Подозрительно тихо','Где ваш директор? Я хочу похвалить, пусть понервничает','Можно мне просто пять минут тишины?','Я не местный. Но уже требую как местный','У меня подписка на кофе. Не у вас, но вдруг','Мне кофе, который не напоминает понедельник');
+DUMB_LINES.push('Скажите, сколько стоит вот это? Я на цифру пальцем показываю','Сейчас сфотографирую меню и отправлю маме','А если я сам себе нарисую сердце, будет дешевле?','А можно сначала заказать чек, а потом выбрать кофе?','Я слышал, декаф — это кофе до декрета','У вас бариста знает рецепт?','Мне горячее, но чтоб не обжечься, и сразу холодное','Мне кофе без всего лишнего. А что лишнее — не знаю');
+const roleExtra={
+ 'Бариста':['Кто убрал мой холдер? Я его воспитывал','Питчер опять ушёл в отпуск без заявления','Не трогайте помол. Он у меня в терапии','Этот раф я уже делал в прошлой жизни','Кофемашина сегодня со мной не разговаривает','Молоко заканчивается. Морально я тоже','Эспрессо хороший. День — нет','Сейчас выдохну. Всё, не успел'],
+ 'Кассир':['Кто поставил ноль в кассе? Там был ноль, но другой','Гость говорит «без сдачи», а карта не проходит','Я кассир, не техподдержка банков','Если ещё один QR не откроется, я сам стану QR','У нас не пульт от телевизора, это терминал','Не называйте мне имя по буквам. Я ещё первый заказ не закрыл'],
+ 'Повар':['Кому срочно? Всем? Прекрасно','Стоп по терпению. Остальное пока есть','Я не психую, это вытяжка шумит','Три повара на одну вилку, чудеса логистики','Кто заказал кашу в 23:59? Покажите героя','Заготовка не резиновая. В отличие от моего графика'],
+ 'Мойщица':['Я мою, они производят. Промышленный цикл','Салфетки в раковине. Изобретатели','Ура! Пустая раковина. Снимите на камеру, пока живёт','Я знаю, кто ел этот чизкейк. По тарелке','Сейчас эту ложку тоже уволю'],
+ 'Официант':['Стол четыре просит счёт. Стол пять просит мою жизнь','Я не могу быть одновременно у трёх столов. Пока','Они разделили один круассан на восемь человек','Гость взглядом зовёт, а потом говорит «не вам»']
+};
+Object.entries(roleExtra).forEach(([k,v])=>{if(ROLE_LINES14[k])ROLE_LINES14[k].push(...v);});
+WASH_LINES.push('Двадцать чашек, одна судьба','Кто положил бумажный стакан мыться?','Я только протёрла','Кто снова нёс суп в кружке?','Посудомойка и я: обе на последнем режиме');
+RUSH_LINES14.push('У кого две руки свободные? У всех заняты?!','Кассир, не рассказывай им всю историю зерна!','Не открывайте ещё один заказ, мы ещё живые!','Четвёртый раф, кто заказывал четвёртый раф?!','Сука, не ставьте молоко на край!');
+TIRED_LINES14.push('Я устал даже от слова «пожалуйста»','У меня сегодня девять жизней. Все потрачены','До конца смены ещё целая смена','Я мечтаю о стуле. Любом','Хочу домой, а дома спрашивают как дела');
+
+/* Сюжетные арки: выборы дают разный финал, состояние и расписание в сохранении. */
+const arcs=[
+ {id:'owner',title:'Собственник всё видит',lvl:2,day:1,chapters:[
+  ['Собственник приехал','Владелец помещения зашёл без предупреждения. С порога: «А почему мы не продаём поке? У соседей продают». Потом попросил показать экономику.',[
+   ['Показать цифры и объяснить концепцию',2,0,{soul:1},'Он ничего не сказал. Это либо успех, либо следующая встреча.'],
+   ['Согласиться с поке, но оставить меню',0,1,{chaos:2},'Собственник сфоткал меню и отправил кому-то «мы скоро запустим».'],
+   ['Сказать, что здесь кофейня',-1,2,{pathos:2},'Он пообещал вернуться с «человеком, который понимает бизнес».']]],
+  ['Человек, который понимает бизнес','Собственник привёл консультанта. Тот предлагает сократить бариста, поставить QR-коды и называть гостей «пользователями». Стоимость консультации — как кофемолка.',[
+   ['Отстоять команду',2,0,{moodAll:6},'Бариста впервые увидел, что ты споришь не с ним.'],
+   ['Попросить консультанта отработать час на кассе',1,1,{chaos:2,moodAll:4},'Через восемь минут он предложил вернуться к классической концепции.'],
+   ['Заплатить за презентацию',-1,0,{m:-6000,pathos:1},'В презентации три диаграммы и слово «синергия».']]],
+  ['Таблица от собственника','Он прислал таблицу с планом: «Выручка +200%, расходы −70%, персонал не менять, качество поднять». Дедлайн — вчера.',[
+   ['Предложить реальный план с резервом',2,0,{moodAll:3,mod:['traffic',1.04,48,'Локальная акция вместо фантазий']},'План приняли с подписью «посмотрим».'],
+   ['Сделать вид, что письмо не пришло',-1,2,{chaos:2},'Письмо пришло в общий чат. Потом в личку. Потом голосовым.'],
+   ['Попросить его добавить инвестиции',1,1,{pathos:2},'Он внезапно заинтересовался экономией на презентациях.']]],
+  ['Финальная встреча','Владелец вернулся. Теперь нужно решить, как жить дальше: вместе по понятным правилам или каждую неделю новый цирк.',[
+   ['Договориться о границах и отчётах',2,0,{soul:2},'Условия зафиксированы.'],
+   ['Согласиться на еженедельные звонки',0,1,{chaos:1},'В календаре теперь ещё один сериал.'],
+   ['Сделать ставку на самостоятельность',-1,2,{pathos:3},'Собственник понял, что у этой кофейни есть характер.']]]
+ ]},
+ {id:'neighbor',title:'Соседка из 48-й',lvl:3,day:2,chapters:[
+  ['Записка на двери','На двери записка: «Ваши гости громко пьют кофе. Кв. 48». Подпись — Галина Петровна. Внизу телефон управляющей компании.',[
+   ['Позвать на кофе и спокойно поговорить',2,0,{m:-250,soul:1},'Она пришла. Сначала проверила громкость молочной пены.'],
+   ['Ответить запиской',0,1,{pathos:1},'Следующая записка была уже в файлике.'],
+   ['Проигнорировать',-1,2,{chaos:1},'На подъезде появилась вторая записка. С восклицательными знаками.']]],
+  ['Чат подъезда','В домовом чате обсуждают кофейню. Кто-то утверждает, что ваши гости захватили тротуар. Кто-то просит добавить чизкейк.',[
+   ['Предложить скидку жителям',2,0,{mod:['traffic',1.06,48,'Соседи стали гостями'],m:-700},'Первым пришёл администратор чата.'],
+   ['Попросить конкретные замечания',1,0,{soul:1},'Оказалось, все ругаются из-за одной мусорки.'],
+   ['Вступить в дискуссию на 200 сообщений',-1,2,{chaos:3,moodAll:-2},'Теперь у тебя есть 12 новых врагов и три рецепта борща.']]],
+  ['Субботник','Галина Петровна предлагает всем вместе убрать двор и просит кофейню дать термосы кофе. Суббота, утро, и так запара.',[
+   ['Угостить соседей',2,0,{m:-1500,soul:3},'Двор стал чистым, а очередь кофе переместилась к вам.'],
+   ['Дать один термос и не закрывать стойку',1,0,{m:-400,soul:1},'Договорились без героизма.'],
+   ['Отказать',-1,2,{pathos:1},'Галина Петровна сказала «понятно». Это хуже любого крика.']]],
+  ['Общее собрание','Жильцы решают, поддерживать кофейню или снова писать жалобы. Галина Петровна держит микрофон и папку.',[
+   ['Честно обсудить правила двора',2,0,{rep:1,soul:2},'Вы выслушали друг друга.'],
+   ['Предложить компромисс',1,0,{m:-800,pathos:1},'Жильцы приняли решение на испытательный срок.'],
+   ['Пусть решают без нас',-1,2,{chaos:2},'В домовом чате приготовили новый закреп.']]]
+ ]},
+ {id:'blogger',title:'Рилс на миллион',lvl:4,day:3,chapters:[
+  ['Бариста стал мемом','Локальный блогер получил из чата команды запись, где бариста говорит: «У нас не совещание, у нас очередь». Ролик набрал 80 тысяч просмотров. Теперь все хотят повторить кадр.',[
+   ['Поддержать бариста и снять продолжение',2,0,{m:-500,moodAll:5},'Команда предложила 19 сценариев. Один даже хороший.'],
+   ['Попросить удалить ролик',0,1,{pathos:1},'Ролик удалили. Репосты — нет.'],
+   ['Запустить скидку по фразе',1,1,{mod:['traffic',1.15,24,'Вирусный ролик'],chaos:2},'Каждый второй заказывает кофе с мемом.']]],
+  ['Очередь за мемом','В зал пришли люди, которые не пьют кофе. Им нужно, чтобы бариста повторил фразу. Бариста просит не делать из него аттракцион.',[
+   ['Ограничить съёмки и защитить смену',2,0,{moodAll:8,rep:1},'Гости уважают границы, некоторые впервые попробовали фильтр.'],
+   ['Снять один официальный ролик',1,0,{m:-900,mod:['traffic',1.1,24,'Официальный ролик']},'Получилось смешно и без травли.'],
+   ['Гнать контент весь день',-1,2,{chaos:4,moodAll:-8},'Бариста выучил фразу «я больше не мем» и повторяет её без камеры.']]],
+  ['Предложение агентства','Агентство хочет сделать рекламную интеграцию. Предлагает оплату, но требует переименовать капучино в «Мемучино» и поставить табличку с QR.',[
+   ['Согласовать нормальную рекламную кампанию',2,0,{m:7000,pathos:1},'Деньги пришли, название капучино осталось прежним.'],
+   ['Согласиться на всё за деньги',0,2,{m:10000,chaos:3},'Гость спросил, где в меню обычный кофе. Кассир смотрит грустно.'],
+   ['Отказать и сделать собственный контент',1,0,{m:-1200,soul:2},'Выложили ролик о реальной смене, люди заценили.']]],
+  ['Алгоритмы забывают','Просмотры упали в десять раз. Агентство уже звонит другому заведению. Решай, что останется от истории.',[
+   ['Вернуть фокус на постоянных гостей',2,0,{rep:1,soul:2},'Люди, которым нравился кофе, остались.'],
+   ['Придумать новую рубрику без перегиба',1,1,{m:-500,pathos:2},'Получился маленький районный сериал.'],
+   ['Погнаться за следующим мемом',-1,2,{chaos:3},'Следующий мем — кофейня, которая устала быть мемом.']]]
+ ]}
+];
+function arcRec(id){return state().arcs[id]||(state().arcs[id]={step:0,trust:0,chaos:0,started:0,end:null});}
+function arcId(a,i){return 'bc2x_arc_'+a.id+'_'+i;}
+function schedule(a,i){const k=arcId(a,i);if(!S.pending.some(p=>p.ev===k)&&!S.incidents.some(p=>p.id===k))S.pending.push({at:(S.day+1)*DAY_MIN+RI(9*60,16*60),ev:k});}
+function finish(a,r,fx,out){
+ const good=r.trust>=5&&r.chaos<=3,bad=r.chaos>=5||r.trust<0;
+ r.end=good?'Отличный финал':bad?'Скандальный финал':'Компромисс';r.finished=S.day;
+ if(a.id==='owner'){if(good){fx.mod=['rent',0.92,24*30,'Договор с собственником: аренда −8%'];out+=' На месяц аренда дешевле на 8%.';}else if(bad){fx.mod=['rent',1.08,72,'Собственник недоволен: аренда +8%'];out+=' Три дня аренда дороже на 8%.';}else{fx.moodAll=3;out+=' Команда рада, что всё кончилось.';}}
+ if(a.id==='neighbor'){if(good){fx.mod=['traffic',1.1,24*30,'Дружба с домом: гостей +10%'];out+=' Соседи приводят друзей, гостей +10% на месяц.';}else if(bad){fx.mod=['traffic',0.9,72,'Домовой чат: гостей −10%'];fx.rep=-1;out+=' Жалобы отбили часть гостей на три дня.';}else{fx.rep=1;out+=' Соседи больше не считают вас главной проблемой дома.';}}
+ if(a.id==='blogger'){if(good){fx.mod=['check',1.05,24*30,'Своя аудитория: средний чек +5%'];out+=' Вирусный шум превратился в своих гостей: средний чек +5% на месяц.';}else if(bad){fx.mod=['traffic',1.18,24,'Скандальная популярность'];fx.moodAll=-8;out+=' Гостей временно больше, команда в бешенстве.';}else{fx.mod=['traffic',1.06,72,'Районная известность'];out+=' Поток слегка подрос на три дня.';}}
+ try{badgeAdd('bc2x_'+a.id+(good?'_good':bad?'_bad':'_mid'),a.title+' · '+r.end,'Завершён новый сюжет BC2');}catch(e){}
+ return out;
+}
+arcs.forEach(a=>a.chapters.forEach(([t,x,opts],i)=>def(arcId(a,i),{cat:'story',t:a.title+' · '+t,x,pre:function(){const r=arcRec(a.id);return !r.end&&r.step===i;},o:opts.map(([text,trust,chaos,fx,out])=>({t:text,fx:function(){
+ const r=arcRec(a.id);if(r.end||r.step!==i)return {fx:{},out:'Эта глава уже пройдена.'};r.started=r.started||S.day;r.trust+=trust;r.chaos+=chaos;r.step=i+1;
+ const f=Object.assign({},fx);if(f.m)f.m=scale(f.m);let result=out;if(r.step<a.chapters.length)schedule(a,r.step);else result=finish(a,r,f,result);return {fx:f,out:result};
+}}))})));
+function canBegin(a){const r=arcRec(a.id);return !r.started&&!r.end&&S.level>=a.lvl&&S.day>=a.day&&!S.incidents.some(i=>EV[i.id]?.cat==='story');}
+function begin(a){if(!canBegin(a))return;const id=arcId(a,0);pushIncident(id);if(!S.incidents.some(inc=>inc.id===id))return;arcRec(a.id).started=S.day;save();}
+const prevHourly=hourly;hourly=function(){const r=prevHourly.apply(this,arguments);if(!S||!S.isOpen||HOOK.quiet)return r;const life=state();if(life.lastArcDay!==S.day&&chance(.12)){const a=arcs.find(canBegin);if(a){life.lastArcDay=S.day;begin(a);}}return r;};
+
+/* Мини-чат смены: живые сообщения о реальных проблемах, без нового магазина. */
+function shiftMessage(){
+ const l=state();if(l.chatDay===S.day)return;l.chatDay=S.day;
+ const crew=S.staff.filter(x=>!x.isYou);const staff=crew.length?pick(crew):null;let line;
+ if(S.money<0)line='Касса в минусе. Просто уточняю: деньги настоящие или концептуальные?';
+ else if(lowStock().length)line='Заканчивается '+lowStock().map(k=>STOCK[k].n.toLowerCase()).slice(0,2).join(' и ')+'. Кто заказал? Кто-нибудь?';
+ else if(S.meters.chaos>=50)line='Мы сегодня обслуживаем людей или снимаем реалити про выживание?';
+ else if(staff&&staff.fatigue>65)line='Можно график на завтра? Хотелось бы запланировать сон.';
+ else line=pick(['Кто оставил один глоток молока в пакете? Это не экономия.','На всякий случай: я помыл стойку. Не наступайте на неё.','Кто завтра открывает? Напоминаю, «я наверное» — не имя.','Если увидите мою кружку, не продавайте гостям.','Гость назвал нас милыми. Не знаю, что ему налили.','Сегодня никто не уволился. Предлагаю отметить.','Записка на холодильнике: еду с именем не есть. Я тоже умею писать имена.']);
+ l.chat.unshift({day:S.day,name:staff?staff.name:'Заметка владельца',line});l.chat=l.chat.slice(0,5);
+}
+
+
+
+
+
+
+
+
+})();
+
+
+/* BC2 December: winter, procurement, owner career, mobile optimisation. */
+function bc2ReviewSlot(){
+  return !!S && !(S.reviews||[]).some(r=>r.day===S.day&&!r.staff);
+}
+/* ================= 26.11: ответ на отзыв своими словами, отзывов меньше ================= */
+(function(){
+var AFTER={bad:['Автор: «Ну ладно, может, зайду ещё»','Автор: «Не ожидал, что ответят»','Автор поставил лайк вашему ответу','Автор: «Посмотрим»','Автор молча удалил одну звезду из гнева. Шучу, не удалил'],
+  mid:['Автор: «Спасибо, что ответили»','Автор: «Окей, зайду ещё»','Под ответом три лайка','Автор: «Справедливо»'],
+  good:['Автор: «Вам спасибо!»','Автор: «Лучшая кофейня, я же говорил»','Под ответом 40 лайков','Автор: «Записал вас в избранное»','Автор: «Ну всё, теперь я постоянный»']};
+var _rr=renderReviews; renderReviews=function(p){ _rr.apply(this,arguments); try{
+  var list=(S.reviews||[]).slice(0,25), cards=p.querySelectorAll('.card.review');
+  cards.forEach(function(c,i){ var rv=list[i], row=c.querySelector('.row.wrap'); if(!rv||!row||rv.reply) return; row.innerHTML='';
+    var b=el('<button class="btn">Написать ответ</button>'); b.onclick=function(){ queueModal({kind:'rvreply', id:rv.id},true); }; row.appendChild(b); });
+  var empty=p.querySelector('.empty'); if(empty) empty.textContent='Отзывов пока нет. Они появляются сами, не чаще одного обычного отзыва за игровой день. На каждый можно ответить своими словами.';
+}catch(e){} };
+MODAL15.rvreply=function(box,m,btn){ var rv=(S.reviews||[]).find(function(x){ return x.id===m.id; }); if(!rv||rv.reply){ closeModal(); return; }
+  box.append(el('<div class="eyebrow">Ответ на отзыв · '+rv.stars+' из 5</div>')); box.append(el('<h2>'+esc(rv.author)+'</h2>')); box.append(el('<p class="d">«'+esc(rv.text)+'»</p>'));
+  var ta=el('<textarea class="rv-ta" maxlength="280" rows="4" placeholder="Напиши ответ от имени кофейни"></textarea>'); box.append(ta);
+  var cnt=el('<div class="rv-cnt">0 / 280</div>'); box.append(cnt); ta.addEventListener('input',function(){ cnt.textContent=ta.value.length+' / 280'; });
+  box.append(btn('Опубликовать',function(){ var t=ta.value.replace(/\s+/g,' ').trim(); if(rv.reply){toast('Ответ уже опубликован');return;} if(t.length<2){ toast('Напиши хоть пару слов'); return; }
+    rv.reply='own'; rv.replyText=t; S.bc2ReviewReplies=(Number(S.bc2ReviewReplies)||0)+1; try{ if(/(^|[^а-яё])(на|по|за|отъ|от|до|вы|въ|при|раз|рас|съ|с|объ|об|под|у|о)?(х[уy][йияеёюл]|п[иеi]зд|[её]б[аиуоеёлн]|бл[яэ]|сук[аиу]|пид[оа]р|мраз|шлюх|гандон|дол[ба]о[её]б|залуп|чмо|выбляд|уеб|уёб|муда)/i.test(t)){ S.rudeQ=(S.rudeQ||[]).slice(-2); S.rudeQ.push({r:String(rv.text||'').slice(0,120), t:t.slice(0,280), s:rv.stars}); } }catch(e){} var bad=rv.stars<=2, good=rv.stars>=4; rv.after=pick(AFTER[bad?'bad':good?'good':'mid']);
+    repAdd(bad?0.02:0.01); try{ meter('soul',1); }catch(e){} try{ taskProg('reviews',1); }catch(e){}
+    try{ S.fun=S.fun||{c:{}}; S.fun.c.joke=(S.fun.c.joke||0)+1; }catch(e){}
+    S.replyLog=(S.replyLog||[]).concat([{d:S.day, s:rv.stars, r:rv.text.slice(0,120), t:t, at:Date.now()}]).slice(-50);
+    save(); closeModal(); toast('Ответ опубликован'); try{ sfx('tap'); }catch(e){} renderSheet(); }));
+  box.append(btn('Отмена',closeModal,'ghost'));
+  setTimeout(function(){ try{ ta.focus(); }catch(e){} },150); };
+try{ var css=document.createElement('style'); css.textContent='.rv-ta{width:100%;box-sizing:border-box;border:1.5px solid #e2cfae;border-radius:10px;padding:9px 10px;font:500 15px/1.35 "Golos Text",sans-serif;background:#fffaf0;color:#2a1a10;resize:none;margin:6px 0 2px}.rv-cnt{font-size:11px;opacity:.6;text-align:right;margin-bottom:8px}'; document.head.appendChild(css); }catch(e){}
+})();
+(function(){
+ const css=document.createElement('style');css.id='bc2-winter-career';css.textContent=
+ '#hallnav .chipbtn[data-t="season"],.sz-head.bc2-winter{color:#fff!important;background-color:#193846!important;background-image:radial-gradient(circle at 12% 20%,#fff9 0 1px,transparent 2px),radial-gradient(circle at 26% 76%,#fff7 0 1px,transparent 2px),radial-gradient(circle at 82% 18%,#fff9 0 1.5px,transparent 2.5px),radial-gradient(circle at 93% 63%,#fff8 0 1px,transparent 2px),linear-gradient(145deg,#163b46,#275d5b 63%,#203945)!important;border-color:#789f9b!important;text-shadow:0 1px 2px #122e35;position:relative;overflow:hidden}'
+ +'#hallnav .chipbtn[data-t="season"] .bc-season-copy{z-index:1}#hallnav .chipbtn[data-t="season"] .bc-season-copy small{color:#e2eee8!important}#hallnav .chipbtn[data-t="season"] svg{color:#ffdc91!important;z-index:1}#hallnav .chipbtn[data-t="season"]::after,.sz-head.bc2-winter::after{content:"";pointer-events:none;position:absolute;right:-2px;bottom:-4px;width:62px;height:53px;opacity:.5;background:linear-gradient(150deg,transparent 45%,#bedbd6 46% 52%,transparent 53%) 0 0/24px 23px,linear-gradient(30deg,transparent 45%,#bedbd6 46% 52%,transparent 53%) 0 0/24px 23px;clip-path:polygon(55% 0,85% 47%,70% 47%,100% 88%,64% 88%,64% 100%,45% 100%,45% 88%,8% 88%,38% 47%,24% 47%)}'
+ +'.sz-head.bc2-winter .d,.sz-head.bc2-winter .eyebrow,.sz-head.bc2-winter .t,.sz-head.bc2-winter .mood{color:#f3f5ef!important}.sz-head.bc2-winter .eyebrow{color:#ffdc91!important}.sz-head.bc2-winter::after{width:93px;height:78px;opacity:.24}.bc2-career .career-goal{padding:10px 0;border-top:1px solid var(--line,#d9c8b3)}.bc2-career .career-goal:first-of-type{border-top:0}.bc2-stock-warning{border-left:4px solid #d38b37}.bc2-stock-warning .row{flex-wrap:wrap}';
+ document.head.appendChild(css);
+ const season=renderSeason;
+ renderSeason=function(p){season.apply(this,arguments);let head=p.querySelector('.sz-head');if(head){head.classList.toggle('bc2-winter',new Date(Date.now()+10800000).getUTCMonth()===11||new Date(Date.now()+10800000).getUTCMonth()===0);}};
+ const originalOpen=openSheet;
+ openSheet=function(k,t){if(k==='hall'&&t==='market')t='tasks';if(k==='hall'&&!t&&hallTab==='market')hallTab='tasks';return originalOpen.call(this,k,t);};
+
+ /* One real delayed delivery, per active day at most. A pending delivery is never deleted. */
+ const hassles=[
+  ['kpp','Курьер у чужого подъезда','Водитель уверяет, что вы находитесь «там, где вывеска шаурма». Вы сто раз отправляли адрес.'],
+  ['docs','Накладная не накладная','Курьер привёз товар, а документы выписаны на парикмахерскую. Бухгалтер уже пишет капсом.'],
+  ['lift','Лифт не работает','Водитель не понесёт коробки дальше машины: «У нас доставка до двери». Какой двери, не уточняет.'],
+  ['gate','Шлагбаум победил','Машина у двора. Охранник просит назвать код, номер квартиры и девичью фамилию основателя поставщика.']
+ ];
+ function issueOrder(){return (S.orders||[]).find(o=>o.bc2Hold&&o.eta>absNow())||null;}
+ const beforeDeliver=deliver;
+
+
+
+
+
+
+
+ const att=attention;attention=function(){const a=att.apply(this,arguments);if(S&&issueOrder())a.unshift(['stock','Поставка застряла — реши, что делать',true]);return a;};
+ const stock=renderStock;
+ renderStock=function(p,id){
+  stock.apply(this,arguments);
+  const items=Array.from(p.children).filter(c=>c.classList.contains('card')&&c.querySelector('.tag.num')&&/Упаковка/.test(c.textContent));
+  if(items.length){const title=el('<div class="h chalk">Остатки и закупки · '+items.length+'</div>');p.insertBefore(title,items[0]);}
+  const o=issueOrder();if(!o)return;
+  const h=hassles.find(x=>x[0]===o.bc2Hold)||hassles[0],st=STOCK[o.k],fee=Math.max(150,Math.min(1200,Math.round((o.price||500)*.08/50)*50));
+  const card=el('<div class="card bc2-stock-warning"><div class="row"><span class="t">'+esc(h[1])+'</span><span class="sp"></span><span class="tag warn">'+Math.max(0,o.eta-absNow())+' мин.</span></div><div class="d">'+esc(h[2])+'</div><div class="d"><b>'+esc(st.n)+': '+esc(st.show(o.q))+'</b> · товар оплачен, но пока не на полке.</div><div class="row wrap"></div></div>');
+  const row=card.querySelector('.row.wrap');
+  const btn=(name,fn)=>{const b=el('<button class="btn ghost">'+esc(name)+'</button>');b.onclick=()=>{if(!S.orders.includes(o)||!o.bc2Hold||o.eta<=absNow())return;fn();save();renderSheet();renderHud();};row.appendChild(b);};
+  btn('Отправить грузчика · '+fmt(fee)+' ₽',()=>{if(!canSpend(fee)){toast('Денег на грузчика нет');return;}spend(fee,'supply','Доплата за проблемную доставку');o.eta=absNow();deliver();toast('Коробки на месте. Грузчик отказался читать накладную.');});
+  btn('Звонить поставщику',()=>{const left=o.eta-absNow();o.eta=absNow()+Math.min(left,10);delete o.bc2Hold;toast('Выслушал музыку ожидания. Поставка будет максимум через 10 мин.');});
+  p.insertBefore(card,p.children[1]||null);
+ };
+ /* Career goals grant actual existing owner points, not another currency. Ach keys persist
+    through retirement and bankruptcy; claims can be made only once per player save. */
+ const goals=[
+  {id:'flow1',name:'Первая серьёзная запара',desc:'Обслужить 150 гостей',n:150,val:()=>S.c.guests||0,r:1},
+  {id:'flow2',name:'На районе тебя знают',desc:'Обслужить 1 500 гостей',n:1500,val:()=>S.c.guests||0,r:2},
+  {id:'crew',name:'Не один за стойкой',desc:'Нанять 3 сотрудников одновременно',n:3,val:()=>S.staff.filter(x=>!x.isYou).length,r:1},
+  {id:'reviews',name:'Научился разговаривать',desc:'Опубликовать 3 своих ответа на отзывы',n:3,val:()=>Math.max(S.bc2ReviewReplies||0,(S.replyLog||[]).length),r:1},
+  {id:'week',name:'Неделя без отпуска',desc:'Дожить до 8-го игрового дня',n:7,val:()=>Math.max(0,S.day-1),r:1},
+  {id:'rep',name:'Место, куда возвращаются',desc:'Рейтинг 4,5 при 500 обслуженных гостях',n:500,val:()=>S.rep>=4.5?S.c.guests||0:0,r:2}
+ ];
+ const owner=renderOwner;renderOwner=function(p){
+  owner.apply(this,arguments);const card=el('<div class="card bc2-career"><div class="t chalk">Карьера владельца</div><div class="d"><b>'+fmt(S.shares||0)+' оч. владельца</b> · уровень открывает контент; эти очки трать ниже на практические бонусы. Зарабатывай их за цели, значки или продажу сети.</div></div>');
+  S.ach=S.ach||{};
+  goals.forEach(g=>{const key='bc2career_'+g.id,done=!!S.ach[key],v=Math.min(g.n,Math.max(0,g.val()));const row=el('<div class="career-goal"><div class="row"><span class="t">'+esc(g.name)+'</span><span class="sp"></span><span class="tag '+(done?'g':'')+'">'+(done?'Получено':'+'+g.r+' оч.')+'</span></div><div class="d">'+esc(g.desc)+'</div><div class="mood">'+bar(v/g.n*100,'var(--caramel)')+'<span class="num">'+fmt(v)+'/'+fmt(g.n)+'</span></div></div>');if(!done&&v>=g.n){const b=el('<button class="btn">Забрать опыт</button>');b.onclick=()=>{if(S.ach[key]||g.val()<g.n)return;S.ach[key]=Date.now();S.shares=(Number(S.shares)||0)+g.r;save();toast('Карьера: +'+g.r+' оч. владельца');renderSheet();};row.appendChild(b);}card.appendChild(row);});
+  p.insertBefore(card,p.children[1]||null);
+ };
+ /* Reuse frame-local room stats within the same simulation turn, not between user actions.
+    This avoids repeated staff filtering, traffic and modifier calculations. */
+ const calc=stats;let activeFrame=false,cache=null,busy=false;
+ stats=function(id){if(!activeFrame||busy)return calc.apply(this,arguments);if(cache.has(id))return cache.get(id);busy=true;try{const v=calc.apply(this,arguments);cache.set(id,v);return v;}finally{busy=false;}};
+ const tick=frame;frame=function(t){activeFrame=true;cache=new Map();try{return tick(t);}finally{activeFrame=false;cache=null;}};
+})();
+
+
+/* Release content: standalone chapters, no changes to base economy rates. */
+(function(){
+const lines=[
+'Американо большой. Чашку поменьше, я с собой не донесу.','Сколько ждать? Я уже написал, что выхожу.','Можно два капучино, но второе пока не делайте?','У вас десерт вчерашний? В смысле, я вчера такой ел.','Я не опоздал за завтраком? Просто у меня утро.','Мне не очень сладко. Прям чтобы я не понял, что сироп есть.','Дайте чек, пожалуйста. Мне бухгалтер не верит.','Я здесь кофе не пил, но всегда проходил мимо.','А вы можете разрезать круассан? Мы поссорились, но делим.','Можно чашку побольше и воды отдельно?','Сделайте мне что-нибудь, что не требует решений.','У меня до поезда двадцать минут. Это много?','Я кофейню выбирал по розетке. Кофе тоже нормальный.','Скажите, у вас тут тепло будет часа два?','Мне фильтр. Только не надо объяснять зерно, я не выспался.','Вот этот десерт красивый. Можно тот, который под ним?','Мне два стакана. Второй для коллеги, которого я не люблю.','А можно счёт на двоих, но один из нас уже ушёл?','Не торопитесь. Хотя нет, торопитесь.','Сегодня закажу как взрослый. Какао.','Забрал не свой стакан. Уже выпил. Что делаем?','Только не с корицей, я её чувствую через стену.','Чей заказ «Саша»? Какой именно из нас?','Сколько у вас тут стульев? Мы сначала вчетвером, потом посмотрим.'];
+GUEST_LINES14.push(...lines);
+const role={
+'Бариста':['Чей питчер? У него уже своя экосистема.','На зерне новая дата. Дайте мне минуту настроить помол.','Кто пробовал молоко до того, как поставил в холодильник?','Я сделал заказ. Теперь ищем, кому.','У нас четыре латте. Я вижу три стакана.','Сироп подписан «ваниль», а пахнет бухгалтерией.','Не ставьте чашки на весы. Я их только обнулил.','Второй раз перебиваю помол. Первый был оптимизм.'],
+'Кассир':['У меня чек на семь стаканов. Они стоят в разных концах зала.','Гость попросил отменить кофе, который уже выпил.','Кто поставил скидку на весь чек?','Пять тысяч наличными. Отличное начало утра.','Сдача есть, но отдать её теперь надо в банк.','Третья карта не проходит. Это уже личное.','Человек заказал «как у него». У него чай.','Я спросил имя. Он ответил «да».'],
+'Повар':['Где моя гастроёмкость? Не та, которая с крышкой.','Заготовка была на двадцать порций. Кому дали двадцать первую?','Круассан греется, гость уже стоит у плиты мысленно.','Два блюда без лука. Кто положил туда лук?','Нож заточил, теперь не берите его под упаковку.','Скажите залу: горячее готово, не надо его ждать ещё десять минут.','На раздаче счёт из вчерашнего дня. Кто его сюда принёс?','Стоп по позиции, а не по всей кухне.'],
+'Мойщица':['Я вытерла пол. Сейчас кто-нибудь докажет, что зря.','Кто выбросил крышку от химии? Она сама не закрывается.','Сначала чашки, потом кастрюли. Не устраивайте археологию.','Этот питчер я уже мыла. У него что, абонемент?','Перчатки последняя пара. Берегите мои руки.','Посуду складываем нормально, а не по принципу тетриса.','Я не могу вымыть стол, пока на нём сидят.','В раковине ложки. Все. Где они были утром?'],
+'Официант':['Стол просит счёт. Они ещё не закончили заказ.','Кто знает, где сидит гость с именем «вот там»?','Попросили принести меню, заказали по фотографии.','Сказали, что сами подойдут. Через час я всё-таки подошёл.','Гость хочет стол на солнце, но сегодня дождь.','Две чашки на один стол. Пять человек претендуют.','Чек принёс. Теперь узнаём, кто платит.','Убрал стол, пока оттуда не переехали на соседний.']
+};
+for(const [k,v] of Object.entries(role))ROLE_LINES14[k]?.push(...v);
+RUSH_LINES14.push('Не трогайте новый заказ, старые ещё на баре.','Кто на кассе? Только не говорите «все».','Давайте сначала выдадим то, что уже готово.','На баре шесть стаканов, а чеков восемь.','Сука, не ставьте грязный питчер на чистый!','Гости, у которых по одному кофе, тоже люди.');
+TIRED_LINES14.push('Я уже читаю имя на чеке по слогам.','Можно пять минут без вопроса? Любого.','У меня перерыв был в теории.','Я не забыл заказ. Я забыл, что уже его сделал.');
+DIRT_LINES14.push('Можно салфетку? Стол липнет к рукаву.','Я только сел, а тут крошки.','Стол свободен или это чей-то завтрак?');
+const stories=[
+{id:'batch',name:'Партия без этикетки',lvl:2,day:2,final:[['supply',.96,48,'Проверенный маршрут: закупки −4%'],['supply',1.05,24,'Срочные закупки: +5%']],chap:[
+['Не наша накладная','Водитель оставил две коробки молока с чужой накладной. Свою поставку обещал привезти после обеда. До запары осталось немного.',[
+ ['Сверить маркировку и вернуть коробки',2,{},'Оказалось, коробки предназначались пекарне через дорогу. Вашу поставку ищут.'],
+ ['Купить 12 л резервного молока за 1 800 ₽',1,{m:-1800,stock:{milk:12000}},'Купили проверенное молоко у соседнего магазина. На смену хватит.'],
+ ['Обойтись остатками и сократить поток',0,{mod:['traffic',.9,6,'Ограничили поставку напитков: гостей −10%']},'Поставили часть напитков на паузу. Некоторые гости ушли.']]],
+['У водителя выходной','Менеджер поставщика говорит, что водитель ушёл с маршрута и трубку не берёт. Предлагает платную срочную доставку либо дождаться следующего рейса.',[
+ ['Доплатить 900 ₽ и получить 100 стаканов',2,{m:-900,stock:{cups:100}},'Стаканы привезли отдельно. Менеджер наконец подтвердил правильный адрес.'],
+ ['Договориться о доставке без наценки',1,{mod:['supply',.98,12,'Пересчёт накладной: закупки −2%']},'Поставщик уступил немного в цене.'],
+ ['Переждать, не доплачивать',0,{mod:['traffic',.94,8,'Сокращённая выдача: гостей −6%']},'Ничего не платили. Не все гости дождались кофе.']]],
+['Чужая подпись','Бухгалтер поставщика прислал акт: в нём подпись вашего сотрудника, но он в тот день не работал. Нужно решить, как закрыть спор.',[
+ ['Сверить график и оформить расхождение',2,{moodAll:3},'Сотрудника не стали обвинять. Бухгалтер исправил документ.'],
+ ['Закрыть спор за 1 200 ₽',0,{m:-1200},'Документы приняли. В следующий раз проверят ещё менее внимательно.'],
+ ['Отказаться от спорного документа',1,{rep:0},'Акт вернулся на пересмотр. Персонал попросил не забыть про камеры.']]],
+['Новый маршрут','Менеджер признал ошибку, предложил сохранить старые условия или оформить отдельное расписание. Теперь ясно, где терялись коробки.',[
+ ['Выбрать точное расписание и сверку',2,{},'У каждой поставки теперь свой номер. Не надо искать молоко в чужой пекарне.'],
+ ['Оставить всё как есть',1,{},'Закрыли недостачу. Следующую накладную всё равно проверим.'],
+ ['Разойтись без соглашения',0,{},'Поставщику больше не доверяют. До следующего нормального рейса закупки будут сложнее.']]]
+]},
+{id:'office',name:'Совещание на 40 стаканов',lvl:5,day:4,final:[['traffic',1.09,48,'Офисный заказчик: гостей +9%'],['traffic',.95,24,'Офис сменил кофейню: гостей −5%']],chap:[
+['Один человек за всех','Администратор соседнего офиса просит договориться о заказах для команды. «Список завтра. Главное, сможете быстро?»',[
+ ['Уточнить количество и время заранее',2,{moodAll:2},'Записали ответственного и окно выдачи. Кассир благодарен.'],
+ ['Пообещать принять заказ в общей очереди',0,{moodAll:-2},'Сотрудники переглянулись. Четыре десятка кофе за раз — не обычная очередь.'],
+ ['Предложить маленькие партии',1,{},'Офис согласился получать напитки по отделам.']]],
+['Список в трёх чатах','Ответственный переслал три разных списка. В каждом свой размер стакана. Один отдел уже спустился за кофе.',[
+ ['Согласовать окончательный список',2,{mod:['traffic',1.06,6,'Офис подтвердил заказ: гостей +6%']},'Оставили один понятный список. Люди начали приходить постепенно.'],
+ ['Сделать напитки по первому списку',0,{m:-1200,moodAll:-4},'Несколько напитков пришлось переделать.'],
+ ['Отложить выдачу до подтверждения',1,{mod:['traffic',.96,4,'Перенесли выдачу: гостей −4%']},'Офис недоволен ожиданием, зато напитки не стоят холодными.']]],
+['Чек не тот','Бухгалтерия офиса просит исправить чек: один отдел оплатил за всех, а другой требует отдельный отчёт.',[
+ ['Разобрать оплаты вместе с кассиром',2,{moodAll:4},'Нашли, кто и за что заплатил. Кассиру больше не нужно держать всё в голове.'],
+ ['Вернуть 500 ₽ за ошибку',1,{m:-500},'Компенсировали разницу. Офис принял документ.'],
+ ['Попросить отделы разбираться самим',0,{moodAll:-4,rep:-1},'Ответственный больше не хочет устраивать коллективные заказы.']]],
+['Следующий понедельник','Офис выбирает кофейню для следующих заказов. Встреча прошла без презентации, только с таблицей заказов.',[
+ ['Оставить отдельное окно выдачи',2,{},'Договорились о понятном расписании. Обычная очередь не будет стоять за офисом.'],
+ ['Принимать только небольшие заказы',1,{},'Офис согласился ограничить объём.'],
+ ['Не продолжать сотрудничество',0,{},'Вернулись к обычным гостям. Больших офисных заказов пока не будет.']]]
+]},
+{id:'crew',name:'Ключи от смены',lvl:8,day:6,final:[['traffic',1.04,48,'Слаженная смена: гостей +4%'],['traffic',.96,24,'Срыв смены: гостей −4%']],chap:[
+['Кто открывает?','В графике на открытие стоит один человек. Он уверен, что должен выйти вечером. Ключи у второго сотрудника, который сегодня отдыхает.',[
+ ['Назначить ответственного и сверить график',2,{moodAll:4},'Открытие закрепили за конкретным человеком.'],
+ ['Самому выйти за стойку и подождать',1,{close:.15},'Потеряли несколько минут, но успели открыться.'],
+ ['Оставить разбираться без тебя',0,{close:.5,moodAll:-5},'Первые гости дождались закрытой двери.']]],
+['Обед на ногах','На смене спорят из-за перерывов. Бариста не ел, кассир говорит, что его некому заменить. Очередь растёт.',[
+ ['Развести перерывы по очереди',2,{moodAll:6},'Разгрузили смену без закрытия кофейни.'],
+ ['Купить готовый обед команде за 900 ₽',1,{m:-900,moodAll:5},'Поели на месте, но вопрос графика остался.'],
+ ['Отложить разговор до конца смены',0,{moodAll:-6,chaos:2},'Все продолжили работать. Молчание стало очень громким.']]],
+['Кто отвечает за стоп-лист','Кассир принимает позиции, которых уже нет. Бариста ругается на кассира, а тот показывает старую записку.',[
+ ['Обновить список и назначить проверку',2,{moodAll:3},'Список стал один. На баре больше не выясняют, что обещали гостю.'],
+ ['Компенсировать ошибки на 600 ₽',1,{m:-600,rep:1},'Гостям вернули разницу. Команда получила ещё один шанс.'],
+ ['Не вмешиваться в спор',0,{moodAll:-5,rep:-1},'Несколько гостей отказались от заказа после спора.']]],
+['Ключи на крючке','Через несколько смен команда готова обсудить правила без крика. Пока есть выбор: закрепить договорённости или всё оставить как раньше.',[
+ ['Ввести короткую передачу смены',2,{moodAll:6},'Теперь ключи, остатки и незакрытые дела передают следующему сотруднику.'],
+ ['Оставить только общий график',1,{moodAll:2},'График согласовали, остальное решают по ходу.'],
+ ['Вернуться к старому порядку',0,{moodAll:-4},'Споры не закончились. Очередь вновь зависит от того, кто сегодня вышел.']]]
+]}
+];
+const district=window.BrewCrewDistrictStories||[];
+const districtIds=new Set(district.map(a=>a.id));
+stories.push(...district);
+const prefix='bc22_';
+const key=(a,i)=>prefix+a.id+'_'+i;
+function root(){const r=S.bc22Story||(S.bc22Story={arcs:{},last:0});r.arcs=r.arcs||{};return r;}
+function record(a){return root().arcs[a.id]||(root().arcs[a.id]={step:0,score:0,next:0,decisions:[]});}
+function allowedFx(f){const o={...f};if(f.stock){o.stock={};for(const [k,v] of Object.entries(f.stock)){if(STOCK[k])o.stock[k]=Math.max(0,Math.min(v,stockCap(k)-stockQty(k)));}}return o;}
+for(const a of stories)a.chap.forEach(([title,desc,options],i)=>{
+ def(key(a,i),{cat:'story',chain:true,t:a.name+' · '+title,x:desc,pre:()=>{const r=record(a);return r.step===i&&!r.done;},o:options.map(([t,score,fx,out],ix)=>({t,req:()=> (!fx.m||fx.m>=0||S.money>=-fx.m)&&Object.entries(fx.stock||{}).every(([k,v])=>stockCap(k)-stockQty(k)>=v),fx:()=>{
+  const r=record(a);if(r.done||r.step!==i)return {fx:{},out:'Эта глава уже закрыта.'};
+  r.score+=score;r.decisions.push(ix);r.step++;r.next=S.day+1;
+  let f=allowedFx(fx),text=out;
+  if(r.step===a.chap.length){
+    r.done=S.day;
+    const districtArc=districtIds.has(a.id);
+    const good=r.score>=6&&(districtArc||ix===0),bad=r.score<=2||(!districtArc&&ix===2);
+    if(good||bad){f.mod=a.final[good?0:1];text+=' '+f.mod[3]+'.';}
+    else text+=' Договорились без дополнительных изменений.';
+    r.end=good?'Договорились':bad?'Не договорились':'Компромисс';
+  }
+  return {fx:f,out:text};
+ }}))});
+});
+function tick(){
+ if(!S||!S.isOpen||HOOK.quiet||S.incidents.some(x=>EV[x.id]?.cat==='story'))return;
+ const r=root();if(r.last===S.day)return;
+ const active=stories.find(a=>{const x=r.arcs[a.id];return x&&!x.done&&x.step>0;});
+ const a=active||stories.find(a=>!r.arcs[a.id]?.done&&S.level>=a.lvl&&S.day>=a.day);
+ if(!a)return;const x=record(a);if(x.next>S.day)return;
+ const id=key(a,x.step);pushIncident(id);
+ if(S.incidents.some(inc=>inc.id===id)){r.last=S.day;save();}
+}
+const oldHourly=hourly;hourly=function(){const r=oldHourly.apply(this,arguments);tick();return r;};
+// A narrative chapter remains available after long absences; it is never auto-decided.
+const districtIncident=id=>typeof id==='string'&&(id.startsWith(prefix)||id.startsWith('bc2x_arc_'));
+const oldExpire=expireIncident;expireIncident=function(inc){if(districtIncident(inc?.id)){inc.at=Date.now();return;}return oldExpire.apply(this,arguments)};
+const resolve=resolveIncident;
+resolveIncident=function(inc,i,auto){
+ if(districtIncident(inc?.id)){
+   if(!S.incidents.some(event=>event.uid===inc.uid))return {out:'Ситуация уже решена.',chips:[],title:'Событие завершилось'};
+   const choice=EV[inc.id]?.o?.[i];
+   if(!choice||choice.req&&!choice.req(S,inc))return {out:'Условия изменились.',chips:[],title:'Проверь остатки и баланс'};
+ }
+ return resolve.apply(this,arguments);
+};
+window.bc22StoryTest={stories,tick};
+})();
+
+/* Dialogue follows the current shift and uses the existing repeat history. */
+(function(){
+ const d=window.BrewCrewDistrictDialogue;
+ if(!d)return;
+ const dedupe=lines=>{
+   const seen=new Set();
+   let write=0;
+   for(const line of lines){
+     const key=line.trim().toLocaleLowerCase('ru').replace(/[.!?…]+$/u,'');
+     if(!key||seen.has(key))continue;
+     seen.add(key);lines[write++]=line;
+   }
+   lines.length=write;
+ };
+ GUEST_LINES14.push(...d.guest,...d.price);
+ TIRED_LINES14.push(...d.tired);
+ for(const pool of [GUEST_LINES14,DIRT_LINES14,RUSH_LINES14,TIRED_LINES14,...Object.values(ROLE_LINES14)])dedupe(pool);
+ const staffLine=roleLine;
+ roleLine=function(s){
+   if(s.promise)return pickLine(d.pay,'districtPay');
+   if(s.fatigue>68)return pickLine(d.tired,'districtTired');
+   if(s.distract?.kind==='fight'||s.mood<28)return pickLine(d.conflict,'districtConflict');
+   if(S.orders?.length&&chance(.2))return pickLine(d.owner,'districtOwner');
+   return staffLine.apply(this,arguments);
+ };
+})();
+
+
+/* Catalogue-only guests keep their collection entries and previous history. */
+(function(){
+ const retired=new Set(['blogger','blogger_back','core_blogger','e_review_blogger2','hm_minus','e_tiktok',
+   'e_influencer_dog','blogfree15','bx_streamer','mvp_stream','critic15','critic','tw15_9']);
+ const blocked=id=>retired.has(id)||/^boss_(critic|michelin)_|^bwt[0-9]/.test(id);
+ for(const id of retired)EV_EXCL.add(id);
+ const push=pushIncident;
+ pushIncident=function(id){if(!blocked(id))return push.apply(this,arguments);};
+ HOOK.event=pushIncident;
+ for(const id of ['bl_start','bl_visit','bl_review'])if(EV[id])EV[id].remote=true;
+ Object.assign(EV.bl_start,{x:'Вика «Кофейный обзор» пишет в мессенджере. Просит доставить кофе и прислать фотографии зала для обзора.',o:[
+   {...EV.bl_start.o[0],t:'Отправить дегустационный набор',out:'Курьер забрал набор. Вика попросила отметить каждый напиток.'},
+   {...EV.bl_start.o[1],t:'Подготовить новые фотографии зала',out:'Снимки отправили. Мойщица убрала за кадром две горы чашек.'},
+   {...EV.bl_start.o[2],t:'Предложить обычную доставку',out:'Вика прислала номер заказа, оформленного на общих условиях.'}
+ ]});
+ Object.assign(EV.bl_visit,{x:'Вика прислала замечания после дегустации. Просит новые кадры с баром и кофе. Смена решает, сколько времени уделить съёмке.',o:[
+   {...EV.bl_visit.o[0],t:'Переснять напиток для обзора',out:'Кадр получился с шестой попытки. Бариста отказался смотреть седьмую.'},
+   {...EV.bl_visit.o[1],t:'Сказать, что съёмку придётся закончить',out:'Вика ответила, что использует уже полученные материалы.'},
+   {...EV.bl_visit.o[2],t:'Записать короткий ответ бариста',out:'Бариста объяснил приготовление в одном дубле. Вика взяла его в выпуск.'}
+ ]});
+ if(EV.w_blogger)Object.assign(EV.w_blogger,{
+   remote:true,t:'Канал решил: обзор района',
+   x:'Блогер обсуждает кофейни в сети. Читатели спрашивают, что у вас заказать.',
+   o:[
+     {t:'Подготовить открытый обзор меню',fx:{m:-3000,mod:['traffic',1.15,24,'Обзор района: гостей +15%'],rep:1},out:'Подборку увидели жители района.'},
+     {t:'Ответить на вопросы без рекламного размещения',fx:{pathos:2},out:'Подписчики получили ссылку на меню.'}
+   ]
+ });
+ const bossIds=new Set(['critic','michelin']);
+ for(let i=BOSSES.length-1;i>=0;i--)if(bossIds.has(BOSSES[i].id))BOSSES.splice(i,1);
+ const oldBossOf=bossOf;
+ bossOf=function(week){return (S?.boss?.w===week&&BOSSES.find(b=>b.id===S.boss.id))||oldBossOf(week);};
+ const oldMigrate=migrate;
+ migrate=function(){
+   const result=oldMigrate.apply(this,arguments);
+   const archive=S.c.retiredGuestEvents||(S.c.retiredGuestEvents={incidents:[],pending:[]});
+   for(const [key,field] of [['incidents','id'],['pending','ev']]){
+     const list=S[key]||[];
+     for(const event of list)if(blocked(event[field]))archive[key].push(event);
+     S[key]=list.filter(event=>!blocked(event[field]));
+   }
+   if(bossIds.has(S.boss?.id)){archive.boss=S.boss;S.boss=null;}
+   return result;
+ };
+})();
+
+/* The starter decoration is independent of the seasonal pass and paid rewards. */
+(function(){
+ function giveTree(){
+   if(!S?.c||S.c.bc2WelcomeTree)return;
+   if(!hasDecor('tree')&&!S.inv?.some(it=>it?.k==='item'&&it.item==='tree')){
+     addDecor('tree');decorOwned().find(it=>it.id==='tree').welcomeTree=true;
+   }
+   S.c.bc2WelcomeTree=true;
+ }
+ const tree=new Image();tree.src='/district/welcome-tree.webp';
+ const renderDecor=drawDecor;
+ drawDecor=function(it,x,y,now){
+   if(it.id!=='tree'||!tree.complete||!tree.naturalWidth)return renderDecor.apply(this,arguments);
+   const h=70,w=Math.round(h*tree.naturalWidth/tree.naturalHeight);
+   ctx.save();ctx.imageSmoothingEnabled=false;
+   ctx.drawImage(tree,Math.round(x-w/2),Math.round(y-h),w,h);ctx.restore();
+ };
+ const season=renderSeason;
+ renderSeason=function(p){
+   season.apply(this,arguments);
+   if(sezId()==='2026-12')p.classList.add('district-winter');else p.classList.remove('district-winter');
+ };
+ const load=migrate;
+ migrate=function(){const result=load.apply(this,arguments);giveTree();return result;};
+ const create=initState;
+ initState=function(){const result=create.apply(this,arguments);giveTree();save();return result;};
+})();
+
+/* ---------- BC2: меньше шума, без удаления механик ---------- */
+function bc2FoldPanel(parent, nodes, title, hint){
+  if(!parent || !nodes || !nodes.length) return;
+  const first = nodes[0];
+  const details = document.createElement('details');
+  details.className = 'bc2-fold';
+  details.style.cssText = 'margin:8px 0;border:1px solid var(--line,rgba(80,60,40,.22));border-radius:10px;background:rgba(120,90,60,.045);overflow:hidden';
+  const summary = document.createElement('summary');
+  summary.style.cssText = 'cursor:pointer;padding:12px 14px;font-weight:700;color:var(--ink,#30251d);display:flex;align-items:center;gap:8px';
+  summary.textContent = title;
+  if(hint){
+    const small = document.createElement('span');
+    small.style.cssText = 'margin-left:auto;font-size:11px;font-weight:500;opacity:.65;text-align:right';
+    small.textContent = hint;
+    summary.appendChild(small);
+  }
+  const body = document.createElement('div');
+  body.style.cssText = 'padding:0 8px 8px';
+  details.append(summary, body);
+  first.before(details);
+  nodes.forEach(node=>body.appendChild(node));
+}
+const _bc2RenderTeamCompact = renderTeam;
+renderTeam = function(p, id){
+  _bc2RenderTeamCompact.apply(this, arguments);
+  try{
+    const kids = [...p.children];
+    const schedule = kids.filter(node=>{
+      const t = node.querySelector && node.querySelector('.t');
+      const v = t ? t.textContent.trim() : '';
+      return node.classList.contains('card') && (v==='Кто выходит на неделе' || v==='График');
+    });
+    bc2FoldPanel(p, schedule, 'График и покрытие смен', 'необязательно каждый день');
+    const fresh = [...p.children];
+    const at = fresh.findIndex(node=>node.classList.contains('h') && node.textContent.trim().startsWith('Кандидаты'));
+    if(at>=0) bc2FoldPanel(p, fresh.slice(at), 'Кандидаты на работу', S.cands.length ? S.cands.length+' кандидатов' : 'пока пусто');
+  }catch(e){ console.warn('BC2 compact team',e); }
+};
+const _bc2RenderStockCompact = renderStock;
+renderStock = function(p, id){
+  _bc2RenderStockCompact.apply(this, arguments);
+  try{
+    const kids = [...p.children];
+    const at = kids.findIndex(node=>{
+      const t = node.querySelector && node.querySelector('.t');
+      return t && t.textContent.trim()==='Службы';
+    });
+    if(at>=0){
+      const low = lowStock().length;
+      const pending = (S.orders||[]).length;
+      const hint = low ? 'заканчивается: '+low : pending ? 'в пути: '+pending : 'всё спокойно';
+      const secondary=kids.slice(at).filter(n=>{const t=n.querySelector?.('.t');return t&&['Службы','Поставщик'].includes(t.textContent.trim());}); if(secondary.length)bc2FoldPanel(p,secondary,'Службы и поставщики',hint);
+    }
+  }catch(e){ console.warn('BC2 compact stock',e); }
+};
+const _bc2RenderFinCompact = renderFin;
+renderFin = function(p){
+  _bc2RenderFinCompact.apply(this, arguments);
+  try{
+    const detail = [...p.children].find(node=>node.classList && node.classList.contains('fin-detail'));
+    if(detail) bc2FoldPanel(p, [detail], 'Подробные списания', 'откроешь, когда понадобится');
+  }catch(e){ console.warn('BC2 compact finance',e); }
+};
+const _bc2RenderTasksCompact = renderTasks;
+renderTasks = function(p){
+  _bc2RenderTasksCompact.apply(this, arguments);
+  try{
+    const kids = [...p.children];
+    const at = kids.findIndex(node=>{
+      const t = node.querySelector && node.querySelector('.t');
+      return t && t.textContent.trim().startsWith('Планёрка: фокус на день');
+    });
+    const end = kids.findIndex((node,i)=>i>at && node.classList.contains('h') && node.textContent.trim()==='События');
+    if(at>=0 && end>at){
+      const pending = (S.tasks||[]).filter(t=>!t.done&&!t.failed).length;
+      bc2FoldPanel(p, kids.slice(at,end), 'План дня и дополнительные задания', pending ? pending+' активных заданий' : 'заданий нет');
+    }
+  }catch(e){ console.warn('BC2 compact tasks',e); }
+};
+
+
+/* The district contract calendar keeps its existing save shape and season rewards. */
+(function(){
+const $day=()=>Math.floor((Date.now()+10800000)/86400000);
+function node(tag,cls,txt){let e=document.createElement(tag);e.className=cls||'';if(txt!=null)e.textContent=txt;return e}
+function key(p,t,cb,cls=''){let e=node('button','yearBtn '+cls,t);e.type='button';e.onclick=()=>{if(!e.isConnected)return;sfx('tap');cb()};p.append(e);return e}
+function paper(k,t,desc){let e=node('section','yearPaper');e.append(node('small','',k),node('h3','',t));if(desc)e.append(node('p','',desc));return e}
+function group(p){const e=node('div','yrRow');p.append(e);return e}
+function refresh(){save();structDirty=true;renderSheet();renderHud()}
+function jump(t){openSheet('hall',t);$('#panel').scrollTop=0}
+function fold(p,label){let d=node('details','yrFold');d.append(node('summary','',label));p.append(d);return d}
+const quarters=['Открытие','Соседи','Обеденный час','Сарафанное радио','Летняя веранда','Час пик','Постоянные гости','Своя обжарка','Второй поток','Корпоративы','Кофейный клуб','Вся улица','Годовщина'];
+const briefs=[
+ ['Быстрая выдача','Очередь тянется до двери. Сколько бы ни торопили, держи темп.'],
+ ['Без крошек','Утренний стол занят весь день. Засчитываем продажи только в чистом зале.'],
+ ['Терпение','Серия выдач подряд. Недовольный гость сбрасывает сегодняшнюю серию.'],
+ ['Работа в паре','На выдаче нужны двое. Засчитываем заказы, когда в главном зале работают два сотрудника.']
+];
+function year(){let t=$day(),y=S.bcYear||(S.bcYear={start:t,n:0,marks:0,score:0,day:t,won:0});if(y.day<t){y.day=t;y.score=0}return y}
+function mission(y){let q=Math.floor(y.n/4),k=y.n%4;return {k,q,target:[5+q,4+q,3+Math.floor(q/2),5+q][k],limit:y.start+y.n*7}}
+function checkYear(g,b){
+ const y=year();if(y.n>=52||y.stamp===y.day)return;
+ const {k,target,limit}=mission(y);if(y.day<limit)return;
+ if(k===2&&S.c.angry>b)y.score=0;
+ else if(S.c.guests>g&&(k!==1||dirtLevel('main')<.35)&&(k!==3||workingStaff('main').filter(s=>!s.isYou&&!s.distract).length>=2))y.score+=S.c.guests-g;
+ if(y.score>=target){y.stamp=y.day;y.marks++;y.score=0;
+ if(y.marks>=3){y.n++;y.marks=0;szAdd(55,'district');if(y.n%4===0)badgeAdd('yr'+y.n,quarters[y.n/4-1],'Четыре контракта кофейни');toast('Контракт закрыт · +55 очков сезона')}
+ else toast('Печать за смену · '+y.marks+' из 3');save();structDirty=true}
+}
+const frameBefore=frame;
+frame=function(now){
+ const before=S, guests=before?.c?.guests, angry=before?.c?.angry;
+ const result=frameBefore.apply(this,arguments);
+ if(S&&S===before&&!document.hidden&&!HOOK.quiet&&S.isOpen&&S.closedUntil<=absNow()&&
+   (S.c.guests!==guests||S.c.angry!==angry)){
+   checkYear(guests,angry);
+   const score=$('#yearScore');if(score)score.textContent=scoreText(year());
+ }
+ return result;
+};
+function scoreText(y){const z=mission(y);return y.n===52?'Все контракты выполнены':y.day<z.limit?'До следующего контракта · '+(z.limit-y.day)+' дн.':y.stamp===y.day?'Печать получена. Следующая смена завтра.':'Сегодня · '+y.score+' / '+z.target+' заказов'}
+function yearly(){
+ let y=year(),z=mission(y),done=y.n===52;
+ let p=paper('ПЕРВЫЙ ГОД   /   '+y.n+' ИЗ 52',done?'Своя кофейня':quarters[z.q]+' · '+briefs[z.k][0],done?'Годовой знак откроется после полного года работы.':briefs[z.k][1]);
+ let bar=node('div','yrTrack');for(let i=0;i<13;i++){let b=node('i');b.style.setProperty('--level',Math.max(0,Math.min(4,y.n-i*4))*25+'%');bar.append(b)}p.append(bar);
+ let mark=node('b','yrScore',scoreText(y));mark.id='yearScore';p.append(mark);
+ if(!done)p.append(node('p','', 'Печати за разные дни · '+y.marks+' / 3. За контракт +55 очков сезона.'));
+ else if(!y.won&&y.day>=y.start+365)key(p,'Забрать знак «Год за стойкой»',()=>{if(y.won)return;y.won=1;badgeAdd('yr365','Год за стойкой','52 контракта и год работы');szAdd(250,'district');refresh()});
+ else p.append(node('p','',y.won?'Знак «Год за стойкой» в коллекции.':'Осталось дней до годовщины · '+(y.start+365-y.day)));
+ if(!done)decision(p,y,z);fold(p,'Правила и награды').append(node('p','','Каждые семь реальных дней открывается следующий контракт. Выполняй их по очереди в открытой игре. Пропуски не сжигают печати. Новый день в полночь по Москве. Каждые четыре контракта дают значок. За 52 контракта и полный год — знак и 250 очков сезона.'));
+ return p
+}
+const chapters=[
+ ['Вера принесла два стула и чайник. Команда спорит, отдать ли стулья на короткие перерывы или оставить у стойки.','Оставить стулья команде','Оставить стулья гостям'],
+ ['Соседи просят забрать огромный фикус. Он пережил три ремонта подъезда.','Поставить за стойкой','Отдать стол у окна'],
+ ['Столовая закрылась. Половина района хочет пообедать между двенадцатью и двенадцатью пятнадцать.','Оставить обед для своих','Принять весь отдел'],
+ ['Фотограф готов снять кофейню бесплатно. За один день до съёмки увольняется модель.','Снять портреты команды','Позвать завсегдатаев'],
+ ['На веранде течёт крыша. Денег хватит на один тент.','Накрыть выдачу','Укрыть гостей'],
+ ['Начался ливень. У двери мокрые курьеры и один очень сухой начальник.','Освободить проход для смены','Пустить всех греться'],
+ ['Старый гость подарил коробку винила. Сверху пластинка с надписью «Сторона Б лучше».','Отдать пульт бариста','Устроить вечер заявок'],
+ ['Обжарщик предлагает назвать лот в честь того, кто спас первую партию. У каждого своя версия.','Назвать в честь смены','Устроить дегустацию'],
+ ['У стойки освободилось место. Команда спорит, нужна ли там полка для заготовок или свободный проход для выдачи.','Поставить полку для заготовок','Освободить проход для выдачи'],
+ ['Заказ на корпоратив разросся до двух этажей. Отдел кадров потерял список гостей.','Разделить выдачу по сменам','Принять всех разом'],
+ ['Первое заседание клуба. Единственная тема — зачем кому-то вообще созывать кофейный клуб.','Разобрать рецепты с командой','Устроить открытый стол'],
+ ['На улице поменяли названия остановок. Люди заходят спросить дорогу и остаются на кофе.','Разгрузить кассу','Позвать пассажиров'],
+ ['Сева нашёл первый чек и пригласил всех, кто тогда был в зале. Пришли даже те, кто ушёл из очереди.','Закрыться на час для своих','Отпраздновать всем районом']
+];
+function decision(p,y,z){
+ const a=chapters[z.q];if(!a)return;
+ const chosen=y.route?.[z.q];p.append(node('p','',a[0]));
+ if(chosen){p.append(node('b','',a[chosen]+' · '+(chosen===1?'команда быстрее на 5%':'гостей больше на 12%')));return}
+ const d=fold(p,'Решение на четыре контракта');d.append(node('p','','До конца главы первый вариант ускоряет команду на 5%, второй увеличивает поток на 12%. Выбор сохраняется. Можно играть без бонуса.'));
+ const r=group(d);for(let n of [1,2])key(r,a[n],()=>{if(Math.floor(year().n/4)!==z.q||y.route?.[z.q])return;(y.route||(y.route={}))[z.q]=n;refresh()},n===2?'sun':'')
+}
+function branch(){let y=S?.bcYear;return y?.route?.[Math.floor(y.n/4)]}
+
+ const speed=staffSpeed;
+ staffSpeed=function(s){
+   return speed.apply(this,arguments)*(branch()===1?1.05:1);
+ };
+ const multiplier=modMul;
+ modMul=function(k){
+   return multiplier.apply(this,arguments)*(k==='traffic'&&branch()===2?1.12:1);
+ };
+const locals=[
+ ['Лиза, медсестра','У меня ночная через двадцать минут. Если долго, честно скажите, я возьму чай.','Я после смены. Сегодня уже не спешу.','Чай с собой','tea','В тот раз успела к пересменке. Теперь со мной вся процедурная.','В прошлый раз пришлось бежать. Сегодня сразу скажите, успею?'],
+ ['Игорь, сосед сверху','В шесть утра что-то грохочет. Я думал, ремонт. Это вы лёд делаете?','Принёс запись с телефона. Послушаем вместе?','Угостить эспрессо','espresso','Разобрались с шумом. Это у меня дома кот открывал шкаф.','В чате дома уже обсуждают вашу кофейню. Лучше бы там обсуждали голубей.'],
+ ['Ася, иллюстратор','Сижу здесь два часа. Я ещё что-то должна взять? Не хочу мешать.','Рисую сегодня вашу стойку. Бариста весь в движении, только затылок успеваю.','Принести капучино','cappuccino','Принесла тот рисунок. Смотрите, даже ценник криво висит как в жизни.','Я только с собой, помню, как мы в прошлый раз про стол спорили.'],
+ ['Рома, молодой отец','Мелкий наконец уснул. А вы громко имя заказа кричите?','Сегодня без коляски. Странно, что обе руки свободные.','Предложить чай','tea','Жена передаёт спасибо за те десять минут тишины.','Сегодня за кофе один. В прошлый раз потом час по району катались.'],
+ ['Галя из соседней пекарни','Наша машина умерла на первом заказе. Можно я к вам людей направлю?','Мастер сказал, что надо было просто воду включить. Счёт, правда, выставил.','Сварить пробный кофе','americano','К вам мои уже ходят, даже когда наша машина работает.','Мои теперь спрашивают, можно ли к вам вообще заходить.'],
+ ['Саша, ночной монтажёр','Скинул клиенту черновик. Клиент пишет «почти идеально». Это ещё четыре часа работы.','Пришла правка «сделать снег потеплее». У вас есть идеи?','Эспрессо за счёт бара','espresso','Оставил в титрах название вашей кофейни. Вы там сразу после мамы.','Сегодня посижу в другом месте. Здесь как-то неловко теперь.']
+];
+function neighbors(){return S.bcNeighbors||(S.bcNeighbors={})}
+window.bcDistrictLocal=function(g,box,btn,finish){
+ const i=+g.ask.slice(5),data=locals[i],old=neighbors()[i]||{visits:0,rapport:0};if(!data)return;
+ const [n,q,next,t,k,good,bad]=data,drink=MENU.find(x=>x.id===k),roomId=S.active;
+ const line=old.visits===0?q:old.last==='leave'?bad:old.last==='gift'?good:old.visits%2?next:q;
+ const busy=rt(roomId).queue.length>=4,dirty=dirtLevel(roomId)>.45,wait=g.wait>24;
+ box.append(node('small','yrCap',old.visits?'Знакомый гость · визит '+(old.visits+1):'У стойки'),node('h2','',n),node('p','yrQuote','«'+line+'»'));
+ const context=dirty?'На столе осталась посуда.':wait?'Уже долго ждёт заказ.':busy?'За спиной растёт очередь.':S.weather==='rain'?'Стряхивает с куртки дождь.':'Можно спокойно поговорить.';
+ box.append(node('p','',context));
+ function act(type){
+ if(modals[0]?.g!==g)return;if(!g.ask||g.state==='leave'){closeModal();return}
+ if(type==='gift'){if(!available(roomId).includes(drink)){toast('Напиток сейчас недоступен');return}takeStock(drink.need)}
+ const points=type==='leave'?-2:type==='gift'?2:1;
+ neighbors()[i]={visits:old.visits+1,last:type,rapport:clamp(old.rapport+points,-4,6),day:S.day};
+ if(type==='talk'){g.wait=Math.max(0,g.wait-15);g.patience=(g.patience||55)+12}
+ if(old.visits>=2&&Math.abs(old.rapport)>=2&&chance(.18)&&bc2ReviewSlot()){S.reviews=S.reviews||[];S.reviews.unshift({id:S.uid++,day:S.day,stars:type==='leave'?2:5,author:n,text:type==='leave'?bad:good,reply:null});S.reviews=S.reviews.slice(0,25)}
+ if(type==='gift'&&old.rapport>=2)income(120,'events','Чаевые постоянного гостя');
+ repAdd(points*.002);finish(type==='leave',type==='gift'?'Спасибо, запомню.':type==='leave'?'Ладно. Понял'+(i===0||i===2||i===4?'а':'')+'.':dirty?'Спасибо. Подожду у окна.':busy||wait?'Спасибо, что сразу сказали.':'Вот за это к вам и хожу.');
+ save()
+ }
+ box.append(btn(dirty?'Извиниться и предложить другой стол':busy||wait?'Честно назвать время ожидания':['Предложить быстрый заказ','Уточнить время шума','Разрешить остаться','Договориться о тихой выдаче','Принять соседей','Предложить стол у розетки'][i],()=>act('talk')));
+ if(drink&&available(roomId).includes(drink))box.append(btn(t+' · со склада',()=>act('gift'),'ghost'));
+ box.append(btn('Попросить уйти',()=>act('leave'),'ghost'),btn('Позже',closeModal,'ghost'))
+};
+function guestBook(){
+ const h=neighbors(),keys=Object.keys(h);if(!keys.length)return null;
+ const e=node('section','yrPeople'),d=fold(e,'Соседи · '+keys.length+' из '+locals.length);
+ for(const k of keys){const a=h[k];if(!locals[k])continue;d.append(node('b','',locals[k][0]),node('p','',a.visits+' виз. · '+(a.rapport>2?'доверяет':a.rapport<0?'обижен':'знакомый')+' · '+({gift:'угостили',leave:'попросили уйти',talk:'поговорили'}[a.last])))}
+ return e
+}
+
+
+ const guestPanel=renderGuests;
+ renderGuests=function(p){
+   guestPanel.apply(this,arguments);const book=guestBook();if(book)p.append(book);
+ };
+ const owner=renderOwner;
+ renderOwner=function(p){owner.apply(this,arguments);p.append(yearly());};
+ const create=newState;
+ newState=function(name,city,carry){
+   const previous=S?.bcYear;
+   const next=create.apply(this,arguments);
+   if(carry&&previous)next.bcYear=JSON.parse(JSON.stringify(previous));
+   return next;
+ };
+})();
+
+/* Navigate with the live panels and the original shop entry point. */
+(function(){
+ const links={
+   manage:[['Склад','stock'],['Меню','menu'],['Оснащение','up'],['Финансы','money']],
+   district:[['Дела','tasks'],['Гости','guests'],['Район','district'],['Карьера','owner']]
+ };
+ function openDestination(tab){if(tab==='up')openSheet('up');else openSheet('hall',tab);}
+ const render=renderGame;
+ renderGame=function(){
+   const result=render.apply(this,arguments),dock=$('#app .dock'),top=$('#app .top');
+   if(!dock||!top)return result;
+   const settings=dock.querySelector('[data-s="set"]');
+   if(settings){
+     settings.remove();
+     const gear=el('<button class="district-gear" type="button" aria-label="Настройки">'+ICONS.set+'</button>');
+     gear.onclick=()=>openSheet('set');top.append(gear);
+   }
+   const manage=dock.querySelector('[data-s="up"]');
+   if(manage){
+     manage.querySelector('span').textContent='Управление';
+     manage.onclick=()=>openDestination('stock');
+   }
+   const district=el('<button class="dockb" data-s="district" type="button">'+ICONS.hall+'<span>Район</span></button>');
+   district.onclick=()=>openDestination('tasks');
+   dock.insertBefore(district,dock.querySelector('[data-s="shop"]'));
+   return result;
+ };
+ const renderPanelBefore=renderSheet;
+ renderSheet=function(){
+   const result=renderPanelBefore.apply(this,arguments);
+   const p=$('#panel'),head=$('.sheethead');if(!p||!head||!sheet)return result;
+   if(!head.querySelector('.district-sheet-close')&&!head.querySelector('[aria-label="Закрыть"]')){
+     const close=el('<button class="district-sheet-close" type="button" aria-label="Закрыть панель">×</button>');
+     close.onclick=()=>openSheet(null);head.append(close);
+   }
+   const group=sheet==='up'||sheet==='hall'&&links.manage.some(([,tab])=>tab===hallTab)?'manage':
+     sheet==='hall'&&links.district.some(([,tab])=>tab===hallTab)?'district':null;
+   if(group){
+     const bar=el('<nav class="district-section-links" aria-label="'+(group==='manage'?'Управление':'Район')+'"></nav>');
+     for(const [label,tab] of links[group]){
+       const button=el('<button class="btn ghost" type="button">'+label+'</button>');
+       button.setAttribute('aria-pressed',String((sheet==='up'?'up':hallTab)===tab));
+       button.onclick=()=>openDestination(tab);bar.append(button);
+     }
+     p.prepend(bar);
+   }
+   return result;
+ };
 })();
 
 // Resolve storage before exposing a new-cafe form. Existing saves pass through the legal gate in place.

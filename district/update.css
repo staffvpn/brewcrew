@@ -1,0 +1,43 @@
+html body #hud2 .h2chips { display: none; }
+html body #hud2 .h2row { padding-inline-end: 48px; }
+html body #hud2 .h2name { min-width: 0; }
+html body #hud2 .h2name b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html body #app.game > header.top { position: relative; }
+html body .district-gear, html body .district-sheet-close {
+  position: absolute; inset: 3px 4px auto auto; z-index: 3;
+  width: 44px; height: 44px; padding: 0;
+  display: grid; place-items: center;
+  background: transparent; color: inherit; border: 0; border-radius: 6px;
+}
+.district-gear svg { width: 20px; height: 20px; }
+html body .sheethead { position: relative; }
+html body .sheethead .sheettitle { padding-inline-end: 45px; }
+html body .dock .dockb span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+html body .district-section-links { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+html body .district-section-links button { min-height: 44px; }
+html body #scene canvas { image-rendering: pixelated; }
+html body .sheet #panel .d, html body .modal p { overflow-wrap: anywhere; }
+html body #app.game > header.top {
+  border-block-end: 2px solid #986339;
+  background: linear-gradient(100deg,#123d38,#153932 55%,#12372f);
+  color: #ffefd2;
+}
+html body #hud2 .h2name b { color: #ffefd2; }
+html body #hud2 .h2name s { color: #cae3d3; }
+html body #hud2 .h2money { color: #ffcf80; }
+html body #scene #cv { filter: brightness(1.12) saturate(1.05); }
+html body #panel.district-winter > .sz-head {
+  color: #fff4db; border-color: #ba995f;
+  background-color: #193846;
+  background-image: radial-gradient(circle,#fff6 1px,transparent 2px),radial-gradient(circle,#fff3 1px,transparent 2px);
+  background-size: 37px 39px,53px 47px;
+}
+html body #panel.district-winter .sz-head :is(.t,.d,.mood,.eyebrow) { color: #fff4db; }
+html body #panel.district-winter .sz-row { min-height: 46px; }
+html body #panel.district-winter .sz-cell { min-width: 0; }
+html body #panel.district-winter .sz-cell button { white-space: normal; }
+html body .yearPaper { padding: 12px; margin: 8px 0; border: 1px solid var(--line); background: var(--card); border-radius: 12px; }
+html body .yearPaper .yrRow { display: flex; flex-wrap: wrap; gap: 6px; }
+html body .yearPaper .yearBtn { min-height: 44px; padding: 6px 10px; }
+html body .yearPaper .yrTrack { display: grid; grid-template-columns: repeat(13,1fr); gap: 2px; margin: 8px 0; }
+html body .yearPaper .yrTrack i { height: 7px; background: linear-gradient(90deg,var(--good) var(--level),var(--line) var(--level)); }
