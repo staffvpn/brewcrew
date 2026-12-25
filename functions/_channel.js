@@ -70,7 +70,7 @@ export async function post(env, origin, img, html, src = 'channel') {
 // One entry per player-facing release. Keep the key stable across retries.
 const RELEASE_POSTS = [
   {
-    key: 'release_a6ad0cecf87a',
+    key: 'release_a6ad0cecf87a_repost', // Original message 141 was deleted by the channel owner.
     image: 'shift-a6ad0ce.png',
     caption: `<b>Стаканов на три свадьбы. Молока на один капучино.</b>
 
@@ -89,22 +89,7 @@ const RELEASE_POSTS = [
 async function releaseTick(env, origin) {
   if (origin !== 'https://brewcrew.pages.dev') return false;
   for (const entry of RELEASE_POSTS) {
-    const existing = await posted(env, entry.key);
-    if (existing) {
-      if (entry.key === 'release_a6ad0cecf87a' && existing.msg_id === 141 && existing.info === 'https://t.me/brewcrewcafe/141') {
-        const row = await env.DB.prepare('SELECT caption FROM posts WHERE key=?1').bind(entry.key).first();
-        if (row?.caption?.includes(String.fromCharCode(92)+'n')) {
-          const edit = await tgApi(env, 'editMessageCaption', {
-            chat_id: env.CHANNEL_ID, message_id: existing.msg_id, caption: entry.caption, parse_mode: 'HTML'
-          });
-          if (edit?.ok || edit?.description?.includes('message is not modified')) {
-            await env.DB.prepare('UPDATE posts SET caption=?1 WHERE key=?2 AND msg_id=?3').bind(entry.caption, entry.key, existing.msg_id).run();
-          }
-          return true;
-        }
-      }
-      continue;
-    }
+    if (await posted(env, entry.key)) continue;
     if (entry.caption.includes(String.fromCharCode(92)+'n')) continue;
     const claim = await env.DB.prepare("INSERT OR IGNORE INTO posts (key, at, ok, info) VALUES (?1, ?2, 0, 'sending')").bind(entry.key, Date.now()).run();
     if (claim.meta?.changes !== 1) return false;
