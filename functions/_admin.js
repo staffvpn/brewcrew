@@ -1,3 +1,4 @@
+import {goalInfo} from './_goal.js';
 import {adminPanel,adminPanelPage,adminIconsView} from './_admin-ui.js';
 import {ASSET_GROUPS,ADMIN_ASSETS,adminSnapshot,assetEntries,validateAssetAction,applyAssetAction,restrictions} from './_admin-assets.js';
 import {cafeNameExpr,cafeNameQuery} from './_cafe-public.js';
@@ -6,7 +7,7 @@ import {cafeNameExpr,cafeNameQuery} from './_cafe-public.js';
 // и применяются игрой при следующем выходе на связь.
 import { ADMINS, tgApi, mskDay, SHOP, bindReferrer, sezId, sezBounds, SEZ_NAMES } from './_lib.js';
 import { getMaint, setMaint, MAINT_TEXT } from './_maint.js';
-import { post as channelPost, tourWeek } from './_channel.js';
+import { post as channelPost } from './_channel.js';
 import { promoCallback, promoInput, promoPostText } from './_promo.js';
 import { GUIDE } from './_guide.js';
 import { statsText } from './_stats.js';
@@ -49,9 +50,9 @@ async function findPlayers(env, q) {
 const playerBtn = p => B(`${(p.first_name || '?').slice(0, 16)} · «${(p.cafe || '?').slice(0, 16)}» · ур. ${p.level} · ${short(p.last_seen)}${p.banned ? ' · бан' : ''}`, 'p:u:' + p.tg_id);
 
 /* ---------- состояние ожидания ввода ---------- */
-async function getState(env, id) { return await env.DB.prepare('SELECT * FROM admin_state WHERE tg_id = ?1').bind(id).first(); }
-async function setState(env, id, mode, data, chat, msg) { await env.DB.prepare('INSERT OR REPLACE INTO admin_state (tg_id, mode, data, chat, msg_id, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)').bind(id, mode, data ? JSON.stringify(data) : null, chat, msg, Date.now()).run(); }
-async function clearState(env, id) { await env.DB.prepare('UPDATE admin_state SET mode = NULL, data = NULL WHERE tg_id = ?1').bind(id).run(); }
+async function getState(env, id) { if(env.control)return env.control.state; return await env.DB.prepare('SELECT * FROM admin_state WHERE tg_id = ?1').bind(id).first(); }
+async function setState(env, id, mode, data, chat, msg) { if(env.control){env.control.state={mode,data:data?JSON.stringify(data):null,chat,msg_id:msg,at:Date.now()};return;} await env.DB.prepare('INSERT OR REPLACE INTO admin_state (tg_id, mode, data, chat, msg_id, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)').bind(id, mode, data ? JSON.stringify(data) : null, chat, msg, Date.now()).run(); }
+async function clearState(env, id) { if(env.control){env.control.state=null;return;} await env.DB.prepare('UPDATE admin_state SET mode = NULL, data = NULL WHERE tg_id = ?1').bind(id).run(); }
 const ask = (title, hint, back) => ({ text: `<b>${title}</b>\n\n${hint}\n\n<i>Жду сообщение. Можно нажать «Отмена».</i>`, kb: [[B('Отмена', back || 'p:home')]] });
 
 /* ---------- экраны ---------- */
@@ -72,19 +73,20 @@ async function vHome(env) {
     '<b>Поступления в Stars</b>',
     `⭐ Сегодня: <b>${fmt(pay.t)}</b> · 7 дней: <b>${fmt(pay.w)}</b> · всего: <b>${fmt(pay.a)}</b>`,
   ];
-  return {banner:'admin/home.png',text:lines.join('\n'),kb:[
+  return {metrics:{online:online.n,today:actT.n,newPlayers:newT.n,total:total.n,stars:pay.t,week:pay.w,allStars:pay.a},banner:'admin/home.png',text:lines.join('\n'),kb:[
     [B('Найти игрока','p:find'),B('Все игроки','p:pl:last:0')],
     [B('Сообщения','p:messages'),B('Отчёты','p:reports')],
     [B('Настройки','p:ops'),B('Обновить','p:home')],
-    [{text:'Открыть тестовую игру',web_app:{url:'https://staging.brewcrew.pages.dev/'}}],
+    [B('Цель района','p:goal')],
   ]};
 }
 function vReports(){
   return {text:'<b>Отчёты</b>\n\nИгроки, сезон, покупки и поставки.',kb:[
+    [B('Возвраты игроков','p:retention')],
     [B('Статистика игры','p:stats:7'),B('Сейчас в игре','p:pl:on:0')],
     [B('Сезон и пропуск','p:sz'),B('Покупки','p:buy')],
     [B('Поставки','p:supstats'),B('Рефералы','p:refs')],
-    [B('Турнир района','p:tour')],HOME,
+    HOME,
   ]};
 }
 function vMessages(){
@@ -249,12 +251,7 @@ async function vPost(env, key) {
   if (!p) return { text: 'Пост не найден.', kb: [[B('‹ Канал', 'p:ch'), ...HOME]] };
   return { text: `<b>Пост от ${when(p.at)}</b>\n\n${p.caption || '(без текста)'}`, kb: [[B('Изменить текст', 'p:pe:' + key.slice(0, 50)), B('Удалить', 'p:pd:' + key.slice(0, 50))], [B('‹ Канал', 'p:ch'), ...HOME]] };
 }
-async function vTour(env) {
-  const w = tourWeek(), prev = tourWeek(Date.now() - 7 * 86400000);
-  const cur = (await env.DB.prepare('SELECT * FROM tour WHERE week = ?1 ORDER BY profit DESC LIMIT 10').bind(w).all()).results || [];
-  const pr = (await env.DB.prepare('SELECT * FROM tour WHERE week = ?1 ORDER BY profit DESC LIMIT 3').bind(prev).all()).results || [];
-  return { text: [`<b>Турнир района · неделя с ${w}</b>`, '', ...(cur.length ? cur.map((t, i) => `${i + 1}. «${esc(t.cafe || '?')}» — ${esc(t.first_name || '')}, ${fmt(t.profit)} ₽`) : ['Пока пусто.']), '', '<b>Прошлая неделя</b>', ...(pr.length ? pr.map((t, i) => `${i + 1}. «${esc(t.cafe || '?')}» — ${fmt(t.profit)} ₽`) : ['Пусто.'])].join('\n'), kb: [[B('Обновить', 'p:tour'), ...HOME]] };
-}
+
 const SUPPLIER_STATE = `WITH saves AS (
   SELECT at, CASE WHEN json_valid(val) THEN val ELSE '{}' END AS doc
   FROM cache WHERE key GLOB 'full_save_*_current'
@@ -364,7 +361,15 @@ export async function adminCommand(env, chat, from, text, origin) {
   const c = text.split(/\s+/)[0].toLowerCase().replace(/@\w+$/, '');
   if (c !== '/admin') return false;
   if (!ADMINS.includes(from)) { await tgApi(env, 'sendMessage', { chat_id: chat, text: 'Эта команда только для администраторов.' }); return true; }
+  if(chat!==from)return true;
   await clearState(env, from);
+  if(!/^\/admin(?:@\w+)?\s+menu$/i.test(text.trim())){
+    const launch=await tgApi(env,'sendMessage',{chat_id:chat,text:'BREW CREW · Управление',reply_markup:{inline_keyboard:[
+      [{text:'Открыть панель',web_app:{url:origin+'/control'}}],
+      [B('Меню в чате','p:home')]
+    ]}});
+    if(launch?.ok)return true;
+  }
   const v = await vHome(env);
   const r = await adminPanel(env,'sendMessage',{chat_id:chat},v,from);
   if (r && r.ok) await setState(env, from, null, null, chat, r.result.message_id);
@@ -377,7 +382,7 @@ export async function adminInput(env, chat, from, msgId, text) {
   const st = await getState(env, from);
   if (!st || !st.mode) return false;
   const data = st.data ? JSON.parse(st.data) : {};
-  const show = async v => { await tgApi(env, 'deleteMessage', { chat_id: chat, message_id: msgId }); if (st.msg_id) { const r = await adminPanel(env,'editMessageText',{chat_id:st.chat,message_id:st.msg_id,screen:st.mode},v,from); if (r && r.ok) return; } const r2 = await adminPanel(env,'sendMessage',{chat_id:chat},v,from); if (r2 && r2.ok) await env.DB.prepare('UPDATE admin_state SET msg_id=?1 WHERE tg_id=?2 AND chat=?3 AND msg_id=?4').bind(r2.result.message_id,from,st.chat,st.msg_id).run(); };
+  const show = async v => { if(env.control){env.control.view=v;return;} await tgApi(env, 'deleteMessage', { chat_id: chat, message_id: msgId }); if (st.msg_id) { const r = await adminPanel(env,'editMessageText',{chat_id:st.chat,message_id:st.msg_id,screen:st.mode},v,from); if (r && r.ok) return; } const r2 = await adminPanel(env,'sendMessage',{chat_id:chat},v,from); if (r2 && r2.ok) await env.DB.prepare('UPDATE admin_state SET msg_id=?1 WHERE tg_id=?2 AND chat=?3 AND msg_id=?4').bind(r2.result.message_id,from,st.chat,st.msg_id).run(); };
   const done = async v => { await clearState(env, from); await show(v); };
   const m = st.mode;
   if(m==='pin_title'){const t=String(text).trim();if(t.length<2||t.length>40){await show(ask('Закреплённый значок','Нужно от 2 до 40 символов.','p:agroup:'+data.id+':badges:0'));return true;}await setState(env,from,'pin_dur',{id:data.id,title:t},st.chat,st.msg_id);await show({text:'<b>Закрепить «'+esc(t)+'»</b>\n\nНа какой срок?',kb:[[B('1 день','p:pind:'+data.id+':1'),B('3 дня','p:pind:'+data.id+':3'),B('7 дней','p:pind:'+data.id+':7')],[B('30 дней','p:pind:'+data.id+':30'),B('Навсегда','p:pind:'+data.id+':0')],[B('Отмена','p:agroup:'+data.id+':badges:0')]]});return true;}
@@ -439,11 +444,11 @@ export async function adminInput(env, chat, from, msgId, text) {
 /* ---------- кнопки панели ---------- */
 export async function adminCallback(env, cq) {
   const from = cq.from.id;
-  const answer = (text, alert) => tgApi(env, 'answerCallbackQuery', { callback_query_id: cq.id, text: text || '', show_alert: !!alert });
+  const answer = (text, alert) => env.control ? (env.control.notice=text||'') : tgApi(env, 'answerCallbackQuery', { callback_query_id: cq.id, text: text || '', show_alert: !!alert });
   if (!ADMINS.includes(from)) { await answer('Только для администраторов'); return; }
   const chat = cq.message.chat.id, mid = cq.message.message_id;
   const parts = String(cq.data || '').split(':'); const act = parts[1];
-  const edit = v => adminPanel(env,'editMessageText',{chat_id:chat,message_id:mid,screen:act},v,from);
+  const edit = v => env.control ? (env.control.view=v) : adminPanel(env,'editMessageText',{chat_id:chat,message_id:mid,screen:act},v,from);
   const wait = async (mode, data, v) => { await setState(env, from, mode, data, chat, mid); await edit(v); await answer(''); };
   if (parts[0] !== 'p') { await answer('Старая кнопка. Открой /admin'); return; }
   if(act==='pg'){const ok=await adminPanelPage(env,cq);return answer(ok?'':'Страница устарела. Открой раздел заново.');}
@@ -470,7 +475,7 @@ export async function adminCallback(env, cq) {
   }
   if (act === 'lg') { const dr = await env.DB.prepare('SELECT val FROM cache WHERE key = ?1').bind('legdraft_' + from).first(); const d = dr ? JSON.parse(dr.val) : null; if (!d) { await edit(await vHome(env)); return answer('Черновик потерян'); } const leg = parts[2] === 'r' ? null : MONEY_LEGS[Number(parts[2])] || null; await addOp(env, d.id, 'give', d.amount, leg, from); await edit(await vCard(env, d.id, `Начислено: ${fmt(d.amount)} ₽ · ${leg || 'случайная легенда'}`)); return answer('Готово'); }
   if (act === 'lgc') return wait('leg', null, ask('Своя легенда', 'Пришли, как это будет выглядеть в отчёте игрока. Например: «Отправили шейхи».', 'p:home'));
-  if(act==='ops'){await edit({banner:'admin/home.png',text:'<b>Настройки</b>\n\nКанал, акции и обслуживание игры.',kb:[[B('Канал','p:ch'),B('Промокоды','p:prl')],[B('Техработы','p:mt'),B('Что нового','p:gd')],[B('Иконки админки','p:icons')],HOME]});return answer('');}
+  if(act==='ops'){await edit({banner:'admin/home.png',text:'<b>Настройки</b>\n\nКанал, акции и обслуживание игры.',kb:[[B('Канал','p:ch'),B('Промокоды','p:prl')],[B('Техработы','p:mt')],HOME]});return answer('');}
   if(act==='account'){const p=await env.DB.prepare('SELECT banned FROM players WHERE tg_id=?1').bind(id).first();await edit({banner:'admin/account.png',text:'<b>Аккаунт игрока</b>\n\nИзменения аккаунта и связи с другими игроками.',kb:[[B('Переименовать','p:uren:'+id),B('Друзья','p:ufr:'+id)],[B('Изменить пригласившего','p:uref:'+id),B('Уровень','p:ulvl:'+id)],[B(p?.banned?'Разбанить':'Забанить','p:uban:'+id),B('Удалить аккаунт','p:udel:'+id)],[B('Операции игрока','p:uh:'+id)],[B('‹ Карточка','p:u:'+id),...HOME]]});return answer('');}
   if(act==='gi'||act==='gp'||act==='gs'){const sku=act==='gi'?parts[3]:act==='gp'?'pass':'sub_owner';await edit(await assetConfirmation(env,id,{kind:'product',id:sku,action:'give'},from));return answer('');}
   if(['ulvl','uxp','usp'].includes(act)){const resource={ulvl:'level',uxp:'xp',usp:'sp'}[act];return wait('asset_amount',{id,data:{kind:'resource',id:resource,action:resource==='level'?'set':'give'}},ask('Изменить '+{level:'уровень',xp:'опыт',sp:'очки сезона'}[resource],'Пришли новое значение / количество. Далее будет подтверждение.','p:inv:'+id));}
@@ -498,6 +503,28 @@ export async function adminCallback(env, cq) {
     try{const changed=await applyAssetAction(env,draft.id,draft.data,from,token);await edit(await vInventory(env,draft.id,changed?'Изменение записано. Применится при выходе игры на связь.':'Это действие уже выполнено.'));return answer(changed?'Готово':'Уже выполнено');}catch(e){return answer(e.message,true);}
   }
   switch (act) {
+    case 'retention': {
+      const day=86400000, start=Date.parse(mskDay(Date.now())+'T00:00:00+03:00');
+      const lines=['<b>Возвраты игроков</b>','7 полных дней регистраций для каждого периода. Время московское.'];
+      for(const gap of [1,7]){
+        const until=start-gap*day,since=until-7*day;
+        const row=await env.DB.prepare(`SELECT COUNT(*) total,COUNT(d.tg_id) seen FROM players p
+          LEFT JOIN days d ON d.tg_id=p.tg_id AND d.day=date(p.created_at/1000,'unixepoch','+3 hours',?3)
+          WHERE p.created_at>=?1 AND p.created_at<?2 AND p.tg_id NOT IN (${ADMINS.join(',')})`)
+          .bind(since,until,'+'+gap+' days').first();
+        lines.push('',gap===1?'На следующий день':'На седьмой день',
+          row.total?(100*row.seen/row.total).toFixed(1).replace('.',',')+'% · '+fmt(row.seen)+' из '+fmt(row.total):'Нет регистраций',
+          'Регистрации '+mskDay(since)+' — '+mskDay(until-1));
+      }
+      await edit({text:lines.join('\n'),kb:[[B('Обновить','p:retention'),B('Отчёты','p:reports')],HOME]});return answer('');
+    }
+    case 'goal': {
+      const g=await goalInfo(env,true);
+      await edit({text:['<b>Золотой стакан</b>',fmt(g.total)+' / '+fmt(g.target)+' стаканов',
+        'Осталось '+fmt(Math.max(0,g.target-g.total))+' · участников '+fmt(g.players),
+        'До '+when(g.until)+' МСК','',...g.top.map((x,i)=>(i+1)+'. '+esc(x.cafe||'Без названия')+' · '+fmt(x.cups))].join('\n'),kb:[[B('Обновить','p:goal')],HOME]});
+      return answer('');
+    }
     case 'home': await edit(await vHome(env)); return answer('');
     case 'pl': await edit(await vPlayers(env, parts[2], Number(parts[3]))); return answer('');
     case 'find': return wait('find', null, ask('Найти игрока', 'Пришли ID, @ник, имя или название кофейни.'));
@@ -558,7 +585,7 @@ export async function adminCallback(env, cq) {
         return answer('Сообщение уже отправлено или черновик устарел.',true);
       const now=Date.now();
       const [used,queued]=await env.DB.batch([
-        env.DB.prepare("UPDATE admin_state SET mode=NULL,data=NULL WHERE tg_id=?1 AND mode='msg_ready' AND data=?2")
+        env.control ? env.DB.prepare('DELETE FROM cache WHERE key=?1 AND val=?2').bind(env.control.key,env.control.lock) : env.DB.prepare("UPDATE admin_state SET mode=NULL,data=NULL WHERE tg_id=?1 AND mode='msg_ready' AND data=?2")
           .bind(from,st.data),
         env.DB.prepare(`INSERT INTO admin_ops (tg_id,op,amount,text,created_at,by_admin)
           SELECT tg_id,'msg',NULL,?1,?2,?3 FROM players
@@ -593,7 +620,7 @@ export async function adminCallback(env, cq) {
       await env.DB.prepare('INSERT INTO posts (key, at, ok, msg_id, caption) VALUES (?1, ?2, ?3, ?4, ?5)').bind('manual_' + Date.now(), Date.now(), ok ? 1 : 0, ok && ok.id ? ok.id : null, d.text).run();
       const v = await vChannel(env); v.text = (ok ? '<i>Опубликовано</i>\n\n' : '<i>Не получилось опубликовать</i>\n\n') + v.text; await edit(v); return answer(ok ? 'Опубликовано' : 'Ошибка');
     }
-    case 'tour': await edit(await vTour(env)); return answer('');
+    case 'tour': await edit(vReports());return answer('');
     case 'buy': await edit(await vBuys(env)); return answer('');
     case 'log': await edit(await vHome(env)); return answer('');
   }
