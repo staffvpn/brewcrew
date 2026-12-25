@@ -1551,10 +1551,16 @@ function refreshCands(){
   const crew = S.staff.filter(x=>!x.isYou && x.room==='main'); const must = [];
   if(!crew.some(x=>x.role==='Бариста')) must.push('Бариста'); if(!crew.some(x=>x.role==='Кассир')) must.push('Кассир');
   const rolePool = Object.keys(ROLES).filter(r=>staffCap(r) > 0);
-  for(let i=0;i<(S.level>=4?4:3);i++){ const c = makeStaff(must[i] || pick(rolePool)); c.lvl = RI(1,3); if(chance(0.35)){ c.realLvl = c.lvl; c.lvl = c.lvl + RI(1,3); c.claim = true; } S.cands.push(c); }
+  const choices=rolePool.filter(role=>!must.includes(role));
+  for(let i=0;i<5;i++){
+    const role=must[i] || (choices.length ? choices.splice(RI(0,choices.length-1),1)[0] : pick(rolePool));
+    const c=makeStaff(role), roll=Math.random();
+    c.lvl=roll<.55?1:roll<.85?2:roll<.97?3:roll<.995?4:5;
+    S.cands.push(c);
+  }
   const legP = 0.004 + 0.001*perk('agency'); // 27.11: легенды реже, и не больше двух в команде
   const legN = S.staff.filter(x=>x.legendId).length;
-  if(legN < 2 && S.day - (S.legendCandDay==null ? -99 : S.legendCandDay) >= 14 && chance(legP)){ const l = makeLegend(); if(l){ S.cands.push(l); S.legendCandDay = S.day; } }
+  if(legN < 2 && S.day - (S.legendCandDay==null ? -99 : S.legendCandDay) >= 14 && chance(legP)){ const l = makeLegend(); if(l){ S.cands[4]=l; S.legendCandDay = S.day; } }
 }
 function hire(c, roomId, contract){
   c.room = roomId; c.contract = contract || 'white';
@@ -2109,7 +2115,7 @@ function expireIncident(inc){
     else if(d.cat==='inspect' || d.cat==='break' || d.cat==='money') resolveIncident(inc, 0, true);
     else if(inc.id==='quit') resolveIncident(inc, 0, true);
     else if(inc.id==='absent' || inc.id==='conflict'){ resolveIncident(inc, inc.id==='absent'?2:2, true); }
-    else { applyFx({chaos:2, rep:-1}, inc); }
+    // Optional incidents expire without penalizing distracted players.
     HOOK.toast('«'+fillText(d.t,inc)+'» решилось без тебя'); }
   HOOK.struct();
 }
@@ -2563,8 +2569,7 @@ function staffRequestsTick(){
  if(!S.isOpen||S.day<3)return;const hour=Math.floor(absNow()/60);S.c=S.c||{};if(S.c.staffRequestHour===hour||S.c.staffRequestDay===S.day)return;S.c.staffRequestHour=hour;
  if(S.incidents.length>=4)return;
  for(const s of S.staff){if(s.isYou||s.today!=='work'||s.notice||s.wish||staffHasDecision(s))continue;
-  const tired=clamp((60-staffState(s))/60,0,1),restRisk=.002+.02*tired;
-  if(chance(restRisk)){s.wish={k:'dayoff',by:S.day+3};S.c.staffRequestDay=S.day;HOOK.toast(s.name+' просит выходной. Открой карточку сотрудника.');HOOK.struct();return;}
+
   const rivals=S.rivals.filter(r=>r.status==='open');if((s.shifts||0)>=3&&rivals.length&&chance(.0015*(s.legendId ? .4 : 1))){S.c.staffRequestDay=S.day;HOOK.event('poach',{sid:s.id,rid:pick(rivals).id});return;}
  }
 }
@@ -2630,12 +2635,7 @@ const WISHES = {
   training:{t:'Хочет на курсы', d:'Насмотрелся видео про латте-арт.'},
   bonus:{t:'Хочет премию за запару', d:'Считает, что вчера вытащил смену на себе.'}
 };
-function wishTick(){
-  for(const s of S.staff){ if(s.isYou || s.notice) continue;
-    if(s.wish?.k==='respect')s.wish=null;
-    if(s.wish && s.wish.by < S.day){ s.mood = clamp(s.mood-20,0,100); s.pat = clamp((s.pat||100)-20,0,100); HOOK.toast(s.name+(s.sex==='f'?' обиделась: ':' обиделся: ')+wishOf(s).t.toLowerCase().replace('хочет', s.sex==='f'?'хотела':'хотел')+', а ты не заметил'); s.wish = null; }
-    else if(!s.wish && !staffHasDecision(s) && chance(.18+Math.max(0,60-staffState(s))*.002)){ s.wish = {k:staffWishKind(s), by:S.day+3}; HOOK.struct(); } }
-}
+function wishTick(){ for(const s of S.staff) if(s.wish) s.wish=null; }
 function wishCost(s){ const k = s.wish && s.wish.k; return k==='raise' ? 0 : k==='bonus' ? Math.round(shiftPay(s)/100)*100 : k==='training' ? trainCost(s) : 0; }
 function fulfillWish(s){
   if(!s.wish || !WISHES[s.wish.k]){s.wish=null;return null;} const k = s.wish.k, c = wishCost(s);
@@ -2829,7 +2829,7 @@ function punish(s, mode){
   s.disc = s.disc || {};
   if(mode==='hit'){
     s.disc[kind] = S.day + 3; s.mood = clamp(s.mood-12,0,100); s.pat = clamp(s.pat-15,0,100); s.boostUntil = Date.now()+60000; s.boostMul = 1.5; S.c.fair = (S.c.fair||0)+1; meter('pathos', 0.5);
-    if(s.legendId && chance(0.4)){ s.wish = {k:'raise', by:S.day+3}; return name+' выслушал, кивнул и сказал, что легенды за такие деньги не работают. Хочет прибавку'; }
+
     if(s.quirk==='genius'){ s.away = true; s.awayUntil = absNow()+45; return name+' хлопнул дверью подсобки. Вернётся, когда успокоится. Но курить в запару больше не пойдёт'; }
     if(s.quirk==='bore' || s.quirk==='philo') return name+' прочитал лекцию о токсичном менеджменте. Но понял';
     return pick(['«'+FAULTS[f.k].t+'» — разобрали по косточкам. '+name+' краснеет и пашет как проклятый', name+' получил по заслугам. Три дня будет как шёлковый', 'Отчитал при всех. '+name+' всё понял, остальные тоже']);
@@ -6675,7 +6675,7 @@ function attention(){
   if(S.fin.taxDueDay - S.day <= 2 && S.money < S.fin.taxAcc) out.push(['money', 'Скоро налог, а денег не хватает', true]);
   if(S.story && S.story.dl) out.push(['story', S.story.dl.label+': осталось '+Math.max(0,S.story.dl.by-S.day)+' дн.', true]);
   const tl = (S.tasks||[]).filter(t=>!t.done && !t.failed).length; if(tl) out.push(['tasks', 'Задания дня: осталось '+tl, false]);
-  { const wn = S.staff.filter(x=>x.wish).length; if(wn) out.push(['team', 'Сотрудники чего-то хотят: '+wn, false]); }
+
   if(daysSinceInventory() >= 7) out.push(['stock', 'Инвентаризацию не делали '+daysSinceInventory()+' дн.', daysSinceInventory()>=10]);
   if(S.tips && S.tips.jar >= tipJarCap()*0.8) out.push(['money', 'Банка чаевых почти полная', false]);
   const ub = typeof unansweredBad==='function' ? unansweredBad() : 0; if(ub) out.push(['guests', 'Плохие отзывы без ответа: '+ub, true]);
@@ -6887,9 +6887,7 @@ function renderHud(){
   else if(pe.dataset.h !== html && performance.now() - lastTouch > 1500){ pe.dataset.sig = sig; const sl = pe.scrollLeft; pe.dataset.h = html; pe.innerHTML = html; pe.scrollLeft = sl; pe.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{ sfx('tap'); const g = b.dataset.go; if(g==='up') openSheet('up'); else openSheet('hall', g); }); }
   // уведомления о событиях на сцене: стикеры справа снизу
   const nt = $('#notifs'); const nsig = S.incidents.map(i=>i.uid).join();
-  if(nt.dataset.s !== nsig && performance.now() - lastTouch > 1500){ nt.dataset.s = nsig; nt.innerHTML = '';
-    S.incidents.slice(-3).reverse().forEach((inc,k)=>{ const d = evDef(inc); if(!d) return; const b = el(`<button class="notif ${d.cat} s${(inc.uid||k)%4}"><b>!</b><span>${esc(fillText(d.t, inc))}</span></button>`); b.onclick = () => { sfx('tap'); queueModal({kind:'inc', uid:inc.uid}, true); }; nt.appendChild(b); });
-    if(S.incidents.length > 3){ const more = el(`<button class="notif more">Ещё ${S.incidents.length-3}</button>`); more.onclick = () => openSheet('hall','tasks'); nt.appendChild(more); } }
+  if(nt.firstChild) nt.replaceChildren();
   // точки залов
   const rd = $('#roomdots'); const rs = S.rooms.map(r=>r.id).join()+'|'+S.active;
   if(rd.dataset.s !== rs){ rd.dataset.s = rs; rd.innerHTML = S.rooms.length>1 ? S.rooms.map(r=>`<button class="rdot ${r.id===S.active?'on':''}" data-r="${r.id}" aria-label="${esc(roomDef(r.id).n)}"></button>`).join('') + `<span class="rname">${esc(roomDef(S.active).n)}</span>` : '';
@@ -6936,66 +6934,45 @@ function staffStatus(s){
   if(s.today==='work' || s.today==='sub') return ['g', S.isOpen ? 'На смене' : 'Смена'];
   return ['', 'Выходной'];
 }
-let teamShowAll = true;
-function staffWishLine(s){
-  if(!s.wish)return '';
-  const wish=wishOf(s),by=Number(s.wish.by),left=Number.isFinite(by)?' · '+Math.max(0,by-S.day)+' дн.':'';
-  return '<div class="wishline">'+esc(wish.t||'Есть пожелание')+left+'</div>';
+function crewIdentity(s){
+  const portrait=el('<div class="spr"></div>');
+  portrait.style.cssText=sprStyle(staffSpr(s),48);
+  const row=el('<div class="row"><div><b>'+esc(s.name)+'</b><div class="d">'+esc(roleN(s))+' · ур. '+s.lvl+'</div></div></div>');
+  row.prepend(portrait);
+  return row;
 }
-function renderTeam(p, id){
-  const list = staffIn(id);
-  p.appendChild(el(`<div class="h">Команда · ${esc(roomDef(id).n)}</div>`));
-  const you = list.find(s=>s.isYou);
-  if(you){ const on = youNeeded(id); p.appendChild(el(`<div class="card staff badge-card you"><div class="lanyard"></div><div class="spr" style="${sprStyle(staffSpr(you),52)};justify-self:center"></div><div style="display:flex;flex-direction:column;gap:4px;min-width:0"><div class="row wrap"><span class="t">Ты</span><span class="tag">Владелец</span><span class="stamp ${on?'red':'green'}">${on?'ЗА СТОЙКОЙ':'ОТДЫХАЕШЬ'}</span></div><div class="d">${on?'Пока в команде нет бариста или кассира, ты работаешь сам: медленнее, но бесплатно. Тапай по гостю у кассы, по кофемашине и по гостям у выдачи, чтобы ускорить работу.':'Команда справляется без тебя. Если бариста или кассир не выйдет, ты снова встанешь за стойку.'}</div></div></div>`)); }
-  const allCrew = S.staff.filter(s=>!s.isYou);
-  const crew = teamShowAll ? allCrew : list.filter(s=>!s.isYou && staffOnDuty(s));
-  if(allCrew.length){
-    const filter = el(`<div class="row wrap" data-team-controls><span class="d">Показано ${crew.length} из ${allCrew.length}</span><span class="sp"></span><button class="btn ghost" data-team-filter aria-pressed="${teamShowAll}">${teamShowAll?'Только на смене':'Показать всех'} · ${teamShowAll?list.filter(s=>!s.isYou&&staffOnDuty(s)).length:allCrew.length}</button></div>`);
-    filter.querySelector('button').onclick=()=>{teamShowAll=!teamShowAll;renderPanel();};p.appendChild(filter);
+function renderTeam(p,id){
+  p.append(el('<div class="h">Команда</div>'));
+  for(const s of staffIn(id)){
+    if(s.isYou)continue;
+    const card=el('<button type="button" class="card" style="width:100%;text-align:left"></button>');
+    card.dataset.staffId=String(s.id);
+    card.append(crewIdentity(s));
+    card.disabled=s.today==='sub';
+    card.onclick=()=>queueModal({kind:'staff',sid:s.id},true);
+    p.append(card);
   }
-  if(!crew.length) p.appendChild(el(`<div class="empty">${allCrew.length?'Сейчас на смене никого нет. Нажми «Показать всех», чтобы увидеть сотрудников на выходном, в отпуске или на обучении.':'Команды пока нет. Ниже кандидаты: начни с бариста и кассира.'}</div>`));
-  crew.forEach(s=>{
-    try{
-    const [cls, txt] = staffStatus(s);
-    const stamp = (s.legendId || s.prize) ? '<span class="stamp gold">ЛЕГЕНДА</span>' : s.today==='absent' ? '<span class="stamp red">ПРОГУЛ</span>' : s.notice ? '<span class="stamp red">УХОДИТ</span>' : '';
-    const card = el(`<button class="card staff badge-card${(s.legendId || s.prize) ? ' legend' : ''}"><div class="lanyard"></div>${stamp}<div class="spr" style="${sprStyle(staffSpr(s),52)};justify-self:center"></div><div style="display:flex;flex-direction:column;gap:4px;min-width:0">
-      <div class="row wrap"><span class="t">${esc(s.name)}</span><span class="tag">${roleN(s)}</span><span class="tag">${RANKS[s.rank]}</span><span class="tag num">ур. ${s.lvl}</span>${(s.legendId || s.prize)?'<span class="tag gold">Легенда</span>':''}${s.role==='Бариста'?(s.prio==='help'?'<span class="tag">На подхвате</span>':'<span class="tag g">Основной</span>'):''}${freshFault(s)?'<span class="tag warn">Косяк</span>':''}${s.quirk!=='none'?`<span class="tag">${qN(s)}</span>`:''}${s.contract==='grey'?'<span class="tag warn">В серую</span>':''}<span class="tag ${cls}">${txt}</span></div>
-      <div class="mood">Состояние ${bar(staffState(s), moodCol(staffState(s)))}<span class="st ${staffState(s)<45?'bad':''}">${stateLabel(staffState(s))}</span></div>${staffWishLine(s)}
-      <div class="d">${s.today==='sub'?'Подмена на сегодня · ':''}${fmt(s.today==='sub'?s.subPay:staffShiftEstimate(s))} ₽ за смену · смен ${s.shifts}</div></div></button>`);
-    card.dataset.staffId = String(s.id);
-    card.onclick = () => { if(s.today!=='sub') queueModal({kind:'staff', sid:s.id}, true); };
-    p.appendChild(card);
-    }catch(error){
-      console.error('Employee card could not render',s.id,error);
-      const fallback=el('<button class="card staff badge-card" data-staff-id="'+esc(String(s.id))+'" data-staff-fallback><div><div class="t">'+esc(s.name||'Сотрудник')+'</div><div class="d">'+esc(s.role||'Роль не указана')+' · ур. '+esc(String(s.lvl||1))+'</div><div class="d">Не удалось открыть полную карточку. Сотрудник сохранён в команде.</div></div></button>');
-      fallback.onclick=()=>queueModal({kind:'note',title:s.name||'Сотрудник',text:'Сотрудник остаётся в сохранении. Полная карточка требует проверки данных старого сохранения.'},true);p.appendChild(fallback);
-    }
-
-  });
-  const left = Math.max(0, (S.candsAt||0) - Date.now()); const mm = Math.floor(left/60000), ss = Math.floor(left/1000)%60;
-  p.appendChild(el(`<div class="h chalk">Кандидаты <span class="cd num" id="candcd">новые через ${mm}:${String(ss).padStart(2,'0')}</span></div>`));
-  S.cands.forEach(c=>{
-    const cnt = list.filter(s=>s.role===c.role && s.today!=='sub' && !s.isYou).length, full = cnt >= staffCap(c.role);
-    const known = c.interviewed || c.legendId;
-    const qTag = known ? (c.quirk!=='none'?`<span class="tag">${qN(c)}</span>`:'<span class="tag g">Без странностей</span>') : '<span class="tag">Характер: ?</span>';
-    const card = el(`<div class="card staff badge-card cand"><div class="lanyard"></div>${c.interviewed?'<span class="stamp green">ПРОВЕРЕНО</span>':''}<div class="spr" style="${sprStyle(staffSpr(c),52)};justify-self:center"></div><div style="display:flex;flex-direction:column;gap:5px;min-width:0">
-      <div class="row wrap"><span class="t">${esc(c.name)}</span><span class="tag">${c.role}</span><span class="tag num">ур. ${c.lvl}${!known&&c.claim?' (со слов)':''}</span>${c.legendId?'<span class="tag gold">Легенда</span>':''}${qTag}</div>
-      <div class="d">${c.legendId?esc(LEGENDS[c.legendId-1].legend):esc(ROLES[c.role].d)}${known && c.quirk!=='none'?' '+esc(QUIRKS[c.quirk].d):''}</div>
-      <div class="d">Смена: ${fmt(shiftPay(Object.assign({}, c, {contract:'white'})))} ₽ официально или ${fmt(shiftPay(Object.assign({}, c, {contract:'grey'})))} ₽ в серую</div>
-      <div class="row wrap">${known?'':'<button class="btn ghost iv">Допросить</button>'}${full?'<span class="tag">Мест на эту роль нет</span>':btnHtml('Взять бедолагу', hireCost(c), false)+btnHtml('В серую, по-тихому', hireCost(c)*0.7, false, 'ghost')}</div></div></div>`);
-    const iv = card.querySelector('.iv'); if(iv) iv.onclick = () => { sfx('tap'); queueModal({kind:'interview', cid:c.id}, true); };
-    const bs = card.querySelectorAll('button[data-cost]');
-    if(bs[0]) bs[0].onclick = () => doHire(c, id, 'white', hireCost(c));
-    if(bs[1]) bs[1].onclick = () => doHire(c, id, 'grey', hireCost(c)*0.7);
-    p.appendChild(card);
-  });
-  if(!S.cands.length) p.appendChild(el(`<div class="empty">Кандидаты закончились. Новые придут через несколько минут.</div>`));
-  p.appendChild(el(`<div class="empty" style="font-size:12px">Оформление стоит две смены: медкнижка, документы. В серую дешевле, но трудовая инспекция и обиженные сотрудники могут устроить проблемы.</div>`));
-}
-function doHire(c, id, contract, cost){
-  if(S.money < cost) return;
-  if(c.claim && !c.interviewed){ const said = c.lvl; c.lvl = c.realLvl || c.lvl; c.claim = false; setTimeout(()=>toast(c.name+' говорил'+he(c,'','а')+', что уровень '+said+'. На деле — '+c.lvl+'. Надо было собеседовать'), 1200); }
-  spend(Math.round(cost), 'invest', 'Найм: '+c.name+' ('+c.role.toLowerCase()+')'); hire(c, id, contract); syncScene(id); sfx('buy'); toast(c.name+' в команде. Выходные: '+c.off.map(d=>WEEKDAYS[d]).join(', ')); save(); structDirty = true; renderPanel();
+  const left=Math.max(0,S.candsAt-Date.now());
+  p.append(el('<div class="h chalk">Кандидаты <span class="cd num" id="candcd">новые через '+Math.floor(left/60000)+':'+String(Math.floor(left/1000)%60).padStart(2,'0')+'</span></div>'));
+  for(const c of S.cands){
+    if(c.claim){c.lvl=c.realLvl||c.lvl; c.claim=false;}
+    const full=()=>staffIn(id).filter(x=>!x.isYou&&x.role===c.role&&x.today!=='sub').length>=staffCap(c.role);
+    const card=el('<div class="card u8cand"></div>'), row=crewIdentity(c);
+    if(c.legendId)row.append(el('<span class="tag">Легенда</span>'));
+    const actions=el('<div class="u8cb"><button class="btn">Принять</button><button class="btn ghost">Отказать</button></div>');
+    const [yes,no]=actions.children;
+    yes.disabled=full();
+    if(yes.disabled) row.append(el('<span class="tag">Нет мест</span>'));
+    const decide=accept=>{
+      if(Date.now()>=S.candsAt){refreshCands();save();renderPanel();return;}
+      if(!S.cands.includes(c)||(accept&&full()))return;
+      if(accept){hire(c,id,'white');syncScene(id);}
+      else S.cands=S.cands.filter(x=>x!==c);
+      structDirty=true;save();renderPanel();sfx(accept?'buy':'tap');
+    };
+    yes.onclick=()=>decide(true);no.onclick=()=>decide(false);
+    card.append(row,actions);p.append(card);
+  }
 }
 
 /* ---------- склад ---------- */
@@ -7197,7 +7174,17 @@ function renderMore(p){
 }
 
 /* ---------- модалки ---------- */
-function queueModal(m, front){ if(front) modals.unshift(m); else modals.push(m); showModal(); }
+const passiveReports=new Set(['away','receipt','news','missed','result','path','ach','level','bfplan','drama','harc','mn_wk','mk','rz','dumb','ver','cashq','starter938','poach']);
+function queueModal(m,front){
+  if(passiveReports.has(m.kind)) return;
+  if(m.kind==='inc' && m.auto){
+    const inc=S.incidents.find(x=>x.uid===m.uid);
+    if(!inc || evDef(inc)?.cat!=='inspect')return;
+  }
+  if(m.kind==='note' && !front && !/долг|банкрот|арендодатель|коллектор|платёж|оплат|сохранени|блокиров|возврат|ошибка/i.test(m.title||''))return;
+  if(front) modals.unshift(m);else modals.push(m);
+  showModal();
+}
 function closeModal(){ modals.shift(); $('#modalRoot').innerHTML = ''; showModal(); renderHud(); structDirty = true; }
 function chipsEl(chips){ const w = el(`<div class="chips"></div>`); (chips||[]).forEach(([t,g])=>w.appendChild(el(`<span class="chip ${g===true?'g':g===false?'b':''}">${esc(t)}</span>`))); return w; }
 function share(text){
@@ -7228,7 +7215,7 @@ function showModal(){
         const row = el(`<div class="row"></div>`); row.append(btn('Поделиться', ()=>share(r.title+'. '+r.out), 'ghost'), btn(pick(HARD.ok), closeModal)); box.appendChild(row); };
       opts.appendChild(b); });
     box.append(opts);
-    if(d.cat!=='inspect') box.appendChild(btn('Решу позже', closeModal, 'ghost'));
+    if(d.cat!=='inspect') box.appendChild(btn('Закрыть',closeModal,'ghost'));
   }
   else if(m.kind==='result'){
     const d = EV[m.inc.id];
@@ -7255,15 +7242,7 @@ function showModal(){
     const tick = () => { if(done) return; const left = 1 - (Date.now()-t0)/ms; tb.firstChild.style.width = Math.max(0, left*100)+'%'; if(left <= 0){ const r = applyFx(d.auto||{}, inc); if(d.autoFx) d.autoFx(S); sfx('bad'); finish({out:d.autoOut||'Не успел решить. Решилось само. Плохо.', chips:r.chips}); return; } requestAnimationFrame(tick); };
     requestAnimationFrame(tick);
   }
-  else if(m.kind==='interview'){
-    const c = S.cands.find(x=>x.id===m.cid); if(!c){ closeModal(); return; }
-    const said = c.lvl; const qa = doInterview(c);
-    box.append(el(`<div class="row"><div class="spr" style="${sprStyle(staffSpr(c),60)}"></div><div><div class="eyebrow">Собеседование · ${c.role}</div><h2>${esc(c.name)}</h2></div></div>`));
-    const qd = el(`<div class="qa"></div>`); box.appendChild(qd);
-    qa.forEach((x,k)=>setTimeout(()=>{ qd.appendChild(el(`<div class="q">${esc(x.q)}</div>`)); setTimeout(()=>{ qd.appendChild(el(`<div class="a">— ${esc(x.a)}</div>`)); sfx('tap'); }, 450); }, k*1100));
-    setTimeout(()=>{ box.insertBefore(el(`<div class="verdict">${c.quirk!=='none'?'Похоже: <b>'+qN(c)+'</b>. '+esc(QUIRKS[c.quirk].d):he(c,'Нормальный человек. Подозрительно нормальный.','Нормальный человек. Подозрительно нормальная.')}${said!==c.lvl?'<br>Говорил'+he(c,'','а')+', что уровень '+said+'. На деле — <b>'+c.lvl+'</b>.':'<br>Уровень '+c.lvl+' подтвердился.'}</div>`), box.lastElementChild); structDirty = true; save(); }, qa.length*1100 + 300);
-    box.appendChild(btn('Понятно', closeModal));
-  }
+
   else if(m.kind==='level'){
     box.classList.add('kraftbox');
     box.append(el(`<div class="eyebrow">Новый уровень</div>`), el(`<h2>Уровень ${m.lvl}</h2>`), el(`<ul class="introl">${m.perks.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`), el(`<p>Бонус от района: +${fmt(m.bonus)} ₽.</p>`), btn(pick(HARD.close), closeModal));
@@ -7938,7 +7917,7 @@ const GUEST_LINES = ['Мне как обычно. Я тут первый раз'
 const STAFF_LINES = ['Кто опять поставил сахар в холодильник?', 'Я не повар, я художник по молоку', 'Ещё один «без кофеина» — и я уйду в монастырь', 'Кот опять спит на кассе', 'Кто взял мою ручку? Она на верёвочке была', 'Сегодня все берут на кокосовом. Это заговор', 'Я помню всех по заказам, но ни одного по имени', 'Опять на кокосовом...', 'Кто трогал мой питчер?', 'Ещё два часа. Держимся.', 'Я бариста, а не психолог', 'Кофемолка опять стонет', 'Где ключ от подсобки?', 'Улыбаемся и машем', 'Сегодня без пенки, пенка устала'];
 const TIRED_LINES = ['Я сейчас лягу прямо тут', 'Сколько до конца смены?', 'Меня никто не любит', 'Ещё один раф — и я уволюсь'];
 const BUBBLES = []; let bubbleT = 6;
-function bubble2(x, y, text, ms, follow){ BUBBLES.push({x, y, text, until:performance.now()+(ms||2600), follow}); if(BUBBLES.length>3) BUBBLES.shift(); }
+function bubble2(){}
 let staffBT = 40;
 function bubblesTick(dt){
   const r = RT[S.active]; if(!r) return;
@@ -8921,7 +8900,7 @@ MODAL15.vipres = (box, m, btn) => { const v = VIPS.find(x=>x.id===m.vid);
     el(`<div class="vip-ch"><b>${esc(v.title)}</b><span>${esc(v.bio)}</span></div>`),
     btn('Открыть канал Маши', ()=>openUrl(v.url)), btn('Закрыть', closeModal, 'ghost')); };
 MODAL15.vip = (box, m, btn) => { const v = VIPS.find(x=>x.id===m.vid); const st = vipState(v.id);
-  box.append(el(`<div class="vip-card"><img src="${v.img}" alt="${esc(v.n)}" class="${st.met?'':'unmet'}"><div><div class="eyebrow">Особый гость · ${esc(v.role)}</div><h2>${esc(v.n)}</h2><p>${esc(v.bio)}</p><p class="vip-ev">Событие: «${esc(v.ev)}»</p></div></div>`),
+  box.append(el(`<div class="vip-card"><img src="${v.img}" alt="${esc(v.n)}"><div><div class="eyebrow">Особый гость · ${esc(v.role)}</div><h2>${esc(v.n)}</h2><p>${esc(v.bio)}</p></div></div>`),
     el(`<div class="vip-ch"><b>Канал</b><span>${esc(v.title)}</span></div>`), btn('Открыть канал', ()=>openUrl(v.url)), btn('Закрыть', closeModal, 'ghost')); };
 // книга гостей: только особые гости
 function markSeen(k, i){ if(!S.seen[k].includes(i)) S.seen[k].push(i); }
@@ -8929,9 +8908,9 @@ for(const id of ['book50','bookall','pets20']){ const i = ACH.findIndex(a=>a[0]=
 const _renderMore17 = renderMore;
 renderMore = function(p){ if(sub !== 'book') return _renderMore17(p);
   p.appendChild(el(`<div class="h chalk">Особые гости</div>`));
-  p.appendChild(el(`<div class="empty" style="font-size:12px">Блогеры и люди, которые помогают игре. Приходят редко, у каждого своё событие. Нажми на карточку, чтобы узнать о человеке.</div>`));
+
   const g = el(`<div class="vip-grid"></div>`);
-  VIPS.forEach(v=>{ const st = vipState(v.id); const c = el(`<button class="vip-tile ${st.met?'met':''}"><img src="${v.img}" alt="${esc(v.n)}"><b>${esc(v.n)}</b><span>${esc(v.role)}</span><i>${st.met ? '«'+esc(v.ev)+'»' : 'Ещё не заходила'}</i></button>`); c.onclick = () => queueModal({kind:'vip', vid:v.id}, true); g.appendChild(c); });
+  VIPS.forEach(v=>{ const c = el(`<button class="vip-tile met"><img src="${v.img}" alt="${esc(v.n)}"><b>${esc(v.n)}</b><span>${esc(v.role)}</span></button>`); c.onclick = () => queueModal({kind:'vip', vid:v.id}, true); g.appendChild(c); });
   p.appendChild(g);
 };
 // тик и отрисовка поверх сцены
@@ -9972,9 +9951,9 @@ MODAL15.lzrev = (box, m, btn) => { const v = lzState(); const rv = v.reviews[m.i
 const _vipModal24 = MODAL15.vip;
 MODAL15.vip = (box, m, btn) => { if(m.vid !== 'liza') return _vipModal24(box, m, btn);
   const v = VIPS.find(x=>x.id==='liza'), st = lzState();
-  box.append(el(`<div class="vip-card"><img src="${v.img}" alt="${esc(v.n)}" class="${st.met?'':'unmet'}"><div><div class="eyebrow">Особый гость · ${esc(v.role)}</div><h2>${esc(v.n)}</h2><p>${esc(v.bio)}</p><p class="vip-ev">Событие: «${esc(v.ev)}»</p></div></div>`));
+  box.append(el(`<div class="vip-card"><img src="${v.img}" alt="${esc(v.n)}"><div><div class="eyebrow">Особый гость · ${esc(v.role)}</div><h2>${esc(v.n)}</h2><p>${esc(v.bio)}</p></div></div>`));
   if(st.reviews.length) st.reviews.slice().reverse().forEach(rv=>box.append(el(lzPostHtml(rv))));
-  else box.append(el(`<p class="lz-fx">Она ещё не заходила. Когда придёт, здесь будут все её обзоры вашей кофейни.</p>`));
+
   box.append(btn('Канал кофеРУинер', ()=>openUrl(v.url)), btn('Закрыть', closeModal, 'ghost')); };
 const _migrate24 = migrate;
 migrate = function(){ _migrate24(); lzState(); };
@@ -10064,42 +10043,7 @@ function cvOf(c){
   if(c.legendId) lines.unshift('Легенда района. '+LEGENDS[c.legendId-1].legend);
   c.cv = lines; return lines;
 }
-let CV_GREY = false;
-function swipeDeck(p, id){
-  const list = staffIn(id);
-  const c = S.cands[0];
-  const left = Math.max(0, (S.candsAt||0) - Date.now()); const mm = Math.floor(left/60000), ss = Math.floor(left/1000)%60;
-  p.appendChild(el(`<div class="h chalk">Собеседование <span class="cd num" id="candcd">новые через ${mm}:${String(ss).padStart(2,'0')}</span></div>`));
-  if(!c){ p.appendChild(el(`<div class="empty">Резюме закончились. Новые придут через несколько минут.</div>`)); return; }
-  const cnt = list.filter(s=>s.role===c.role && s.today!=='sub' && !s.isYou).length, full = cnt >= staffCap(c.role);
-  const cost = Math.round(hireCost(c) * (CV_GREY ? 0.7 : 1));
-  const pay = shiftPay(Object.assign({}, c, {contract: CV_GREY ? 'grey' : 'white'}));
-  const card = el(`<div class="cv-wrap"><div class="cv-card${c.legendId?' legend':''}"><div class="cv-top"><div class="spr" style="${sprStyle(staffSpr(c),64)}"></div><div><div class="t">${esc(c.name)}</div><div class="d">${esc(c.role)} · ур. ${c.lvl}${c.claim?' (со слов)':''}</div><div class="d">${fmt(pay)} ₽ за смену</div></div></div>
-    ${cvOf(c).map(l=>`<p>${esc(l)}</p>`).join('')}<div class="cv-hint">${S.cands.length > 1 ? 'Ещё резюме: '+(S.cands.length-1) : 'Последнее резюме'}${full ? ' · мест на эту роль нет' : ''}</div><div class="cv-stamp no">НЕТ</div><div class="cv-stamp yes">БЕРЁМ</div></div>
-    <div class="row cv-btns"><button class="btn ghost cv-no">Нет</button><label class="cv-grey"><input type="checkbox" ${CV_GREY?'checked':''}> в серую</label><button class="btn cv-yes" ${full||S.money<cost?'disabled':''}>Берём · ${fmt(cost)} ₽</button></div></div>`);
-  const cardEl = card.querySelector('.cv-card');
-  const no = () => { sfx('tap'); S.cands = S.cands.filter(x=>x!==c); save(); renderPanel(); };
-  const yes = () => { if(full){ toast('Мест на эту роль нет'); return; } if(S.money < cost){ toast('Не хватает денег'); return; } doHire(c, id, CV_GREY ? 'grey' : 'white', cost); };
-  card.querySelector('.cv-no').onclick = no; card.querySelector('.cv-yes').onclick = yes;
-  card.querySelector('.cv-grey input').onchange = e => { CV_GREY = e.target.checked; renderPanel(); };
-  let sx = null, dx = 0;
-  cardEl.addEventListener('pointerdown', e => { sx = e.clientX; dx = 0; cardEl.setPointerCapture(e.pointerId); cardEl.style.transition = 'none'; });
-  cardEl.addEventListener('pointermove', e => { if(sx==null) return; dx = e.clientX - sx; cardEl.style.transform = `translateX(${dx}px) rotate(${dx/18}deg)`; cardEl.classList.toggle('to-yes', dx > 40); cardEl.classList.toggle('to-no', dx < -40); });
-  const end = () => { if(sx==null) return; sx = null; cardEl.style.transition = ''; if(dx > 90){ cardEl.style.transform = 'translateX(120%) rotate(12deg)'; setTimeout(yes, 160); } else if(dx < -90){ cardEl.style.transform = 'translateX(-120%) rotate(-12deg)'; setTimeout(no, 160); } else { cardEl.style.transform = ''; cardEl.classList.remove('to-yes','to-no'); } };
-  cardEl.addEventListener('pointerup', end); cardEl.addEventListener('pointercancel', end);
-  p.appendChild(card);
-  p.appendChild(el(`<div class="empty" style="font-size:12px">Свайп вправо — берём, влево — нет. Резюме иногда врут: за смешным может прятаться легенда, за идеальным — катастрофа. Оформление стоит две смены, в серую дешевле, но рискованно.</div>`));
-}
-const _renderTeam25 = renderTeam;
-renderTeam = function(p, id){
-  const n0 = p.children.length; _renderTeam25(p, id);
-  // заменить старый список кандидатов колодой резюме
-  const kids = Array.from(p.children).slice(n0); const h = kids.find(x=>x.classList && x.classList.contains('chalk') && /Кандидаты/.test(x.textContent));
-  if(h){ let n = h; const rm = []; while(n){ rm.push(n); n = n.nextElementSibling; } rm.forEach(x=>x.remove()); }
-  swipeDeck(p, id);
-  // сплетни — после карточек команды, перед резюме
-  try{ const gc = gossipCard(id); const deckH = Array.from(p.children).find(x=>x.classList && x.classList.contains('chalk') && /Собеседование/.test(x.textContent)); if(deckH) p.insertBefore(gc, deckH); else p.appendChild(gc); }catch(e){ console.error(e); }
-};
+
 
 // деньги за проданного приходят через отчёт
 const _onTrack25 = onTrack;
@@ -11987,7 +11931,15 @@ const _renderSheetLite = renderSheet;
 renderSheet = function(){ _renderSheetLite.apply(this, arguments); try{ const p = $('#panel'); if(!p) return; liteShort(p); if(sheet==='up') liteUp(p); else if(sheet==='hall' && hallTab==='team') liteTeam(p); else p.querySelectorAll('.empty').forEach(e=>{ if(e.getAttribute('style') && /font-size:12px/.test(e.getAttribute('style'))) e.remove(); }); }catch(e){ console.error(e); } };
 // одно уведомление за раз
 const _toastLite = toast;
-toast = function(msg){ document.querySelectorAll('.toast').forEach(t=>t.remove()); const t = el(`<div class="toast" role="status">${esc(msg)}</div>`); document.body.appendChild(t); setTimeout(()=>t.remove(), 2400); };
+toast = function(msg){
+  const text=String(msg||'');
+  // Preserve direct action feedback and failures, not background chatter.
+  if(!/ошиб|не удалось|не хватает|недостаточно|нет места|нет денег|сохранени|сбой|не получилось|оплат|покупк|восстанов|подключени|недоступ|потеряна связь/i.test(text)
+     && !(navigator.userActivation?.isActive && (sheet || modals.length))) return;
+  document.querySelectorAll('.toast').forEach(t=>t.remove());
+  const t=el('<div class="toast" role="status">'+esc(text)+'</div>');
+  document.body.appendChild(t); setTimeout(()=>t.remove(),1600);
+};
 
 /* ---------- запуск: в самом конце, когда всё объявлено ---------- */
 loadConfig();
@@ -13603,28 +13555,7 @@ if(typeof staffSpr!=='undefined'&&typeof sprStyle!=='undefined'){ var _ssp8=staf
     var art=k&&staffCardArt(k,spr); if(!art) return _sst8.apply(this,arguments);
     var u=art._url||(art._url=art.toDataURL());
     return 'width:'+Math.round(size*0.72)+'px;height:'+size+'px;background:url('+u+') center bottom/contain no-repeat;image-rendering:pixelated;border:none;box-shadow:none;flex:none'; }; }
-/* --- кандидаты без собеседований; сплетни убраны --- */
-if(typeof gossipCard!=='undefined') window.gossipCard=function(){ var d=document.createElement('div'); d.style.display='none'; return d; };
-if(typeof swipeDeck!=='undefined') window.swipeDeck=function(p,id){
-  var list=staffIn(id), left=Math.max(0,(S.candsAt||0)-Date.now()), mm=Math.floor(left/60000), ss=Math.floor(left/1000)%60;
-  p.appendChild(el('<div class="h chalk">Кандидаты <span class="cd num" id="candcd">новые через '+mm+':'+String(ss).padStart(2,'0')+'</span></div>'));
-  if(!S.cands||!S.cands.length){ p.appendChild(el('<div class="empty">Кандидатов пока нет. Новые придут через несколько минут.</div>')); return; }
-  S.cands.forEach(function(c){
-    normalizeStaffName(c);
-    var cnt=list.filter(function(s){ return s.role===c.role&&s.today!=='sub'&&!s.isYou; }).length, full=cnt>=staffCap(c.role);
-    var cw=0, cg=0, pw=shiftPay(Object.assign({},c,{contract:'white'})), pg=shiftPay(Object.assign({},c,{contract:'grey'}));
-    var portraitStyle=sprStyle(staffSpr(c),74);
-    var card=el('<div class="card u8cand"><div class="u8ct"><div class="u8cp"></div><div class="u8ci"><div class="t">'+esc(c.name)+'</div><div class="u8tags"><span>'+esc(c.role)+'</span><span>ур. '+c.lvl+(c.claim&&!c.interviewed?' · со слов':'')+'</span>'+(c.legendId?'<span class="lg">легенда района</span>':'')+((c.ivQ||(c.interviewed&&!c.iv2done))&&!c.legendId?'<span>'+(c.quirk&&c.quirk!=='none'?esc(qN(c)):'без странностей')+'</span>':'')+'</div>'+(!c.interviewed&&!c.iv2done&&!c.legendId?'<button class="btn ghost u8iv" style="margin-top:6px;padding:6px 10px;font-size:13px">Собеседование</button>':'')+(full?'<div class="d u8full">Мест на эту роль нет</div>':'')+'</div></div>'+
-      '<div class="u8cb"><button class="btn u8y"'+(full||S.money<cw?' disabled':'')+'><b>Принять</b><small>'+fmt(pw)+' ₽/смена</small></button><button class="btn alt u8g"'+(full||S.money<cg?' disabled':'')+'><b>В серую</b><small>'+fmt(pg)+' ₽/смена</small></button><button class="btn alt u8n"><b>Отказать</b><small>&nbsp;</small></button></div></div>');
-    var face=card.querySelector('.u8cp'),sprite=document.createElement('div');sprite.className='spr';sprite.style.cssText=portraitStyle;face.style.display='flex';face.style.alignItems='flex-end';face.style.justifyContent='center';face.appendChild(sprite);
-    var hireIt=function(grey){ if(full){ toast('Мест на эту роль нет'); return; } var cost=grey?cg:cw; if(S.money<cost){ toast('Не хватает денег'); return; } doHire(c,id,grey?'grey':'white',cost); };
-    card.querySelector('.u8y').onclick=function(){ hireIt(false); }; card.querySelector('.u8g').onclick=function(){ hireIt(true); };
-    var ivb=card.querySelector('.u8iv'); if(ivb) ivb.onclick=function(){ try{ sfx('tap'); }catch(e){} queueModal({kind:'interview', cid:c.id}, true); };
-    card.querySelector('.u8n').onclick=function(){ try{ sfx('tap'); }catch(e){} S.cands=S.cands.filter(function(x){ return x!==c; }); save(); renderPanel(); };
-    p.appendChild(card);
-  });
-  p.appendChild(el('<div class="empty" style="font-size:12px">Найм бесплатный: платишь только ставку за каждую смену. В серую дешевле, но рискованно.</div>'));
-};
+
 /* --- магазин --- */
 function swatch(cs){ return '<i style="background:linear-gradient(135deg,'+cs[0]+' 0 33%,'+cs[1]+' 33% 66%,'+cs[2]+' 66%)"></i>'; }
 var FLPV={oak:'repeating-linear-gradient(0deg,#e9d8ba 0 7px,#e1cdab 7px 8px)',herr:'repeating-linear-gradient(45deg,#e4cfa8 0 6px,#d8bf93 6px 12px)',check:'repeating-conic-gradient(#e8dcc0 0 25%,#a98f68 0 50%) 0 0/18px 18px',terr:'radial-gradient(#c9b48e 12%,transparent 13%) 0 0/9px 9px,radial-gradient(#a99a7c 12%,transparent 13%) 4px 5px/11px 11px,#efe6d2',
@@ -13711,7 +13642,7 @@ html body .u8tags{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0}
 html body .u8tags span{font:700 10.5px "Golos Text",sans-serif;color:var(--mut);background:var(--soft);border-radius:999px;padding:3px 8px}
 html body .u8tags span.lg{background:linear-gradient(var(--acc2),var(--acc));color:var(--accI)}
 html body .u8full{color:var(--badI)!important}
-html body .u8cb{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:7px;margin-top:10px}
+html body .u8cb{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:8px}
 html body .u8cb .btn{display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:48px;padding:7px 4px!important;margin:0!important;width:auto!important;white-space:nowrap}
 html body .u8cb .btn b{font:800 13px/1.1 "Golos Text",sans-serif}
 html body .u8cb .btn small{font:700 10.5px/1 "Golos Text",sans-serif;opacity:.75;margin:0}
@@ -13851,10 +13782,10 @@ hud2=function(){
   var top=document.querySelector('header.top'); if(!top||typeof S==='undefined'||!S) return;
   var box=document.getElementById('hud2');
   if(!box){ box=document.createElement('div'); box.id='hud2'; top.appendChild(box); top.classList.add('h2on'); }
-  var rev=(S.fin&&S.fin.today)?fmt(S.fin.today.rev||0):'0';
+
   var html='<div class="h2row h11"><div class="h2time">'+wIcon()+'<b>'+clockStr()+'</b><s>'+WEEKDAYS[weekday()]+' · д.'+S.day+'</s></div>'+
-    '<span class="h2c">'+IC.star+'<b>'+(S.rep||0).toFixed(1).replace('.',',')+'</b></span><span class="h2c">'+IC.lvl+'<b>'+S.level+'</b></span><i class="h2sp"></i>'+
-    '<div class="h2money'+(S.money<0?' neg':'')+'">'+IC.coin+'<div class="h11m"><b>'+fmt(S.money)+' ₽</b><s>+'+rev+' сегодня</s></div></div></div>';
+    '<span class="h2c">'+IC.lvl+'<b>'+S.level+'</b></span><i class="h2sp"></i>'+
+    '<div class="h2money'+(S.money<0?' neg':'')+'">'+IC.coin+'<div class="h11m"><b>'+fmt(S.money)+' ₽</b></div></div></div>';
   if(html!==H2C){ H2C=html; box.innerHTML=html; }
 };
 /* --- старт: логотип и карточки --- */
@@ -14781,7 +14712,7 @@ var BG_NEW_BLOGGER={id:'masha_terrier',n:'Лера',title:'Лера',role:'Ми�
 var bgRenderMore=renderMore;
 renderMore=function(p){
   bgRenderMore.apply(this,arguments);if(sub!=='book')return;var grid=p.querySelector('.vip-grid');if(!grid||grid.querySelector('[data-blogger="masha_terrier"]'))return;
-  var v=BG_NEW_BLOGGER,card=el('<button class="vip-tile met" data-blogger="masha_terrier"><img src="'+v.img+'" alt="Лера"><b>Лера</b><span>Миксолог · «Просвет»</span><i>'+(S.lera&&S.lera.met?('Визитов: '+S.lera.n+' из 5'):'Зайдёт сама')+'</i></button>');
+  var v=BG_NEW_BLOGGER,card=el('<button class="vip-tile met" data-blogger="masha_terrier"><img src="'+v.img+'" alt="Лера"><b>Лера</b><span>Миксолог · «Просвет»</span></button>');
   card.onclick=function(){queueModal({kind:'lera_card'},true);};grid.appendChild(card);
 };
 MODAL15.bg_new_blogger=function(box,m,btn){var v=BG_NEW_BLOGGER;box.append(el('<div class="vip-card"><img src="'+v.img+'" alt="Лера с терьером"><div><div class="eyebrow">Особый гость · блогер</div><h2>Лера с терьером</h2><p>Светлое каре, кепка и верный терьер на руках.</p><p>История её визита появится позже.</p></div></div>'),btn('Закрыть',closeModal,'ghost'));};
@@ -16272,26 +16203,7 @@ function lrStops(v){
   return VISITS[v].tour.map(function(x){ var p=Object.assign({},P[x[0]]); p.say=x[1]; return p; });
 }
 function lrLin(m,x,y,sp,dt){ var dx=x-m.x, dy=y-m.y, d=Math.hypot(dx,dy), st=sp*dt; if(d<=st||d<0.5){ m.x=x; m.y=y; return true; } m.x+=dx/d*st; m.y+=dy/d*st; if(Math.abs(dx)>.5) m.flip=dx<0; return false; }
-function leraTick(dt){
-  if(!S||typeof bcVisitClose!=='undefined'&&bcVisitClose) return;
-  var v=lrState();
-  if(!LRRUN){
-    if(v.task) lrTaskCheck();
-    if(v.n>=5||Date.now()<v.next||S.day<v.nextDay) return;
-    if(VIPRUN||LZRUN||S.active!=='main'||sheet||modals.length||!isWorking()||document.hidden) return;
-    LRRUN={stage:'in', v:v.n, x:DOOR[0], y:DOOR[1], t:0, flip:true, _ph:Math.random()};
-    bubble2(0,0,VISITS[v.n].hi,3000,LRRUN); return;
-  }
-  var m=LRRUN; m.t+=dt;
-  if(m.stage==='in'){ m.walk=true; if(moveTo(m,150,QUEUE_Y+46,44,dt)){ m.walk=false; m.stage='ask'; queueModal({kind:'lera', v:m.v},true); } return; }
-  if(m.stage==='tour'){
-    if(!m.route){ m.route=lrStops(m.v); m.ri=0; }
-    var st=m.route[m.ri]; if(!st){ m.stage='out'; return; }
-    if(!m.at){ m.walk=true; if(st.lin?lrLin(m,st.x,st.y,40,dt):moveTo(m,st.x,st.y,46,dt)){ m.walk=false; m.at=true; m.wait=0; m.flip=st.face?st.face<0:st.x<150; if(st.say) bubble2(0,0,st.say,2600,m); } return; }
-    m.wait+=dt; if(m.wait>=st.dur){ m.at=false; m.ri++; } return;
-  }
-  if(m.stage==='out'){ m.walk=true; m.flip=false; if(moveTo(m,DOOR[0]+14,DOOR[1],50,dt)) LRRUN=null; }
-}
+function leraTick(){ if(S?.lera?.task) lrTaskCheck(); }
 function lrDone(){ var v=lrState(), m=LRRUN; v.n=Math.max(v.n,(m?m.v:v.n)+1); v.met=true; v.next=Date.now()+30*60000; v.nextDay=S.day+RI(2,3); if(m){ m.stage='tour'; m.route=null; m.at=false; } save(); }
 
 function lrTaskCheck(){ var t=S.lera.task; if(!t) return;
@@ -16328,7 +16240,7 @@ MODAL15.lera=function(box,m,btn){
   if(k===2) box.append(btn('Принято',function(){ S.lera.task={day:S.day, need:30, done:0}; toast('Задание Леры: 30 кофейных сегодня'); closeModal(); lrDone(); }));
 };
 MODAL15.lera_card=function(box,m,btn){ var v=lrState();
-  box.append(head('Особый гость · миксолог','Лера',['Миксолог кофейни «Просвет». Ходит с фоксом, пьёт эспрессо в два глотка, говорит коротко.', v.met?('Визитов: '+v.n+' из 5'+(v.task?' · задание: '+v.task.done+' из '+v.task.need+' кофейных':'')):'Ещё не заходила. Зайдёт сама.']));
+  box.append(head('Особый гость · миксолог','Лера',['Миксолог кофейни «Просвет». Ходит с фоксом, пьёт эспрессо в два глотка, говорит коротко.']));
   if(v.drink){ var w=slides(); box.append(w); wireSlides(w); }
   box.append(btn('Канал Леры',lrOpen,'ghost'), btn('Закрыть',closeModal,'ghost'));
 };
@@ -16457,7 +16369,7 @@ function bcStaffIdleSpot(r,p){const width=Math.max(W,...TABLES.map(t=>t.x+42));c
 var bcServiceStaffWalk=staffWalk;staffWalk=function(id,r,s,p,dt){if(id!=='main'||!(p.walker||s.role==='Официант'||s.role==='Мойщица'&&p.k===1)||p.job||p.goal)return bcServiceStaffWalk.apply(this,arguments);const badDestination=Number.isFinite(p.tx)&&bcStaffBlocksService(r,p.tx,p.ty),badStop=(!p.walk||s.distract)&&bcStaffBlocksService(r,p.x,p.y);if(badDestination||badStop||p._serviceIdle){const dest=p._serviceIdle||bcStaffIdleSpot(r,p);p._serviceIdle=dest;p.tx=dest[0];p.ty=dest[1];p.home=dest;if(moveTo(p,dest[0],dest[1],hallWalkSpeed(s),dt)){p.walk=false;p.idle=4;p._serviceIdle=null;}return;}const result=bcServiceStaffWalk.apply(this,arguments);if(!p.job&&!p.goal&&bcStaffBlocksService(r,p.tx,p.ty)){const dest=bcStaffIdleSpot(r,p);p.tx=dest[0];p.ty=dest[1];}return result;};window.staffWalk=staffWalk;
 
 // Retired talk requests must not penalize employees from an existing save.
-var bcStaffTalkMigrate=migrate;migrate=function(){const result=bcStaffTalkMigrate.apply(this,arguments);for(const s of S.staff||[])if(s.wish?.k==='respect')s.wish=null;return result;};
+var bcStaffTalkMigrate=migrate;migrate=function(){const result=bcStaffTalkMigrate.apply(this,arguments);for(const s of S.staff||[])if(s.wish)s.wish=null;return result;};
 // Administrator-issued supplier openings belong to the account across cafe sales.
 var bcSupplierCreditNew=newState;newState=function(){var credits=S&&S.c&&S.c.supplierTickets,next=bcSupplierCreditNew.apply(this,arguments);if(credits)next.c.supplierTickets={...credits};return next;};
 document.title=(window.BrewCrewLab?'Админская':'Оригинал')+' · Brew Crew';
@@ -16534,7 +16446,7 @@ function ensureBtn(){ var tools=document.getElementById('u9tools'); if(!tools||!
 var booted=false;
 setInterval(function(){ try{ if(!S||!document.getElementById('sMoney')) return; if(Date.now()<NW_AT&&!window.__nwForce) return;
   ensureBtn();
-  if(!booted){ booted=true; rcCheck(); var st=nwState(); if(st&&st.can&&!(S.rc&&S.rc.pending)) setTimeout(function(){ queueModal({kind:'nw'}); },2500); }
+  if(!booted){booted=true;rcCheck();}
   else if(S.rc) S.rc.seen=Date.now();
 }catch(e){ console.error(e); } },2000);
 
@@ -16565,7 +16477,7 @@ refreshAfford=function(){ document.querySelectorAll('[data-cost]').forEach(funct
 document.addEventListener('click',function(e){ var b=e.target&&e.target.closest&&e.target.closest('button.mn-short[data-cost]'); if(!b) return;
   e.preventDefault(); e.stopImmediatePropagation(); var need=Math.max(0,(+b.dataset.cost)-S.money);
   if(!canPay()||Date.now()-lastOffer<3600000||(S.level||1)<3){ toast('Не хватает '+fmt(need)+' ₽'); return; }
-  lastOffer=Date.now(); queueModal({kind:'mn_short', need:need},true); },true);
+  toast('Не хватает '+fmt(need)+' ₽'); },true);
 MODAL15.mn_short=function(box,m,btn){ var p=packFor(m.need), ws=weekendStart(), wkOk=ws&&!(S.mnWk===ws)&&WK.cash>=m.need;
   box.append(el('<div class="mn-h"><div class="eyebrow">Касса</div><h2>Не хватает '+fmt(m.need)+' ₽</h2><p>Можно подкопить, а можно добрать прямо сейчас и сразу вложить в кофейню.</p></div>'));
   if(wkOk) box.append(el('<div class="mn-card mn-wk"><b>'+WK.n+' · вдвое выгоднее</b><span>+'+fmt(WK.cash)+' ₽ и гостей +20% на сутки. Только до воскресенья.</span></div>'), btn('Взять за '+WK.stars+' ★',function(){ closeModal(); buyStars(WK.id); }));
@@ -17207,18 +17119,13 @@ var FUNNY={normal:1, absurd:1};
 function isFunny(inc){ var d=evDef(inc); return !!(d&&FUNNY[d.cat]); }
 
 /* 1. смешные события всплывают окном и приходят чаще */
-var _pi=pushIncident; pushIncident=function(id,data){ var before=S.uid; var r=_pi.apply(this,arguments);
-  try{ var inc=S.incidents.find(function(i){ return i.uid>=before&&i.id===id; }); if(inc&&isFunny(inc)&&!HOOK.quiet) queueModal({kind:'inc', uid:inc.uid, auto:true}); }catch(e){} return r; };
-HOOK.event=pushIncident;
+
 var _se=scheduleEvents; scheduleEvents=function(nowReal){ var a=S.nextEv, b=S.nextAbsurd; var r=_se.apply(this,arguments);
   try{ if(S.nextEv!==a&&S.nextEv>nowReal+5*60000) S.nextEv=nowReal+R(150,300)*1000; if(S.nextAbsurd!==b&&S.nextAbsurd>nowReal+10*60000) S.nextAbsurd=nowReal+R(360,600)*1000;
     if(a==null&&S.nextEv) S.nextEv=Math.min(S.nextEv,nowReal+90000); }catch(e){} return r; };
 
 /* 2. сгоревшее событие решает команда, а развязку показываем потом */
-var _ei=expireIncident; expireIncident=function(inc){ try{ if(inc&&isFunny(inc)&&inc.id!=='absent'&&inc.id!=='conflict'){ var d=evDef(inc); if(d&&d.o&&d.o.length){
-    var ok=d.o.map(function(o,k){ return k; }).filter(function(k){ var o=d.o[k]; return !o.req||o.req(S,inc); }); var k=pick(ok.length?ok:[0]);
-    var opt=fillText(d.o[k].t,inc); var res=resolveIncident(inc,k,true)||{}; S.missed=(S.missed||[]).concat([{t:res.title||fillText(d.t,inc), o:opt, out:res.out||''}]).slice(-6); HOOK.struct(); save(); return; } } }catch(e){}
-  return _ei.apply(this,arguments); };
+
 MODAL15.missed=function(box,m,btn){ var list=(S.missed||[]).slice(-5); S.missed=[]; save();
   box.append(el('<div class="eyebrow">Пока тебя не было</div>')); box.append(el('<h2>Команда решила сама</h2>'));
   list.forEach(function(x){ box.append(el('<div class="fun-miss"><b>'+esc(x.t)+'</b><span class="fun-o">Решили: '+esc(x.o)+'</span><span>'+esc(x.out)+'</span></div>')); });
@@ -17263,13 +17170,7 @@ cv.addEventListener('pointerdown',function(e){ try{ if(sheet||!S||(typeof modals
 }catch(err){} });
 window.FUN_TAP={cat:TAP_CAT,husky:TAP_HUS,yeti:TAP_YETI,pen:TAP_PEN,ded:TAP_DED};
 
-/* 5. зал живее: реплики раз в 40–70 секунд от любого гостя */
-var gT=25; var _bt=bubblesTick; bubblesTick=function(dt){ _bt.apply(this,arguments); try{ var r=RT[S.active]; if(!r) return; gT-=dt; if(gT>0) return; gT=R(40,70);
-  var cand=r.queue.filter(function(g){ return !g.hidden&&(g.state==='queue'||g.state==='sit'||g.state==='wait'); }); if(!cand.length) return; var g=pick(cand);
-  var line=g.state==='sit'&&chance(0.5)?pick(TAP_S):pickLine(GUEST_LINES14,'g'); bubble2(0,0,line,3000,g); }catch(e){} };
 
-/* показываем «Пока тебя не было», когда игрок вернулся */
-setInterval(function(){ try{ if(!S||!S.missed||!S.missed.length||document.hidden||sheet||modals.length||Date.now()<(window.__retUntil||0)+5000) return; queueModal({kind:'missed'},false); }catch(e){} },4000);
 
 try{ var st=document.createElement('style'); st.textContent='.fun-miss,.fun-news{display:flex;flex-direction:column;gap:3px;padding:9px 0;border-top:1px dashed rgba(90,60,30,.25)}.fun-miss b,.fun-news b{font:800 14px "Golos Text",sans-serif}.fun-miss span,.fun-news span{font-size:13px;line-height:1.35}.fun-o{opacity:.7;font-style:italic}.fun-news.lead b{font-size:17px;text-transform:uppercase;letter-spacing:.02em}'; document.head.appendChild(st); }catch(e){}
 })();
@@ -17323,14 +17224,8 @@ var CHAT=[
  [['a','гость оставил на салфетке номер телефона'],['b','чей?'],['a','свой. и подпись «для кофемашины»']]
 ];
 var SOLO=[['a','кто-нибудь видел мой маркер для стаканов?'],['a','я снова написал на стакане «Дима» вместо «Даша». Это третий раз'],['a','сегодня всё идёт по плану. Плана нет, но всё идёт'],['a','если что, я на складе. Морально'],['a','официально заявляю: я устал, но красиво']];
-var chatEl=null, chatQ=[], chatBusy=false;
-function chatShow(name,text){ chatQ.push([name,text]); if(!chatBusy) chatNext(); }
-function chatNext(){ var m=chatQ.shift(); if(!m){ chatBusy=false; if(chatEl) chatEl.classList.remove('on'); return; } chatBusy=true;
-  if(!chatEl){ chatEl=document.createElement('div'); chatEl.className='fchat'; document.body.appendChild(chatEl); }
-  chatEl.innerHTML='<i>Чат смены</i><b>'+esc(m[0])+'</b><span>'+esc(m[1])+'</span>'; chatEl.classList.add('on'); cnt('chat');
-  setTimeout(chatNext, Math.min(5200, 1900+m[1].length*45)); }
-function chatSeq(){ var c=crew(); if(!c.length) return; var a=pick(c), others=c.filter(function(s){return s!==a;}), b=others.length?pick(others):null;
-  var seq=b?pick(CHAT):[pick(SOLO)]; seq.forEach(function(m){ var who=m[0]==='a'?a:b; if(who) chatShow(who.name, m[1]); }); }
+function chatShow(){}
+function chatSeq(){}
 window.funChat=chatShow;
 
 /* ---------- 5. причуда дня ---------- */
@@ -17364,8 +17259,7 @@ var WEIRD={
  runner:{n:'Бегун', in:['Мне что-нибудь без всего. Я на пробежке','Двадцать километров позади, хочу круассан'], tap:['Не задерживайте, у меня пульс остывает','Это не пот, это энтузиазм','Пробежка закончилась у вас, совпадение']}
 };
 var WK=Object.keys(WEIRD), weirdActive=null;
-var _sg=spawnGuest; spawnGuest=function(id,reg){ var r=_sg.apply(this,arguments); try{ if(reg||id!==S.active||weirdActive||(S.level||1)<2||!chance(0.07)) return r; var rr=rt(id), g=rr.guests[rr.guests.length-1]; if(!g||g.reg||g.weird) return r;
-  var k=pick(WK); g.weird=k; weirdActive=g; cnt('weird'); setTimeout(function(){ try{ if(g.state!=='leave'&&!g.hidden) bubble2(0,0,pick(WEIRD[k].in),3000,g); }catch(e){} },1400); }catch(e){} return r; };
+
 function gh(g){ return 62*((g.h||56)/56); }
 function pxr(x,y,w,h,c){ ctx.fillStyle=c; ctx.fillRect(Math.round(x),Math.round(y),w,h); }
 function drawWeird(g,now){ var x=g.x, y=g.y, H=gh(g), t=now/1000, k=g.weird, sit=g.state==='sit';
@@ -17452,8 +17346,7 @@ var chatT=90, lastDay=null, qT=60;
 var _bt=bubblesTick; bubblesTick=function(dt){ _bt.apply(this,arguments); try{ if(!S) return;
   if(lastDay!==S.day){ if(lastDay!=null&&S.isOpen) newQuirk(); lastDay=S.day; if(!quirkToday()&&S.isOpen&&crew().length&&!F().quirk) newQuirk(); }
   if(!S.isOpen||document.hidden) return;
-  chatT-=dt; if(chatT<=0){ chatT=R(150,330); if(!(S.rush&&S.rush.until>absNow())) chatSeq(); }
-  var q=quirkToday(); qT-=dt; if(q&&qT<=0){ qT=R(70,140); var d=QK.find(function(x){ return x.k===q.k; }), p=RT[S.active]&&RT[S.active].staff[q.sid]; if(d&&p) bubble2(0,0,pick(d.l),2800,p); }
+
   rpT-=dt; if(rpT<=0){ rpT=R(1200,2100); if(rpT&&(S.level||1)>=3&&F().rpInit) pushIncident(pick(['rp_flyers','rp_cookie','rp_hotdog','rp_reviews','rp_milk','rp_order','rp_sign'])); F().rpInit=1; }
 }catch(e){} };
 setInterval(function(){ try{ if(S) achTick(); }catch(e){} },6000);
@@ -17585,11 +17478,7 @@ cv.addEventListener('pointerdown',function(e){ try{ if(sheet||!S||modals.length)
 var _bt=bubblesTick; bubblesTick=function(dt){ _bt.apply(this,arguments); try{ if(!S||!S.isOpen||HOOK.quiet) return; var r=rt(S.active);
   r.guests.forEach(function(g){ if(g.state==='leave'&&!seenLeave.has(g)){ seenLeave.add(g); if(COINS.length<3&&chance(0.07)&&g.y<DOOR[1]-10) COINS.push({x:g.x+R(-6,6), y:g.y+2, v:R(40,150), room:S.active, t:Date.now()}); } });
   COINS=COINS.filter(function(c){ return Date.now()-c.t<180000; });
-  phT-=dt; if(phT<=0){ phT=R(240,420); if(!PHONE&&S.active==='main') PHONE={call:pick(CALLS), t:Date.now()}; }
-  if(PHONE&&Date.now()-PHONE.t>22000){ PHONE=null; }
-  brT-=dt; if(brT<=0){ brT=R(360,600); if(!BIRD&&S.active==='main'){ var tbs=(function(){try{return bcPlacesTables();}catch(e){return [];}})().filter(function(t){ return t&&t.x!=null; }); var tb=tbs.length?pick(tbs):null; if(tb) BIRD={x:tb.x+(chance(0.5)?-13:13), y:tb.y-13, t:Date.now()}; } }
-  if(BIRD&&Date.now()-BIRD.t>25000){ BIRD=null; spend(M(150),'other','Птица утащила выпечку'); chat('Мойщица', pick(STEAL)); }
-  mkT-=dt; if(mkT<=0){ mkT=mkTry()?R(170,280):25; }
+
 }catch(e){} };
 mkT=R(70,130);
 
@@ -17679,80 +17568,11 @@ cv.addEventListener('pointerdown',function(e){ try{ if(sheet||!S||modals.length)
   for(var i=r.guests.length-1;i>=0;i--){ var g=r.guests[i]; if(!g.ask||g.hidden||g.state==='leave'||g.weird) continue; if(x>g.x-15&&x<g.x+15&&y>g.y-GH(g)-16&&y<g.y+4){ e.stopImmediatePropagation(); e.preventDefault(); openMenu(g); return; } } }catch(err){} },true);
 var _bt=bubblesTick; bubblesTick=function(dt){ _bt.apply(this,arguments); try{ if(!S||!S.isOpen||HOOK.quiet) return;
   if(cur&&(cur.state==='leave'||!cur.ask||Date.now()-cur.askAt>50000)){ if(cur.ask&&cur.state!=='leave'){ cur.ask=null; } cur=null; }
-  rt(S.active).guests.forEach(function(g){ if(g.weird&&!g.ask&&!g.askDone&&g.state!=='leave'&&!g.hidden){ g.ask='weird'; g.askAt=Date.now(); } if(g.ask&&g!==cur&&g.ask!=='weird'&&Date.now()-g.askAt>50000) g.ask=null; });
-  askT-=dt; if(askT<=0){ askT=assign()?R(150,260):20; } }catch(e){} };
+}catch(e){} };
 window.GMENU={force:function(k){ cur=null; var r=rt(S.active); var g=r.guests.filter(function(x){ return eligible(x,'any'); })[0]; if(!g) return false; g.ask=k||'regular'; g.askAt=Date.now(); cur=g; return g.gid; }};
 })();
 
-/* ================= 27.11: собеседование 2.0 — сам выбираешь вопросы, тестовое задание, неожиданности по ходу ================= */
-(function(){
-/* вопрос: n — обычные ответы, остальное — ответы, которые выдают странность */
-var IQ=[
- {q:'Почему ушёл с прошлой работы?', n:['Закрылась кофейня. Хорошая была','Переехал. Ездить было по два часа','Хотелось расти, а там некуда'], late:'Там слишком рано открывались. В восемь, представляете?', drinker:'По понедельникам у меня... сложно', lover:'Сложно работать, когда расстаёшься с администратором', blogger:'Меня уволили за видео про начальника. Оно набрало 400 тысяч', thief:'Там странно считали десерты. Всегда не сходилось'},
- {q:'Во сколько тебе удобно приходить?', n:['Как скажете. Могу к открытию','К восьми нормально, я жаворонок','Мне без разницы, главное график заранее'], late:'К открытию. Плюс-минус полтора часа', sleepy:'А можно к обеду? Утром я не человек', workaholic:'Я могу вообще не уходить. У меня раскладушка в машине'},
- {q:'Как отдыхаешь после смены?', n:['Сплю. Иногда кино','Гуляю с собакой','Хожу в зал, чтобы спина не болела'], drinker:'С ребятами. В баре. Каждый день, но культурно', workaholic:'Отдыхаю? Это когда моешь питчеры дома?', blogger:'Монтирую. У меня по три ролика в день', smoker:'Выхожу покурить. Потом ещё раз'},
- {q:'Гость говорит, что латте горький. Что сделаешь?', n:['Извинюсь и переделаю','Уточню, что не так, и предложу другой','Переделаю мягче и угощу печеньем'], bore:'Объясню ему про экстракцию. С графиками', talker:'Сяду рядом, поговорим. Может, у него день горький, а не латте', philo:'Скажу, что вся жизнь немного горчит', genius:'Скажу, что он не готов к этому латте. Пока'},
- {q:'Сколько перерывов тебе нужно за смену?', n:['Один на обед, и хватит','Как положено по закону','Если запары нет, то один-два'], smoker:'Каждые сорок минут. Но по пять минут! Почти', sleepy:'Один. Часа на два. Можно лёжа?', workaholic:'Перерыв это для слабых'},
- {q:'Чем займёшься, когда в зале пусто?', n:['Протру всё, проверю склад','Подготовлю заготовки','Почищу машину, она это любит'], blogger:'Сниму эстетичный ролик. Пустой зал сейчас в тренде', talker:'Пойду на улицу, позову людей. Поболтаю', thief:'Проверю витрину с десертами. Очень внимательно', sleepy:'Закрою глаза на минутку. Чисто моргнуть'},
- {q:'Как относишься к служебным романам?', n:['Работа отдельно, личное отдельно','Не моё, я тут кофе варить','Если не мешает работе, то всё равно'], lover:'Положительно. Кстати, кто у вас на кассе работает?', philo:'Любовь, как и кофе, лучше в моменте'},
- {q:'Какой твой любимый десерт на витрине?', n:['Я не по сладкому','Чизкейк, но я не ем на работе','Не знаю, ещё не пробовал'], thief:'Все. Я их знаю наизусть. По весу'},
- {q:'Опиши себя одним словом', n:['Надёжный','Спокойный','Быстрый'], philo:'Одним словом нельзя описать то, что ещё не закончилось', genius:'Гений. Это не хвастовство, а диагноз', bore:'Пунктуальный. И точный. И правильный. Это три слова, извините', workaholic:'Работа'},
- {q:'Что у тебя сейчас открыто в телефоне?', n:['Карты, как к вам доехать','Чат с мамой','Ничего, он сел'], blogger:'Прямой эфир. Скажите «привет» подписчикам', lover:'Сайт знакомств. Но это для друга'},
- {q:'Какой у тебя идеальный понедельник?', n:['Обычный рабочий','Без запары с утра','С хорошими гостями'], drinker:'Когда я на нём не работаю', sleepy:'Это тот, который я проспал', late:'Тот, что начинается в одиннадцать'},
- {q:'Расскажи о самом сложном госте', n:['Мужчина, который хотел капучино без пенки и с пенкой. Справились','Девушка, которая плакала над раф. Мы поговорили','Ребёнок, который заказал эспрессо. Мама разрешила'], talker:'О, сейчас! Это займёт минут сорок, вы не спешите?', genius:'Сложных гостей нет. Есть непонятые мной гости. Ой, наоборот', bore:'Гость, который не знал, что такое степень обжарки. Я его научил. Он плакал'}
-];
-var TEST={
- 'Бариста':['Сварить эспрессо при тебе',['Шот вытек за четыре секунды. Это чай','Нормальный эспрессо. Можно пить','Ровный шот, плотная крема. Знает, что делает','Сделал так, что ты захотел остаться на смену сам','Ты не знал, что эспрессо может так пахнуть']],
- 'Кассир':['Посчитать сдачу с пяти тысяч за 3 270',['Дал сдачу 2 830. Потом 1 730. Потом заплакал','Посчитал, но медленно и на калькуляторе','Посчитал в уме за секунду','Посчитал и параллельно продал тебе десерт','Посчитал, продал десерт и оформил карту лояльности']],
- 'Официант':['Пронести поднос с шестью стаканами через зал',['Не донёс до первого стола','Донёс четыре из шести','Донёс все, не пролил','Донёс все и улыбался','Донёс, развернулся и рассказал про блюдо дня']],
- 'Повар':['Приготовить сырники',['Сырники стали одним большим сырником','Съедобно. Чуть подгорели','Ровные, румяные, как у бабушки','Ровные, румяные, и с соусом, которого нет в меню','Ты съел четыре и попросил рецепт']],
- 'Мойщица':['Отмыть питчер после рафа',['Помыл. Теперь он пахнет рафом сильнее','Отмыл, но долго','Отмыл быстро и чисто','Отмыл питчер и заодно раковину','Отмыла так, что в питчере видно будущее']]
-};
-var EV=[
- {t:'Звонит мама кандидата. Он берёт трубку: «Да, мам. Нет, мам. Я на собеседовании. Да, поел».', o:null},
- {t:'В дверь заглядывает мама кандидата: «Он у меня очень хороший!» И уходит.', o:null},
- {t:'Кандидат кладёт на стол коробку конфет «просто так».', o:[['Взять конфеты','Взяли. Конфеты вкусные. Кандидат доволен',function(c){ c.ivMood=1; }],['Вернуть','Вернули. Кандидат смутился, но зауважал',function(c){}]]},
- {t:'«А у вас кофе для сотрудников бесплатный?»', o:[['Да, конечно','Кандидат заметно оживился',function(c){ c.ivMood=1; }],['Нет','«Понятно». Кандидат посмотрел на дверь',function(c){ if(chance(0.3)) c.ivLeft='Кандидат вспомнил, что у него утюг. Ушёл'; }]]},
- {t:'«Я хочу на двадцать процентов больше, чем в объявлении».', o:[['Пообещать премию при найме, 5 000 ₽','Договорились. Кандидат готов выкладываться',function(c){ c.ivBonus=5000; }],['Отказать','Кандидат вздохнул',function(c){ if(chance(0.35)) c.ivLeft='Кандидат сказал «я подумаю» и ушёл думать навсегда'; }]]},
- {t:'Звонит бывший начальник кандидата. Ты на громкой связи.', o:[['Спросить про кандидата','',function(c){ c.ivTold=1; }],['Сбросить','Сбросили. Кандидат выдохнул',function(c){}]]},
- {t:'Кандидат пришёл с собакой. Собака сразу легла под стол и уснула.', o:null},
- {t:'Кандидат спрашивает, можно ли ему работать в наушниках. «Я так лучше слышу гостей».', o:null}
-];
-var BOSS={none:'Хороший. Жалко, что ушёл', genius:'Гений. Но раз в неделю уходит обиженным. Мы его так и звали: «Гений, вернись»', late:'Если он придёт до обеда, это праздник', talker:'Он у нас очередь разговорами держал. Гости не уходили, но и не покупали', thief:'Десерты при нём уходили. Не через кассу', smoker:'Он курит больше, чем работает', sleepy:'Будите его, если что. Он не обижается', blogger:'Он нас прославил. И опозорил. Одним видео', bore:'Это тот, что учил гостей пить кофе? Удачи вам', drinker:'Понедельник у него выходной. Неофициальный', philo:'Мы до сих пор думаем над его фразой про капучино', workaholic:'Он у нас ночевал. Буквально', lover:'Он женился на нашем администраторе. Потом развёлся. Потом на кассире'};
-function iq(x,c){ var t=x[c.quirk]; return t?{a:t,catch:true}:{a:pick(x.n),catch:false}; }
-var _qm=queueModal; queueModal=function(m,front){ if(m&&m.kind==='interview'){ var c=(S.cands||[]).find(function(x){ return x.id===m.cid; }); if(c&&!c.iv2done&&!c.interviewed){ return _qm.call(this,{kind:'iv2', cid:m.cid},front); } } return _qm.apply(this,arguments); };
-MODAL15.iv2=function(box,m,btn){ var c=(S.cands||[]).find(function(x){ return x.id===m.cid; }); if(!c){ setTimeout(closeModal,0); return; }
-  var st=m.st||(m.st={pool:IQ.slice().sort(function(){ return Math.random()-0.5; }).slice(0,5), asked:[], left:3, test:false, ev:chance(0.45)?pick(EV):null, evDone:false, caught:false, log:[]});
-  box.append(el('<div class="row"><div class="spr" style="'+sprStyle(staffSpr(c),60)+'"></div><div><div class="eyebrow">Собеседование · '+esc(c.role)+'</div><h2>'+esc(c.name)+'</h2><div class="d">'+(st.test?'Уровень '+c.lvl+', проверено':'Говорит, что уровень '+c.lvl)+'</div></div></div>'));
-  var qd=el('<div class="qa"></div>'); box.appendChild(qd);
-  st.log.forEach(function(l){ qd.appendChild(el('<div class="'+l[0]+'">'+esc(l[1])+'</div>')); });
-  function redraw(){ closeModal(); queueModal(m,true); }
-  if(c.ivLeft){ box.append(el('<div class="verdict">'+esc(c.ivLeft)+'</div>')); box.append(btn('Ну и ладно',function(){ S.cands=S.cands.filter(function(x){ return x!==c; }); closeModal(); save(); try{ renderPanel(); }catch(e){} })); return; }
-  /* неожиданность после первого вопроса */
-  if(st.ev&&!st.evDone&&st.asked.length>=1){ var e=st.ev; box.append(el('<div class="verdict">'+esc(e.t)+'</div>'));
-    if(!e.o){ st.evDone=true; st.log.push(['a',e.t]); box.append(btn('Продолжить',redraw)); return; }
-    e.o.forEach(function(o,i){ box.append(btn(o[0],function(){ o[2](c); st.evDone=true; st.log.push(['q',e.t]); var txt=o[1]; if(c.ivTold){ txt='Бывший начальник: «'+BOSS[c.quirk]+'»'; st.caught=true; c.ivTold=0; } if(txt) st.log.push(['a',txt]); redraw(); }, i?'ghost':'')); }); return; }
-  if(st.left>0){ box.append(el('<div class="d" style="margin:8px 0 4px">Осталось вопросов: '+st.left+'</div>'));
-    st.pool.forEach(function(x){ if(st.asked.indexOf(x)>=0) return; box.append(btn(x.q,function(){ var r=iq(x,c); st.asked.push(x); st.left--; if(r.catch) st.caught=true; st.log.push(['q',x.q]); st.log.push(['a','— '+r.a]); try{ sfx('tap'); }catch(e){} redraw(); },'ghost')); });
-    var T=TEST[c.role]; if(T&&!st.test) box.append(btn('Тестовое задание: '+T[0].toLowerCase(),function(){ st.test=true; st.left--; var real=c.realLvl||c.lvl; var res=T[1][Math.max(0,Math.min(4,real-1))]; st.log.push(['q','Тестовое задание']); st.log.push(['a',res]); if(c.claim){ c.ivSaid=c.lvl; c.lvl=real; c.claim=false; } c.interviewed=true; redraw(); },'ghost'));
-    box.append(btn('Хватит, решаю',function(){ st.left=0; redraw(); }));
-    return; }
-  /* итог */
-  c.iv2done=true; if(st.caught||c.quirk==='none'&&st.asked.length>=2) c.ivQ=1;
-  var v=[];
-  if(st.caught) v.push(c.quirk!=='none'?'Похоже: <b>'+esc(qN(c))+'</b>. '+esc(QUIRKS[c.quirk].d):'Нормальный человек.');
-  else if(c.quirk==='none'&&st.asked.length>=2) v.push('Ничего странного не заметил. Похоже, нормальный человек.');
-  else v.push('Характер так и не понял. Вопросы были не те.');
-  if(st.test) v.push(c.ivSaid&&c.ivSaid!==c.lvl?'Говорил'+he(c,'','а')+', что уровень '+c.ivSaid+'. На деле <b>'+c.lvl+'</b>.':'Уровень '+c.lvl+' подтвердился.');
-  else v.push('Уровень не проверял. Остаётся верить на слово.');
-  if(c.ivBonus) v.push('Обещана премия при найме: '+fmt(c.ivBonus)+' ₽.');
-  box.append(el('<div class="verdict">'+v.join('<br>')+'</div>'));
-  var list=staffIn(S.active), full=list.filter(function(s){ return s.role===c.role&&s.today!=='sub'&&!s.isYou; }).length>=staffCap(c.role);
-  function take(grey){ if(full){ toast('Мест на эту роль нет'); return; } var cost=c.ivBonus||0; if(S.money<cost){ toast('Не хватает денег на премию'); return; } closeModal(); doHire(c,S.active,grey?'grey':'white',cost); if(c.ivMood){ try{ c.mood=Math.min(100,(c.mood||60)+15); }catch(e){} } try{ renderPanel(); }catch(e){} }
-  if(!full){ box.append(btn('Принять',function(){ take(false); }), btn('В серую',function(){ take(true); },'ghost')); }
-  box.append(btn('Отказать',function(){ S.cands=S.cands.filter(function(x){ return x!==c; }); closeModal(); save(); try{ renderPanel(); }catch(e){} },'ghost'), btn('Подумать',function(){ closeModal(); save(); try{ renderPanel(); }catch(e){} },'ghost'));
-  save(); };
-})();
+
 
 /* ================= 27.11: сюжет «Бизнес-центр напротив» — бесплатный кофе в офисы, слухи, дружба или война ================= */
 (function(){
@@ -18335,14 +18155,7 @@ window.econ2Rate=econ2TurnoverRate;
 setInterval(function(){ try{ if(typeof CFG!=='undefined'&&CFG&&CFG.ok) window.__econ2=!CFG.econ2off; }catch(e){} },3000);
 /* договор с «Галактикой» — вдвое меньше */
 var _inc=income; income=function(v,cat,why){ if(window.__econ2&&why==='Договор с «Галактикой»') v=Math.round(v*0.5/100)*100; return _inc.call(this,v,cat,why); };
-/* «не хватает денег» — предложить кассу за звёзды */
-var lastOffer=0;
-MODAL15.cashq=function(box,m,btn){ box.append(el('<div class="eyebrow">Касса</div>')); box.append(el('<h2>Не хватает денег</h2>')); box.append(el('<p>Можно подождать выручку. А можно пополнить кассу прямо сейчас — сумма фиксированная, без налога, и сутки гостей на 20% больше.</p>'));
-  [['cash_s','3 000 000 ₽',149],['cash_m','10 000 000 ₽',449],['cash_l','25 000 000 ₽',999]].forEach(function(o){ box.append(btn(o[1]+' за '+o[2]+' звёзд',function(){ closeModal(); try{ buyStars(o[0]); }catch(e){} },'ghost')); });
-  box.append(btn('Подожду',function(){ closeModal(); })); };
-function offer(msg){ try{ if(!window.__econ2||!/^Не хватает денег/.test(String(msg||''))) return; if(!tg||!tg.openInvoice) return; if(Date.now()-lastOffer<10*60000) return; if(modals&&modals.length) return; lastOffer=Date.now(); queueModal({kind:'cashq'}); }catch(e){} }
-var _t=toast; toast=function(msg){ var r=_t.apply(this,arguments); offer(msg); return r; };
-try{ if(HOOK&&HOOK.toast){ var _ht=HOOK.toast; HOOK.toast=function(msg){ var r=_ht.apply(this,arguments); if(_ht!==toast) offer(msg); return r; }; } }catch(e){}
+
 })();
 /* ================= 01.12: экономика 3 — гости уходят и пишут отзывы, рынок поставщиков, сезоны, содержание улучшений, переманивание. Под выключателем /econ2off ================= */
 (function(){
@@ -18582,13 +18395,7 @@ var _sm=window.staffModal; window.staffModal=function(box,m,btn){
 };
 
 /* ---------- план недели ---------- */
-MODAL15.bfplan=function(box,m,btn){ var p=B().plan; box.append(el('<div class="eyebrow">План на неделю</div>')); box.append(el('<h2>Цель: '+fmt(p.target)+' ₽ выручки</h2>'));
-  box.append(el('<p>Это на 10% больше, чем на прошлой неделе. Выполните — команда получит премию из фонда. Можно пообещать заранее: так все стараются сильнее, но если не выйдет, обида тоже сильнее.</p>'));
-  box.append(btn('Пообещать премию за план',function(){ p.promised=true; crewAll().forEach(function(x){ x.mood=clamp(x.mood+5,0,100); }); closeModal(); toast('Команда загорелась. Теперь не подведи'); save(); }));
-  box.append(btn('Без обещаний',function(){ closeModal(); },'ghost')); };
-function weekStart(){ var b=B(), wk=Math.floor(S.day/7); if(b.plan&&b.plan.wk===wk) return; if(S.level<4||crewAll().length<2){ b.plan=null; return; }
-  var h=(S.fin.hist||[]).slice(0,7), rev=h.reduce(function(a,f){ return a+(f.rev||0); },0); if(h.length<5||rev<=0){ b.plan=null; return; }
-  b.plan={wk:wk, target:Math.round(rev*1.1/1000)*1000, rev:0, promised:false}; if(!HOOK.quiet) queueModal({kind:'bfplan'}); }
+
 function weekEnd(){ var b=B(), p=b.plan; if(!p) return; var cs=crewAll();
   if(p.rev>=p.target){ var cost=cs.reduce(function(a,x){ return a+Math.round(shiftPay(x)/100)*100; },0), paid=b.fund>=cost&&S.money>=cost;
     if(paid){ b.fund-=cost; spend(cost,'wages','Премия команде за план недели'); cs.forEach(function(x){ x.mood=clamp(x.mood+(p.promised?35:25),0,100); x.bfLog=(x.bfLog||[]); x.bfLog.push(S.day); x.bfLast=S.day; }); if(!HOOK.quiet) queueModal({kind:'note', title:'План недели выполнен', text:'Выручка '+fmt(p.rev)+' ₽ при плане '+fmt(p.target)+'. Из фонда выдано '+fmt(cost)+' ₽ премий всей команде. Все довольны'+(p.promised?', а обещание выполнено — вдвойне.':'.')}); }
@@ -18598,10 +18405,11 @@ function weekEnd(){ var b=B(), p=b.plan; if(!p) return; var cs=crewAll();
 
 /* ---------- вечер: фонд, долг, отгулы, план ---------- */
 var _cd=closeDay; closeDay=function(){ var wk0=Math.floor(S.day/7); var r=_cd.apply(this,arguments); try{ if(!on()) return r; var b=B(), f=(S.fin.hist||[])[0];
-  if(f){ var p=opProfit(f); if(p>0&&b.pct>0){ var add=Math.round(p*b.pct/100/100)*100; if(b.debt>0){ var rep=Math.min(b.debt,add); b.debt-=rep; add-=rep; } b.fund+=add; }
+  if(f){var p=opProfit(f);if(p>0&&b.pct>0&&b.debt>0) b.debt-=Math.min(b.debt,Math.round(p*b.pct/100/100)*100);
     if(b.plan) b.plan.rev+=(f.rev||0); }
   S.staff.forEach(function(x){ if(x.tmrOff===S.day){ x.today='off'; x.fatigue=clamp(x.fatigue-40,0,100); x.mood=clamp(x.mood+15,0,100); } });
-  if(Math.floor(S.day/7)!==wk0){ weekEnd(); weekStart(); } else if(!b.plan) weekStart(); }catch(e){} return r; };
+  if(Math.floor(S.day/7)!==wk0 && b.plan?.promised) weekEnd();
+  else if(!b.plan?.promised) b.plan=null; }catch(e){} return r; };
 })();
 /* 02.12: отзывы — автор того же пола, что и текст; точка в конце; «Видел всё» */
 (function(){
@@ -18815,7 +18623,7 @@ Promise.resolve(window.BrewCrewLab?.ready).then(function(){return BrewCrewFreeze
 </script>
 <script src="long-table-lab.js?v=2"></script>
 <link rel="stylesheet" href="cafe-ui.css?v=2">
-<script src="cafe-ui.js?v=2"></script>
+<script src="cafe-ui.js?v=3"></script>
 <script src="panel-scroll.js?v=1"></script>
 <link rel="stylesheet" href="supplier-lab.css?v=3">
 <script src="supplier-rules.js?v=10"></script>
@@ -18825,7 +18633,7 @@ Promise.resolve(window.BrewCrewLab?.ready).then(function(){return BrewCrewFreeze
 <link rel="stylesheet" href="supplier-additions.css?v=4">
 <script src="supplier-additions.js?v=4"></script>
 <link rel="stylesheet" href="inventory-polish.css?v=8">
-<script src="inventory-polish.js?v=12"></script>
+<script src="inventory-polish.js?v=13"></script>
 <link rel="stylesheet" href="invitations-polish.css?v=5">
 <script src="invitations-polish.js?v=5"></script>
 <style>

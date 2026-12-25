@@ -230,7 +230,7 @@ renderInv=function(p){
   p.append(root);
 };
 if(window.BrewCrewLab){
-const oldStaff=staffModal;staffModal=function(box,m,btn){oldStaff.apply(this,arguments);box.classList.add('bc-staff-compact');const hit=[...box.querySelectorAll('.acts>button')].find(b=>/^Дать пиздюлей/.test(b.textContent)),close=[...box.children].find(b=>b.tagName==='BUTTON'&&b.textContent.trim()==='Закрыть');if(hit){hit.classList.add('bc-staff-punish');hit.title=hit.textContent;const push=[...box.querySelectorAll('.acts>button')].find(b=>/^Подогнать/.test(b.textContent));if(push)push.before(hit);}if(close){close.remove();close.classList.add('bc-staff-close','bc-staff-close-floating');}const body=n('div','bc-staff-content');for(const child of [...box.childNodes])body.append(child);box.append(body);if(close)box.append(close);};window.staffModal=staffModal;
+
 function adminBadge(){const badge=document.getElementById('bc-lab-label'),hud=document.querySelector('header.top');if(!badge)return;badge.hidden=!S||!hud||!!sheet||modals.length>0||!!document.querySelector('.sup-overlay');if(hud){badge.style.left='auto';badge.style.bottom='auto';badge.style.width='max-content';badge.style.zIndex='21';badge.style.top=(hud.getBoundingClientRect().bottom+3)+'px';badge.style.right=Math.max(8,innerWidth-hud.getBoundingClientRect().right+4)+'px';}}
 setInterval(adminBadge,500);window.addEventListener('resize',adminBadge);
 const previousHud=renderHud;renderHud=function(){
