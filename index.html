@@ -6069,6 +6069,7 @@ function completeOrder(id, g, tapped){
   g.pi = r.pickup.length; r.pickup.push(g); g.state = 'toPick'; g.prog = 0;
   r.jobs.push({g, p:0, by:null, coffee:!!res.item.coffee, milk:!!(res.item.need && res.item.need.milk)});
   if(id===S.active) sfx('babble', 4, R(160,300), 0.018);
+  if(window.offerBrew)window.offerBrew(id,res.item);
 }
 function bcKioskPickupPoint(){ return [134,QUEUE_Y]; }
 function finishJob(id, j){
@@ -7186,7 +7187,7 @@ function renderMore(p){
 }
 
 /* ---------- модалки ---------- */
-const passiveReports=new Set(['away','receipt','news','missed','result','path','ach','level','bfplan','drama','harc','mn_wk','mk','rz','dumb','ver','cashq','starter938','poach']);
+const passiveReports=new Set(['away','receipt','news','missed','result','path','ach','level','bfplan','drama','harc','mn_wk','rz','dumb','ver','cashq','starter938','poach']);
 function queueModal(m,front){
   if(passiveReports.has(m.kind)) return;
   if(m.kind==='inc' && m.auto){
@@ -12916,7 +12917,7 @@ flag:'<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1
 var TABIC={team:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16.2 5.4a3 3 0 0 1 .3 5.5"/></svg>',
 market:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12.5V4h8.5l9 9-8.5 8.5z"/><circle cx="7.5" cy="8" r="1.6"/></svg>',
 tasks:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5l2 2 3.5-3.5M4 14.5l2 2 3.5-3.5"/><path d="M13 7h7M13 15h7"/></svg>',
-season:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20c0-9 6-15 16-16 0 10-5.5 15-16 16z"/><path d="M8.5 15.5L17 7"/></svg>',
+season:'<svg aria-hidden="true" viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="#482a21" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path fill="#62bb78" d="M7 25C-2 7 18 9 27 3C29 21 20 30 7 25Z"/><path d="M3 29L21 12M12 20L12 14M15 17L21 17"/><circle cx="24" cy="23" r="4" fill="#f8734e"/><circle cx="18" cy="26" r="3.6" fill="#ffbe4e"/></svg>',
 inv:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5L12 3l9 4.5v9L12 21l-9-4.5z"/><path d="M3 7.5l9 4.5 9-4.5M12 12v9"/></svg>',
 stock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="1.6"/><path d="M3 10.5h18M9 6v13M15 6v13"/></svg>',
 money:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2.6"/><path d="M3 10h18"/><circle cx="17" cy="14.5" r="1.3" fill="currentColor"/></svg>',
@@ -13885,20 +13886,23 @@ kioskDraw=function(now,r){ var kp=kioskPos(), x=kp[0], y=kp[1], h=64, im=DEC.kio
     else { ctx.save(); ctx.strokeStyle='#63d98b'; ctx.lineWidth=1.1; ctx.lineCap='round'; ctx.beginPath(); ctx.moveTo(x-2.2,sy+sh*0.5); ctx.lineTo(x-0.5,sy+sh*0.66); ctx.lineTo(x+2.6,sy+sh*0.32); ctx.stroke(); ctx.restore(); }
     glowAt(x,sy+sh*0.5,10,'180,220,255',0.10);
     if(g){ var bw=16, bx=g.x-bw/2, by=g.y-(g.h||60)-7; rect(bx,by,bw,2.6,'rgba(40,25,15,.55)'); rect(bx+0.5,by+0.5,(bw-1)*Math.min(1,p),1.6,'#63d98b'); } } };
-/* --- пиксельные иконки нижнего меню --- */
+// Coffee bar navigation
 var DIC={
- hall:'<path d="M5 10h11v6a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3z"/><path d="M16 11h2a2 2 0 0 1 2 2v0a2 2 0 0 1-2 2h-2"/><path d="M8 4v3M12 3v4"/><path d="M3 21h16"/>',
- team:'<rect x="5" y="4" width="6" height="6"/><path d="M2 20v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3"/><rect x="15" y="6" width="5" height="5"/><path d="M17 14h2a3 3 0 0 1 3 3v3"/>',
- up:'<path d="M12 3l7 8h-4v6H9v-6H5z"/><path d="M8 21h8"/>',
- shop:'<path d="M5 8h14l-1 13H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/><path d="M10 13h4"/>',
- set:'<path d="M9 3h6v3h3v3h3v6h-3v3h-3v3H9v-3H6v-3H3V9h3V6h3z"/><rect x="10" y="10" width="4" height="4"/>'};
+ hall:'<path stroke="#da7639" d="M10 8Q7 6 10 3M17 8Q14 6 17 3"/><path fill="#ffbb52" d="M22 13H26C32 13 30 23 22 22Z"/><path fill="#ff9461" d="M4 11H24V17Q24 26 14 26T4 17Z"/><path fill="#fff4cf" stroke="none" d="M14 16C9 12 7 18 14 22C21 18 19 12 14 16Z"/><path d="M3 28H27"/>',
+ team:'<path fill="#ffbf52" d="M14 26Q14 16 22 16T30 26Z"/><circle fill="#f8b37b" cx="22" cy="11" r="5"/><path fill="#50c2ac" d="M2 28Q2 16 12 16T22 28Z"/><circle fill="#ffda99" cx="12" cy="10" r="6"/><path fill="#ef805b" d="M5 9Q6 1 13 3Q18 3 18 9Z"/><path d="M17 9H21M8 18L12 23L16 18"/>',
+ up:'<path fill="#61c896" d="M10 27V16H3L16 3L29 16H22V27Z"/><path stroke="#ecffcd" d="M10 13L16 7M14 18V23"/><path fill="#ffc44d" d="M24 17L26 21L30 23L26 25L24 30L22 25L18 23L22 21Z"/>',
+ shop:'<path fill="#ffc35b" d="M6 10H26L29 28H3Z"/><path d="M11 13V8A5 5 0 0 1 21 8V13"/><ellipse cx="16" cy="20" rx="4" ry="5.5" transform="rotate(33 16 20)" fill="#aa5937"/><path stroke="#ffdf94" stroke-width="1.4" d="M18 16C14 18 18 22 14 24"/>',
+ set:'<path fill="#84b9ee" d="M13 2H19L20 6L23 7L27 6L30 11L27 14V18L30 21L27 26L23 25L20 26L19 30H13L12 26L9 25L5 26L2 21L5 18V14L2 11L5 6L9 7L12 6Z"/><circle cx="16" cy="16" r="6" fill="#fff2cf"/><circle cx="16" cy="16" r="2.5" fill="#ee9850" stroke="none"/>'};
 function dockIcons(){ var nav=document.querySelector('nav.dock'); if(!nav) return;
   Array.prototype.forEach.call(nav.querySelectorAll('.dockb'),function(b){ var k=b.dataset.s; if(!DIC[k]||b.dataset.v13) return; var old=b.querySelector('svg,img.u12ic'); if(!old) return; b.dataset.v13='1';
-    var w=document.createElement('span'); w.className='u13ic'; w.innerHTML='<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" shape-rendering="crispEdges">'+DIC[k]+'</svg>'; old.replaceWith(w); }); }
+    var w=document.createElement('span'); w.className='u13ic'; w.innerHTML='<svg aria-hidden="true" viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="#482a21" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">'+DIC[k]+'</svg>'; old.replaceWith(w); }); }
 setInterval(dockIcons,400);
 (function(){ var st=document.createElement('style'); st.textContent=`
 html body nav.dock .dockb .u12ic{width:30px;height:30px;image-rendering:pixelated;display:block;margin:0 auto 1px;filter:drop-shadow(0 1.5px 0 rgba(60,35,20,.25))}
-html body nav.dock .dockb{gap:1px}
+html body nav.dock .dockb{gap:2px!important;border-radius:15px!important}
+html body nav.dock .dockb .u13ic svg,html body .sheet #hallnav [data-t="season"] svg{width:28px!important;height:28px!important;filter:drop-shadow(0 1px 0 #fff5d9)}
+html body nav.dock .dockb:active .u13ic{transform:scale(.92)}
+.mkw .dgrp{margin-bottom:8px}.mkw .l{font-size:12px;margin-bottom:3px}.mkw .dchips button{background:#fff2d9;color:#442719;border:1.5px solid #c9a479;border-radius:11px;min-height:34px}.mkw .dchips button[aria-pressed="true"]{background:#275745;color:white;border-color:#275745}.mkw .btn{width:100%}
 html body nav.dock .dockb .u13ic{display:flex;justify-content:center;color:#5b3b27;margin-bottom:1px}
 html[data-th="B"] body nav.dock .dockb .u13ic{color:#f0d9b0}
 html body nav.dock .dockb.on .u13ic,html body nav.dock .dockb[aria-pressed="true"] .u13ic{color:#3b2a20}
@@ -17413,7 +17417,51 @@ var _qm=queueModal; queueModal=function(m,front){ if(m&&m.kind==='tips'){ toast(
 var _nt=newTasks; newTasks=function(){ var r=_nt.apply(this,arguments); try{ S.tasks=(S.tasks||[]).filter(function(t){ return t.kind!=='tips'; }); }catch(e){} return r; };
 try{ if(S&&S.tasks) S.tasks=S.tasks.filter(function(t){ return t.kind!=='tips'||t.done; }); }catch(e){}
 
-
+// Interactive orders count only drinks actually sold in the visible cafe.
+const drinks=['Эспрессо','Американо','Капучино','Латте','Раф','Фильтр-кофе','Чай','Матча'];
+const milks=['Обычное','Овсяное','Кокосовое','Без лактозы'];
+const extras=['Без сахара','Карамель','Ваниль','Лаванда'];
+const dry=d=>['Эспрессо','Американо','Фильтр-кофе','Чай'].includes(d);
+window.offerBrew=function(id,item){
+ if(!S||id!==S.active||!S.isOpen||HOOK.quiet||document.hidden||!item||!item.need?.cups)return;
+ if(!Number.isInteger(S.brewLeft))S.brewLeft=RI(5,7);
+ if(S.brewLeft>0)S.brewLeft--;
+ if(S.brewLeft||sheet||modals.length||(S.rush&&S.rush.until>absNow()))return;
+ const d=item.n;
+ S.brewLeft=RI(5,7);
+ queueModal({kind:'mk',order:{d,s:pick(['S','M','L']),milk:dry(d)?'':pick(milks),extra:pick(extras)}});
+};
+MODAL15.mk=function(box,m,btn){
+ const o=m.order,c=m.choice||(m.choice={}),wrap=el('<div class="mkw"></div>');
+ box.append(el('<div class="eyebrow">Собери напиток</div>'),el('<h2>'+esc([o.d,o.s,o.milk&&o.milk+' молоко',o.extra].filter(Boolean).join(' · '))+'</h2>'),wrap);
+ function group(label,key,items){
+  const row=el('<div class="dgrp"><div class="l">'+label+'</div><div class="dchips"></div></div>');
+  for(const v of items){
+   const b=el('<button type="button" aria-pressed="'+(c[key]===v)+'">'+esc(v)+'</button>');
+   b.onclick=()=>{c[key]=v;if(key==='d'&&dry(v))delete c.milk;draw();};
+   row.querySelector('.dchips').appendChild(b);
+  }
+  wrap.append(row);
+ }
+ function draw(){
+  wrap.innerHTML='';
+  group('Напиток','d',drinks.includes(o.d)?drinks:[...drinks.slice(0,7),o.d]);
+  group('Размер','s',['S','M','L']);
+  if(!dry(c.d))group('Молоко','milk',milks);
+  group('Добавка','extra',extras);
+  const give=btn('Отдать гостю',()=>{
+   if(m.done||modals[0]!==m||give.disabled)return;
+   m.done=true;
+   const ok=c.d===o.d&&c.s===o.s&&(c.milk||'')===o.milk&&c.extra===o.extra;
+   if(ok){const v=M(180);income(v,'events','Собрал заказ сам');addXp(8);repAdd(.005);sfx('coin');toast('Точно в цель! +'+fmt(v)+' ₽');}
+   else toast('Заказ поправит команда');
+   closeModal();save();
+  });
+  give.disabled=!(c.d&&c.s&&(dry(c.d)||c.milk)&&c.extra);
+  wrap.append(give);
+ }
+ draw();box.append(btn('Пусть соберёт команда',closeModal,'ghost'));
+};
 
 
 
