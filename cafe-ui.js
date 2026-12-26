@@ -52,7 +52,25 @@ trainCost=function(employee){
 staffModal=function(box,m,btn){
   const s=S.staff.find(x=>x.id===m.sid);
   if(!s || s.isYou || s.today==='sub'){closeModal();return;}
+  box.classList.add('bc-staff-compact');
+  box.setAttribute('aria-labelledby','crew-title');
+  const content=el('<div class="bc-staff-content"></div>');
+  const title=crewIdentity(s,true);
+  title.classList.add('crew-head');
+  title.querySelector('b').id='crew-title';
+  const close=btn('×',closeModal,'ghost bc-staff-close');
+  close.setAttribute('aria-label','Закрыть');
+  title.append(close);
+  const quote=el('<div class="crew-quote"></div>');
+  quote.textContent=crewLine(s);
+  const stats=el('<dl class="crew-stats"></dl>');
+  for(const [label,value,low] of [
+    ['Настроение',s.mood,s.mood<=30],['Усталость',s.fatigue,s.fatigue>=70],['Терпение',s.pat??100,(s.pat??100)<=25]
+  ]){
+    stats.append(el(`<div><dt>${label}</dt><dd class="${low?'warn':''}">${Math.round(value)}%</dd></div>`));
+  }
   const acts=el('<div class="acts crew-actions"></div>');
+  const footer=el('<div class="crew-footer"><span>За смену <b>'+fmtR(staffShiftEstimate(s))+'</b></span></div>');
   const onDuty=staffOnDuty(s)&&isWorking();
   const icons={
     resume:'M4 12l5 5L20 6',
@@ -63,62 +81,69 @@ staffModal=function(box,m,btn){
     bonus:'M3 9h18v4H3zM5 13v8h14v-8M12 9v12M12 9C2 9 5 0 9 4Q12 6 12 9C22 9 19 0 15 4Q12 6 12 9',
     fire:'M10 3H4v18h6M9 12h12m-5-5 5 5-5 5'
   };
-  function action(icon,label,fn,disabled=false,cls='ghost'){
+  function action(icon,label,fn,disabled=false,cls='ghost',price){
     const b=btn(label,()=>{
       if(!S.staff.includes(s)||b.disabled)return;
       fn(b);
     },cls);
-    b.prepend(el('<span class="crew-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[icon]+'"/></svg></span>'));
+    b.classList.add('crew-'+icon);
+    if(price!=null){
+      const text=el('<span>'+esc(label)+'<small>'+fmtR(price)+'</small></span>');
+      b.replaceChildren(text);
+    }
+    b.prepend(el('<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[icon]+'"/></svg>'));
     b.disabled=disabled;
-    acts.append(b);
+    (icon==='fire'?footer:acts).append(b);
+    return b;
   }
-  function finish(){
+  function finish(reaction){
     save();structDirty=true;closeModal();
+    if(reaction && !modals.length && s.legendId!==5){
+      if(sheet) toast(s.name+': '+crewLine(s,reaction));
+      else crewBubble(s,reaction);
+    }
   }
+  action('hit','Дать пиздюлей',()=>{
+    if(!staffOnDuty(s)||!isWorking())return;
+    punish(s,'hit');s.distract=null;checkPatience(s);finish('hit');
+  },!onDuty,'red bc-staff-punish');
+  const rest=staffBreakStatus(s);
+  action('rest','Перерыв',()=>{if(staffTakeBreak(s))finish();},rest.disabled).title=rest.hint;
   if(onDuty&&s.distract){
     const reason=s.distract;
     action('resume','Вернуть к работе',()=>{
       if(s.distract===reason&&staffOnDuty(s)&&isWorking())s.distract=null;
       finish();
     },false,'');
-    acts.lastElementChild.style.gridColumn='1 / -1';
   }
-  action('hit','Дать пиздюлей',()=>{
-    if(!staffOnDuty(s)||!isWorking())return;
-    punish(s,'hit');s.distract=null;checkPatience(s);finish();
-  },!onDuty,'red');
-  action('rest','Перерыв',()=>{if(staffTakeBreak(s))finish();},staffBreakStatus(s).disabled);
   if(s.lvl>=RANK_CAP[s.rank]){
     action('promote',s.rank===3?'Макс. уровень':'Повысить',()=>{
       const r=tryPromote(s);finish();if(!r.ok)toast(r.t);
     },!promoInfo(s).can,'');
   }else{
     const t=trainInfo(s);
-    action('train',s.trainNext?'На курсах':t.can?'Обучить · '+fmtR(t.cost):'Обучить',()=>{
+    action('train',s.trainNext?'На курсах':'Обучить',()=>{
       const current=trainInfo(s);
       if(!current.can||current.cost!==t.cost||S.money<current.cost){toast('Не хватает денег');return;}
       spend(current.cost,'other','Обучение: '+s.name);
       s.trainNext=true;sfx('buy');finish();
-    },!t.can||s.today==='training'||S.money<t.cost,'');
+    },!t.can||s.today==='training'||S.money<t.cost,'',t.cost);
   }
   const bonus=Math.max(100,Math.round(shiftPay(s)/100)*100);
-  action('bonus','Премия · '+fmtR(bonus),b=>{
+  action('bonus','Премия',b=>{
     if(S.money<bonus)return;
     b.disabled=true;
     spend(bonus,'wages','Премия: '+s.name);
-    giveBonus(s);finish();
-  },S.money<bonus);
+    giveBonus(s);finish('bonus');
+  },S.money<bonus,'ghost',bonus);
   action('fire','Уволить',b=>{
     if(!b.dataset.sure){b.dataset.sure='1';b.lastChild.textContent='Точно уволить?';return;}
     applyFx({fire:1},{sid:s.id});
     for(const x of S.staff)if(x.room===s.room)x.mood=clamp(x.mood-4,0,100);
     achCheck();finish();
   });
-  const close=btn('×',closeModal,'ghost');
-  close.setAttribute('aria-label','Закрыть');
-  close.style.cssText='width:42px;min-height:42px;margin:0 0 0 auto;font-size:22px';
-  const title=crewIdentity(s);title.className='row crew-head';title.append(close);
-  box.append(title,acts);
+  content.append(title,quote,stats,acts,footer);
+  box.append(content);
 };
 })();
 

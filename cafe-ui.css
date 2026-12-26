@@ -1,12 +1,58 @@
 .bc-inv-section{margin:8px 0 18px}.bc-inv-section>h3{font-size:14px;margin:8px 0}
 .bc-inv-slots>.d{font-size:10px;line-height:1.5;margin:8px 0}.bc-inv-slot-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.bc-inv-slot{display:flex;flex-direction:column;align-items:center;gap:7px;padding:8px 5px;border:1px solid var(--line);border-radius:12px;min-width:0;font-size:10px}.bc-inv-slot-art svg{width:36px;height:36px}.bc-inv-slot-empty{height:36px;display:grid;place-content:center;opacity:.5}.bc-inv-slot select{box-sizing:border-box;max-width:100%;width:100%;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px;font:10px "Golos Text",sans-serif;padding:7px 2px;min-height:33px}.bc-inv-slot>.btn{font-size:9px;padding:6px;min-height:30px}.bc-inv-badges .badges{margin-top:10px}
-html body .modal.bc-staff-compact{padding:0!important;display:flex;flex-direction:column;max-height:min(640px,calc(100dvh - 34px));width:min(420px,calc(100vw - 24px));overflow:hidden;gap:0!important}.bc-staff-punish small{display:none!important}.bc-staff-close{margin-left:auto!important}.bc-staff-content{min-height:0;overflow:auto;padding:12px;overscroll-behavior:contain;scrollbar-width:thin}.bc-staff-content>.u7st{gap:9px!important;align-items:center!important;margin-bottom:7px!important}.bc-staff-content h2{font-size:18px!important;margin:0 0 4px!important}.bc-staff-content .u7p{width:48px!important;min-width:48px!important}.bc-staff-content .u7p canvas{height:54px!important;width:auto!important;max-width:48px!important}.bc-staff-content .tag{font-size:9px!important;padding:3px 5px!important}.bc-staff-content .row.wrap{gap:3px!important}.bc-staff-content .u7kv{margin:6px 0!important;gap:4px!important;padding:0!important}.bc-staff-content .u7kv>div{padding:7px 3px!important;border-radius:8px!important}.bc-staff-content .u7kv b{font-size:12px!important}.bc-staff-content .u7kv s{font-size:8px!important}.bc-staff-content>.d{font-size:10px!important;line-height:1.4!important;margin:5px 0!important}.bc-staff-content .mood{font-size:11px;margin:7px 0!important}.bc-staff-content .acts{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px!important;margin:8px 0 0!important}.bc-staff-content .acts>.btn{min-width:0!important;width:100%!important;font-size:11px!important;padding:8px!important;margin:0!important;min-height:44px}.bc-staff-content .acts small{font-size:9px;line-height:1.3;margin-top:3px}.bc-staff-content .wish{padding:9px!important;margin:7px 0!important;font-size:11px}.bc-staff-content .fault{padding:8px!important;margin:7px 0!important;font-size:10px}
-@media(max-width:350px){.bc-inv-slot-grid{gap:4px}.bc-staff-content{padding:10px}}
-html body .bc-staff-content .acts>.bc-staff-punish{background:#b94a36!important;color:#fff4e9!important;border-color:#9b3528!important}html body .bc-staff-content .bc-staff-punish small{display:block!important;color:#fff4e9!important;opacity:.85}
+@media(max-width:350px){.bc-inv-slot-grid{gap:4px}}
 
-html body .modal.bc-staff-compact{position:relative}html body .bc-staff-close-floating{position:absolute;top:18px;right:12px;z-index:3;width:auto!important;min-height:34px;margin:0!important;padding:8px 11px;font-size:11px;box-shadow:none!important}.bc-staff-content>.bc-staff-head{padding-right:88px}.bc-staff-head h2{overflow-wrap:anywhere}.bc-staff-compact>.bc-staff-content{padding-top:12px}
+/* Crew roster and the employee dialog share the same portrait and status. */
+html body .sheet #panel .crew-member.card{padding:9px 12px!important;width:100%;text-align:left}
+.crew-identity{width:100%;gap:11px}
+.crew-name{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.15}
+.crew-name b{font-size:15px}
+#panel .card .crew-identity .crew-name .d,.crew-head .crew-name .d{font-size:12px;line-height:1.3;margin:3px 0 0;color:var(--ink)!important;opacity:.8}
+.crew-portrait{display:grid;place-items:end center;flex:none;width:46px;height:53px;padding-bottom:4px;background:var(--soft);border-radius:11px}
+.crew-portrait .spr{margin:0;z-index:1}
+.crew-status{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;line-height:1.2;font-weight:700;color:var(--ink)}
+.crew-member .crew-status{max-width:38%;text-align:right}
+.crew-status::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:var(--mut)}
+.crew-status.g::before{background:var(--ok)}
+.crew-status.warn::before{background:var(--bad)}
+.crew-status.warn,.crew-stats .warn{color:var(--badI)}
 
-html body .bc-staff-content .acts>.bc-staff-punish{grid-column:1!important;order:0}
+#modalRoot .modal.bc-staff-compact{padding:0!important;overflow:hidden;max-width:390px}
+.bc-staff-content{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:15px 15px 5px;scrollbar-width:thin}
+.crew-head{gap:13px}
+.crew-head .crew-name b{display:block;font-size:21px;font-weight:800;letter-spacing:-.4px}
+.crew-head .crew-status{margin-top:7px;font-size:12px}
+.crew-head .crew-portrait{position:relative;width:68px;height:82px;padding-bottom:6px;border-radius:15px;background:linear-gradient(to bottom,var(--acc2) 76%,var(--acc) 76%)}
+.crew-head .crew-portrait::before{content:"";position:absolute;bottom:3px;width:62%;height:8px;background:#69380842;border-radius:50%}
+#modalRoot .crew-head .bc-staff-close{flex:none;align-self:start;margin:0!important;padding:0!important;height:40px;width:40px;min-height:0;font:500 22px/1 var(--body);border-radius:50%!important;box-shadow:none!important}
+.crew-quote{position:relative;margin:12px 0 0;background:#492f21;color:#fff4db;font-size:14px;line-height:1.35;font-weight:600;padding:11px 14px;border-radius:12px;overflow-wrap:anywhere}
+.crew-quote::before{content:"";position:absolute;top:-6px;left:28px;border:7px solid transparent;border-top:0;border-bottom-color:#492f21}
+.crew-stats{display:grid;grid-template-columns:repeat(3,1fr);margin:13px 0;text-align:center;line-height:1.2}
+.crew-stats div+div{border-left:1px solid color-mix(in srgb,var(--ink) 18%,transparent)}
+.crew-stats dt{font-size:11px;opacity:.8}
+.crew-stats dd{font-size:15px;font-weight:800;margin:3px 0 0;font-variant-numeric:tabular-nums}
+#modalRoot .crew-actions{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px!important;margin:0}
+#modalRoot .crew-actions .btn{min-width:0;min-height:44px;flex-direction:row;gap:7px;padding:6px!important;font-size:13px;line-height:1.15;border-radius:11px!important;box-shadow:none!important}
+#modalRoot .crew-actions .btn small{opacity:1;font-size:11px;line-height:1.2;margin-top:2px;white-space:nowrap}
+#modalRoot .crew-actions .btn.ghost{background:var(--card)!important}
+#modalRoot .crew-actions .bc-staff-punish{grid-column:1;background:#b94a36!important;color:#fff!important}
+.crew-actions .crew-resume{grid-column:1 / -1;order:-1}
+.crew-actions svg,.crew-footer svg{flex:none;width:18px;height:18px}
+.crew-footer{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:6px;font-size:12px}
+.crew-footer b{white-space:nowrap}
+#modalRoot .crew-footer .crew-fire{flex:none;min-height:42px;width:auto;gap:6px;margin:0;padding:6px 9px!important;font-size:12px;background:transparent!important;color:var(--badI)!important;box-shadow:none!important}
+#modalRoot .crew-footer .crew-fire[data-sure]{background:var(--badB)!important}
+.crew-footer svg{width:15px;height:15px}
+.bc-staff-content .btn:focus-visible,.crew-member:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+@media(max-width:355px){
+  .bc-staff-content{padding:11px 10px 4px}
+  .crew-head{gap:9px}
+  .crew-head .crew-name b{font-size:18px}
+  .crew-quote{font-size:13px}
+  #modalRoot .crew-actions .btn{font-size:12px;gap:4px;padding-inline:3px!important}
+  .crew-actions svg{width:16px;height:16px}
+  .crew-footer,#modalRoot .crew-footer .crew-fire{font-size:11px}
+}
 
 /* Keep each sheet on the screen; only its content scrolls vertically. */
 html,body{overscroll-behavior-x:none}

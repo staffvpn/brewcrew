@@ -31,7 +31,8 @@ const { acceptLegal } = require('./legal-fixture.cjs');
       while (modals.length) closeModal();
       S.isOpen = true; S.hours = { open: 0, close: 24 }; S.gm = 600; S.closedUntil = 0;
       S.skinOwned['room:wide'] = 1; S.skinOwned['kassa:second'] = 1; S.skin.kassa = 'second';
-      S.regs = []; S.incidents = [];
+      // Test automatic handoff here. A manual recipe ticket holds its guest at the till.
+      S.regs = []; S.incidents = []; S.brewLeft = 7;
       S.staff = ['m','f'].map((sex,i) => {
         const person = makeStaff('Кассир', { sex, quirk: 'none' });
         return Object.assign(person, { sex, room: 'main', today: 'work', lvl: i ? 1 : 12, distract: null,
