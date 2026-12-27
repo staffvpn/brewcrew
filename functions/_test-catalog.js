@@ -194,6 +194,7 @@ export const TEST_SKINS = {
     "int_autumn",
     "int_winter"
   ],
+  "kassa": ["none","second"],
   "terminal": [
     "self_service"
   ]

@@ -2,7 +2,7 @@
 import {ADMINS,SHOP} from './_lib.js';
 import {TEST_UPGRADES} from './_test-catalog.js';
 export const ASSET_GROUPS={interior:'Оформление',equipment:'Оборудование',premium:'Покупки',resources:'Ресурсы',staff:'Сотрудники',inventory:'Инвентарь',upgrades:'Улучшения',badges:'Значки',features:'Возможности'};
-const group=p=>['mach','grind','terminal','room'].includes(p.category)?'equipment':p.category?'interior':'premium';
+const group=p=>['mach','grind','terminal','kassa','room'].includes(p.category)?'equipment':p.category?'interior':'premium';
 const hidden=/^frame_(fire|bulbs|spark|aurora|cat)$/;
 export const ADMIN_ASSETS=Object.entries(SHOP).filter(([k,p])=>!hidden.test(k)&&!['pass','pass15','pass_boost15'].includes(k)&&!p.cash&&k!=='rename').map(([id,p])=>({id,kind:'product',title:p.title,group:group(p)}));
 for(const [id,title]of [['first','Утренний завоз'],['hall','Барная поставка'],['author','Поставка шефа']])ADMIN_ASSETS.push({id,kind:'supplier',title:'Открытия: '+title,max:1000000,group:'inventory'});

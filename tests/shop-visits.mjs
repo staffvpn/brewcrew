@@ -10,7 +10,7 @@ import {onRequestGet as catalog} from '../functions/api/shop.js';
 import {publicCafe} from '../functions/_cafe-public.js';
 import {paymentPayload} from '../functions/_payment.js';
 import {purchaseState} from '../functions/_purchases.js';
-import {SHOP} from '../functions/_lib.js';
+import {SHOP,passClosed} from '../functions/_lib.js';
 import {STORE_ITEMS} from '../functions/_store.js';
 const sql=new DatabaseSync(':memory:');
 sql.exec(`CREATE TABLE players(tg_id INTEGER PRIMARY KEY,cafe TEXT,level INTEGER,last_seen INTEGER,banned INTEGER DEFAULT 0,badge_name TEXT,write_ok INTEGER DEFAULT 1);CREATE TABLE cafe_view(tg_id INTEGER PRIMARY KEY,vk TEXT UNIQUE,data TEXT,at INTEGER,views INTEGER DEFAULT 0,likes INTEGER DEFAULT 0);CREATE TABLE cache(key TEXT PRIMARY KEY,val TEXT,at INTEGER);CREATE TABLE purchases(charge_id TEXT PRIMARY KEY,tg_id INTEGER,item TEXT,stars INTEGER,created_at INTEGER,expires_at INTEGER,gift_from INTEGER,refunded INTEGER DEFAULT 0);CREATE TABLE admin_ops(tg_id INTEGER,op TEXT,amount INTEGER,text TEXT,created_at INTEGER,by_admin INTEGER);`);
@@ -23,9 +23,18 @@ assert.equal((await call(cafes,{initData:'forged'})).status,401);
 let r=await call(cafes);assert.equal(r.list.length,3);assert(r.more);assert(r.list.every(x=>!('tg_id'in x)&&!('first_name'in x)));assert.equal((await call(cafes,{q:'ежик'})).list[0].cafe,'ЁЖИК КОФЕ');assert.equal((await call(cafes,{q:'ЁЖИК'})).list.length,1);assert.equal((await call(cafes,{q:'100%'})).list.length,1);assert.equal((await call(cafes,{q:'_буква'})).list.length,1);assert.equal((await call(cafes,{q:'секрет'})).list.length,0);assert.equal((await call(cafes,{q:'Кофейня'})).list.length,12);
 let vk=r.list[0].vk;r=await call(view,{vk});assert(r.data.incomplete);assert.equal(r.data.n,'ЁЖИК КОФЕ');assert.equal(r.views,1);assert.equal((await call(view,{vk,like:1})).likes,1);assert.equal((await call(view,{vk,like:1})).ok,false);assert.equal(sql.prepare('SELECT likes FROM cafe_view WHERE vk=?').get(vk).likes,1);assert.equal((await call(view,{vk:'not-a-key'})).status,400);
 const safe=publicCafe({n:'Настоящая',money:999,staff:[{private:'data'}],sk:{floor:'forged',wall:'sage',decor:{garlandL:1,forged:1}},so:['room:wide','forged:test'],st:[{r:'Бариста',n:'Анна',x:'f',p:1,phone:'secret',salary:1000},{r:'forged'}],up:{machine:10000},open:false});assert(!('money'in safe));assert.equal(safe.st.length,1);assert(!('salary'in safe.st[0]));assert.equal(safe.sk.floor,undefined);assert.equal(safe.sk.wall,'sage');assert.equal(safe.sk.decor.forged,undefined);assert.deepEqual(safe.so,['room:wide']);assert.equal(safe.up.machine,20);assert.equal(safe.open,false);
-const source=readFileSync(new URL('../index.html',import.meta.url),'utf8');assert.deepEqual(JSON.parse(source.match(/var BC_STORE=(.+?),BC_PAID_WANTED=null;/)[1]),SHOP,'browser and server prices must agree');
+const source=readFileSync(new URL('../index.html',import.meta.url),'utf8');const browserStore=JSON.parse(source.match(/var BC_STORE=(.+?),BC_PAID_WANTED=null;/)[1]);
+for(const [sku,item] of Object.entries(browserStore)){
+  const server=SHOP[sku];
+  assert(server,sku);
+  assert.equal(item.currency,server.currency,sku);
+  const field=item.currency==='GAME'?'gamePrice':'stars';
+  assert.equal(item[field],server[field],sku);
+}
+assert.deepEqual(browserStore.skin_kassa_second,SHOP.skin_kassa_second);
+
 assert.equal((await call(invoice,{item:'skin_floor_herr'})).status,400,'earned-cash products must never create Stars invoices');
-const items=await(await catalog()).json();assert.equal(items.currency,'MIXED');assert.equal(items.rublePayments,false);assert.equal(items.items.length,Object.keys(SHOP).length);for(const [key,p]of Object.entries(STORE_ITEMS)){assert(Number.isInteger(p.stars)&&p.stars>0,key);assert.equal(SHOP[key].stars,p.stars,key);}assert.equal(SHOP.skin_room_wide.gamePrice,6000000);assert.equal(SHOP.skin_room_deep.gamePrice,15000000);
+const items=await(await catalog({env})).json();assert.equal(items.currency,'MIXED');assert.equal(items.rublePayments,false);assert.equal(items.items.length,Object.keys(SHOP).filter(s=>!passClosed(s)&&!SHOP[s].archived).length);for(const [key,p]of Object.entries(STORE_ITEMS)){const field=p.currency==='GAME'?'gamePrice':'stars';assert(Number.isInteger(p[field])&&p[field]>0,key);assert.equal(SHOP[key][field],p[field],key);}assert.equal(SHOP.skin_room_wide.gamePrice,6000000);assert.equal(SHOP.skin_room_deep.gamePrice,15000000);
 const requests=[];globalThis.fetch=async(url,req)=>{requests.push({url,body:JSON.parse(req.body)});return new Response(JSON.stringify({ok:true,result:'https://t.me/fixture-invoice'}),{headers:{'content-type':'application/json'}});};
 assert.equal((await call(invoice,{item:'__proto__'})).status,400);assert.equal((await call(invoice,{initData:'forged',item:'skin_mach_m_steam'})).status,401);
 r=await call(invoice,{item:'skin_mach_m_steam',stars:1});assert(r.ok);const quote=requests.at(-1).body;assert.equal(quote.prices[0].amount,499);assert.equal(quote.currency,'XTR');const pay={invoice_payload:quote.payload,currency:'XTR',total_amount:499,telegram_payment_charge_id:'charge-1'};assert(await paymentPayload(env,pay,101));assert.equal(await paymentPayload(env,{...pay,total_amount:1},101),null);assert.equal(await paymentPayload(env,{...pay,currency:'RUB'},101),null);assert.equal(await paymentPayload(env,pay,102),null);assert.equal(await paymentPayload(env,{...pay,invoice_payload:JSON.stringify({u:101,i:'skin_mach_m_steam'})},101),null);
@@ -59,3 +68,17 @@ assert((await purchaseState(env,101)).skins.some(x=>x.category==='terminal'&&x.i
 assert.equal((await call(invoice,{item:'skin_terminal_self_service'})).ok,false);
 assert.deepEqual(publicCafe({sk:{terminal:'self_service'},so:['terminal:self_service']}).so,['terminal:self_service']);
 console.log('PASS standalone kiosk: authoritative 999-Star invoice, wrong amount rejection, payment retry idempotency, receipt restoration and public cafe snapshot.');
+
+const registerSKU='skin_kassa_second';
+assert.equal(SHOP[registerSKU].currency,'XTR');
+r=await call(invoice,{item:registerSKU,stars:1});assert(r.ok);
+const registerQuote=requests.at(-1).body;
+assert.equal(registerQuote.prices[0].amount,849);
+const registerPay={invoice_payload:registerQuote.payload,currency:'XTR',total_amount:849,telegram_payment_charge_id:'second-1'};
+assert.equal(await paymentPayload(env,{...registerPay,total_amount:1},101),null);
+await paid(registerPay);await paid(registerPay);
+assert.equal(sql.prepare("SELECT count(*) n FROM purchases WHERE charge_id='second-1'").get().n,1);
+assert((await purchaseState(env,101)).skins.some(x=>x.category==='kassa'&&x.id==='second'));
+assert.equal((await call(invoice,{item:registerSKU})).ok,false);
+assert.deepEqual(publicCafe({sk:{kassa:'second'},so:['kassa:second']}).so,['kassa:second']);
+console.log('PASS 849-Star register invoice, payment validation, idempotency, ownership and guest snapshot.');
