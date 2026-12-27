@@ -1,3 +1,4 @@
+import {dispatchHelp} from './_help-notices.js';
 import { STORE_ITEMS } from './_store.js';
 // Общие функции для серверной части Brew Crew (Cloudflare Pages Functions)
 
@@ -146,6 +147,7 @@ export async function dispatchReminders(env, limit = 15) {
   const now = Date.now();
   const h = (new Date(now + 3 * 3600000)).getUTCHours();
   if (h < 10 || h >= 22) return 0; // ночью не пишем
+  await dispatchHelp(env,now,tgApi).catch(()=>{});
   const due = (await env.DB.prepare('SELECT r.id, r.tg_id, r.text FROM reminders r JOIN players p ON p.tg_id = r.tg_id WHERE r.sent = 0 AND r.at <= ?1 AND p.write_ok = 1 ORDER BY r.at LIMIT ?2').bind(now, limit).all()).results || [];
   for (const r of due) {
     // не больше одного уведомления в сутки на игрока

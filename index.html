@@ -18,8 +18,8 @@
 <script src="staff-skin-art.js?v=20261119-walk"></script>
 <script src="crew-lines.js?v=1"></script>
 <script src="receiving.js?v=4"></script>
-<script src="cafe-help.js?v=1"></script>
-<link rel="stylesheet" href="cafe-help.css?v=1">
+<script src="cafe-help.js?v=2"></script>
+<link rel="stylesheet" href="cafe-help.css?v=2">
 <script src="event-rewards.js?v=1"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -15508,10 +15508,20 @@ function bcVisitState(d){
 }
 function bcVisitVisual(v,dt){
  var r=rt('main');v.t+=dt;v.spawn-=dt;
- if(S.isOpen&&v.spawn<=0&&r.guests.length<6){var sp=GUESTS[(v.serial++*7)%GUESTS.length];r.guests.push({gid:'visit_'+v.serial,spr:sp,h:SPR_H,x:DOOR[0],y:DOOR[1],state:'toQueue',prog:0,flip:false,t:v.t,walk:true,wait:0,patience:999,orders:1,item:'Капучино',act:'drink',phase:0});v.spawn=3.5;}
+ if(S.isOpen&&v.spawn<=0&&r.guests.length<6){var sp=GUESTS[(v.serial++*7)%GUESTS.length];r.guests.push({gid:'visit_'+v.serial,spr:sp,h:SPR_H,x:DOOR[0],y:DOOR[1],state:'toQueue',prog:0,flip:false,t:v.t,walk:true,wait:0,patience:999,orders:1,item:'Капучино',act:'drink',phase:0});v.spawn=v.interactive?4:3.5;
+  if(v.interactive&&v.serial===1){var first=r.guests[0],pos=queuePos(0);first.x=pos[0];first.y=pos[1];v.spawn=0;}
+ }
  r.queue=r.guests.filter(function(g){return g.phase<2;});r.pickup=r.guests.filter(function(g){return g.phase===2;});
  r.guests.slice().forEach(function(g){g.t+=dt;var target,arrived=false;
-  if(g.phase===0){target=queuePos(r.queue.indexOf(g));arrived=moveTo(g,target[0],target[1],46,dt);if(arrived){g.phase=1;g.state='queue';g.prog=.01;g.wait=0;}}
+  if(v.interactive&&g.phase<2){
+   target=queuePos(r.queue.indexOf(g));arrived=moveTo(g,target[0],target[1],80,dt);
+   g.phase=arrived?1:0;g.state=arrived?'queue':'toQueue';g.prog=0;
+  }else if(v.interactive&&g.phase===2){
+   g.brew=Math.min(1,g.brew+dt/15);
+   target=bcPickupGoal(g,'main');arrived=moveTo(g,target[0],target[1],80,dt);
+   g.state=arrived?'wait':'toPick';
+   if(arrived&&g.brew>=1){g.phase=5;g.state='leave';g._has=true;}
+  }else if(g.phase===0){target=queuePos(r.queue.indexOf(g));arrived=moveTo(g,target[0],target[1],46,dt);if(arrived){g.phase=1;g.state='queue';g.prog=.01;g.wait=0;}}
   else if(g.phase===1){g.walk=false;g.wait+=dt;g.prog=Math.min(1,g.wait/2.5);if(g.wait>2.5){g.phase=2;g.state='toPick';g.pi=r.pickup.length;r.pickup.push(g);}}
   else if(g.phase===2){target=bcPickupGoal(g,'main');arrived=moveTo(g,target[0],target[1],46,dt);if(arrived){g.wait+=dt;g.state='wait';if(g.wait>5){var seat=r.seats.findIndex(function(x,i){return !x&&slotOf('main',i)[2]==='table';});if(seat>=0){g.seat=seat;r.seats[seat]=g;g.phase=3;g.state='toSeat';g._has=true;}else{g.phase=5;g.state='leave';}}}}
   else if(g.phase===3){target=slotOf('main',g.seat);if(moveTo(g,target[0],target[1],46,dt)){g.phase=4;g.state='sit';g.walk=false;g.wait=0;}}
@@ -15525,7 +15535,7 @@ function bcVisitFrame(v,target,dt){
  var flags={},names=['WIN_SKIN','WIN_USER','FLOOR_SKIN','TABLE_SKIN','CHAIR_SKIN','DECOR_ON','ART_ON','MACH_SKIN','GRIND_SKIN','SIGN_SKIN','SIGN_FONT','UNI','__NA'];names.forEach(function(n){flags[n]=window[n];});ctx.save();
  try{S=v.state;RT.main=v.rt;H=HM();W=308;DOOR[0]=322+(RW()-W);layoutSlots();scale=Math.min(cv.width/RW(),cv.height/H);VW=cv.width/scale;OX=-(VW-RW())/2;VIS={};VIS_PREV=[];SEATQ=[];CUR=null;VIPRUN=null;LZRUN=null;applySkins();
   if(!v.rt){syncScene('main');Object.values(rt('main').staff).forEach(function(p){p.x=p.tx;p.y=p.ty;});v.rt=RT.main;}
-  bcVisitVisual(v,dt);ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);drawRoom('main');target.width=Math.round(RW()*scale);target.height=Math.round(H*scale);target.getContext('2d').drawImage(cv,Math.round(-OX*scale),0,target.width,target.height,0,0,target.width,target.height);v.rt=RT.main;
+  bcVisitVisual(v,dt);v.w=RW();v.h=H;ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);drawRoom('main');target.width=Math.round(RW()*scale);target.height=Math.round(H*scale);target.getContext('2d').drawImage(cv,Math.round(-OX*scale),0,target.width,target.height,0,0,target.width,target.height);v.rt=RT.main;
  }finally{S=real.s;RT.main=real.r;H=real.h;W=real.w;scale=real.scale;VW=real.vw;OX=real.ox;TABLES=real.tables;TABLE_SLOTS=real.slots;WALL_SLOTS=real.wall;DOOR[0]=real.door[0];DOOR[1]=real.door[1];VIS=real.vis;VIS_PREV=real.prev;SEATQ=real.seat;CUR=real.cur;CUR_INT=real.int;SKO=real.sko;SKV=real.skv;EFFC=real.eff;EFFK=real.key;TBL=real.tbl;CHL=real.chl;DISHPILE=real.dish;BARPILE=real.bar;VIPRUN=real.vip;LZRUN=real.liza;structDirty=real.dirty;names.forEach(function(n){window[n]=flags[n];});ctx.restore();}
 }
 var bcVisitClose=null;
@@ -15537,12 +15547,12 @@ openView34=function(vk,title){
  bcVisitClose=close;overlay.querySelector('.bc-visit-back').onclick=close;
  apiPost('/api/cafeview',{vk:vk}).then(function(r){if(disposed)return;if(!r||!r.ok){status.textContent=r&&r.error||'Не удалось открыть кофейню';return;}
   overlay.querySelector('h2').textContent=r.cafe;respect.textContent=(r.mine?'Твоя кофейня':r.liked?'Респект оставлен':'Респект')+' · '+nf(r.likes||0);respect.disabled=!!(r.mine||r.liked);
-  if(!r.mine)CafeHelp.visit(overlay,vk,r.cafe);
+
   respect.onclick=function(){respect.disabled=true;apiPost('/api/cafeview',{vk:vk,like:1}).then(function(x){if(disposed)return;if(x&&(x.ok||x.liked)){respect.textContent='Респект оставлен · '+nf(x.likes);var counter=document.querySelector('.bc-cafe-list [data-vk="'+vk+'"] .bc-cafe-likes');if(counter)counter.textContent='Респект '+nf(x.likes);}else{respect.disabled=false;respect.textContent=x&&x.error||'Попробуй позже';}}).catch(function(){respect.disabled=false;respect.textContent='Нет связи. Повторить';});};
-  var d=r.data||{};if(d.incomplete){status.textContent='Хозяин ещё не обновил обстановку. Она появится после следующего входа в игру.';return;}
-  status.textContent='Уровень '+nf(r.level)+' · Обстановка кофейни'+(r.at?' · обновлена '+new Date(r.at).toLocaleString('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'')+(d.open===false?' · Кофейня закрыта':'');
-  var c=document.createElement('canvas');overlay.querySelector('.bc-visit-picture').append(c);var v=bcVisitState(d);
-  function frame(now){if(disposed)return;if(!last||now-last>=90){var dt=last?Math.min(.15,(now-last)/1000):.1;last=now;try{CafeHelp.preview(v,vk);bcVisitFrame(v,c,dt);}catch(e){console.error('Cafe visit:',e);status.textContent='Не удалось показать зал. Попробуй зайти ещё раз.';return;}}raf=requestAnimationFrame(frame);}
+  var d=r.data||{};
+  status.textContent=d.incomplete?'Хозяин ещё не обновил обстановку. Показываем базовый зал.':'Уровень '+nf(r.level)+' · Обстановка кофейни'+(r.at?' · обновлена '+new Date(r.at).toLocaleString('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'')+(d.open===false?' · Кофейня закрыта':'');
+  var c=document.createElement('canvas');overlay.querySelector('.bc-visit-picture').append(c);var v=bcVisitState(d);if(!r.mine)CafeHelp.visit(overlay,vk,v,c);
+  function frame(now){if(disposed)return;if(!last||now-last>=90){var dt=last?Math.min(.15,(now-last)/1000):.1;last=now;try{CafeHelp.preview(v,vk);bcVisitFrame(v,c,dt);CafeHelp.paint(v,overlay,c);}catch(e){console.error('Cafe visit:',e);status.textContent='Не удалось показать зал. Попробуй зайти ещё раз.';return;}}raf=requestAnimationFrame(frame);}
   raf=requestAnimationFrame(frame);
  }).catch(function(){if(!disposed)status.textContent='Нет связи. Попробуй ещё раз.';});
 };
