@@ -39,7 +39,7 @@ const { acceptLegal } = require('./legal-fixture.cjs');
   await tile.evaluate(button=>{ while(modals.length) closeModal(); button.click(); });
   const dialog = p.locator('#modalRoot [role=dialog]');
   assert.match(await dialog.innerText(), /Никита и Филя/);
-  assert.match(await dialog.innerText(), /Штампы: 3 из 5/);
+  assert.match(await dialog.innerText(), /Штампы · 3 из 5/);
   assert.equal(await dialog.getByRole('textbox').count(), 0);
   assert.equal(await dialog.getByRole('button', {name:'Посмотреть прогулку'}).count(), 0);
   assert.deepEqual(errors, []);

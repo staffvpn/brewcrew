@@ -16,8 +16,13 @@ const {acceptLegal}=require('./legal-fixture.cjs');
 
 
 
- await p.waitForFunction(()=>BrewCrewStaffSkins.ready());await p.evaluate(async()=>{window.__priorStaff=new Image();__priorStaff.src='img/staff/crew-20261118-r2.png';await __priorStaff.decode();window.__currentStaff=new Image();__currentStaff.src=BrewCrewStaffArt.src;await __currentStaff.decode();});
- const art=await p.evaluate(()=>{while(modals.length)closeModal();openSheet(null);S.isOpen=false;const check=(v,m)=>{if(!v)throw Error(m);},d=BrewCrewStaffArt,im=__currentStaff,old=__priorStaff,canvas=document.createElement('canvas');canvas.width=old.width;canvas.height=old.height;const g=canvas.getContext('2d');g.drawImage(old,0,0);const before=g.getImageData(0,0,old.width,old.height).data;g.clearRect(0,0,old.width,old.height);g.drawImage(im,0,0);const after=g.getImageData(0,0,old.width,old.height).data;check(before.every((v,i)=>v===after[i]),'Prior artwork changed');
+ await p.waitForFunction(()=>BrewCrewStaffSkins.ready());await p.evaluate(async()=>{window.__currentStaff=new Image();__currentStaff.src=BrewCrewStaffArt.src;await __currentStaff.decode();});
+ const art=await p.evaluate(async()=>{while(modals.length)closeModal();openSheet(null);S.isOpen=false;const check=(v,m)=>{if(!v)throw Error(m);},d=BrewCrewStaffArt,im=__currentStaff,canvas=document.createElement('canvas');
+ // Pixel checksum of the unchanged idle/work/phone region of the previous atlas.
+ canvas.width=1024;canvas.height=1552;
+ const g=canvas.getContext('2d');g.drawImage(im,0,0);
+ const digest=await crypto.subtle.digest('SHA-256',g.getImageData(0,0,1024,1552).data);
+ check(Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('')==='6572548a4fdeffd1ff0851ba285198c89795d0e521e7aa8036237c597838cb2c','Prior artwork changed');
  const types=[['waiter','Официант','m'],['waiter_f','Официант','f'],['washer_f','Мойщица','f']],dirs={south:['south',false],'south-east':['south-east',false],east:['east',false],'north-east':['north-east',false],north:['north',false],'north-west':['north-east',true],west:['east',true],'south-west':['south-east',true]};let rendered=0,stable=0;
  const original=CanvasRenderingContext2D.prototype.drawImage;try{for(const[kind,role,sex]of types){const s=makeStaff(role,{sex,quirk:'none'});s.legendId=null;s.prize=null;for(const[direction,[clip,mirror]]of Object.entries(dirs)){const c=d.clips[kind+'_walk:'+clip];check(c?.f.length===6&&c.guestWalkStable&&c.stride===4.6,'Not standard guest gait: '+kind+clip);const cut=c.headLock[3],probe=document.createElement('canvas');probe.width=80;probe.height=cut;const cg=probe.getContext('2d');let head=null;
  for(let frame=0;frame<6;frame++){const [sx,sy]=c.f[frame];cg.clearRect(0,0,80,cut);cg.drawImage(im,sx,sy,80,cut,0,0,80,cut);const rgba=cg.getImageData(0,0,80,cut).data;if(head)check(head.every((v,i)=>v===rgba[i]),'Head/eyes changed between frames');else head=rgba;stable++;

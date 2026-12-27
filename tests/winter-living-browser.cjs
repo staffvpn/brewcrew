@@ -242,7 +242,7 @@ async function main(){
     const coverage=await page.evaluate(()=>{
       const live=BrewCrewWinterLiving,r=rt('main'),hall=window.winterHallFixture;
       const ded=W26POS().ded,dedBefore={...ded};
-      const width=W26Width(),height=H,layout={width,height,hall,open:true};
+      const width=W26Width(),height=H,layout={width,height,hall,queueX:QUEUE_X,queueY:QUEUE_Y,open:true};
       const areas={yeti:[Infinity,-Infinity,Infinity,-Infinity],pen:[Infinity,-Infinity,Infinity,-Infinity]};
       for(let i=0;i<800;i++){
         live.tick(S,r,layout,.1,()=>{});
@@ -266,6 +266,7 @@ async function main(){
       const layout={width:W26Width(),height:H,doorX:DOOR[0],doorY:DOOR[1],queueX:QUEUE_X,queueY:QUEUE_Y,
         open:true,window:W26Window()};
       const samples=[];
+      p.husky.cooldown=0; // Isolate this greeting from earlier simulated arrivals.
       const fake={x:p.husky.x-7,y:p.husky.y+18,state:'toQueue'};
       const crowded={guests:[fake]};
       const output=k=>samples.push(k);

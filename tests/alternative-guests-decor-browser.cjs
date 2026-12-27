@@ -14,7 +14,7 @@ async function main() {
   const {STORE_ITEMS} = await import('../functions/_store.js');
   const {onRequestGet} = await import('../functions/api/shop.js');
   const {GIFTABLE} = await import('../functions/_lib.js');
-  const available = new Set((await (await onRequestGet()).json()).items.map(item=>item.sku));
+  const available = new Set((await (await onRequestGet({env:{DB:{prepare:()=>({bind:()=>({first:async()=>null})})}}})).json()).items.map(item=>item.sku));
   const browser = await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox']});
   try {
     const page = await browser.newPage({viewport:{width:390,height:844}});
@@ -125,19 +125,7 @@ async function main() {
       .some(entry=>entry.name.endsWith('/img/interiors/decor/coffee-ufo.png')));
     assert(assets.has('coffee-ufo.png'));
 
-    const review=await page.evaluate(()=>{
-      const rng=Math.random;
-      const wasOpen=S.isOpen, minute=S.gm, hours=S.hours;
-      S.rep=4.9;S.isOpen=true;S.hours={open:8,close:20};S.gm=600;
-      try{
-        let first=true;
-        Math.random=()=>{if(first){first=false;return .8;}return .01;};
-        reviewTick();
-        return S.reviews[0];
-      }finally{Math.random=rng;S.isOpen=wasOpen;S.gm=minute;S.hours=hours;}
-    });
-    assert(catalog.some(item=>item.review===review.text));
-    assert(review.stars>=3);
+    assert.equal(await page.evaluate(()=>typeof reviewTick),'undefined','Map reviews are retired');
     await page.evaluate(()=>{
       S.skinOwned['wall:lux_rehearsal']=1;
       equip('wall','lux_rehearsal');

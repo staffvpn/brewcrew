@@ -74,7 +74,7 @@ async function vHome(env) {
     `⭐ Сегодня: <b>${fmt(pay.t)}</b> · 7 дней: <b>${fmt(pay.w)}</b> · всего: <b>${fmt(pay.a)}</b>`,
   ];
   const live=(await env.DB.prepare('SELECT tg_id,first_name,cafe,level,last_seen FROM players WHERE '+ACTIVE_PLAYER+' AND last_seen>=?1 ORDER BY last_seen DESC LIMIT 50').bind(now-ONLINE_MS).all()).results||[];
-  return {live:live.map(p=>({name:p.first_name||'Игрок',cafe:p.cafe||'Без названия',level:p.level})),metrics:{online:online.n,today:actT.n,newPlayers:newT.n,total:total.n,stars:pay.t,week:pay.w,allStars:pay.a},banner:'admin/home.png',text:lines.join('\n'),kb:[
+  return {live:live.map(p=>({name:p.first_name||'Игрок',cafe:p.cafe||'Без названия',level:p.level})),metrics:{online:online.n,today:actT.n,newPlayers:newT.n,total:total.n,stars:pay.t,week:pay.w,allStars:pay.a},text:lines.join('\n'),kb:[
     ...live.map(p=>[playerBtn(p)]),
     [B('Найти игрока','p:find'),B('Все игроки','p:pl:last:0')],
     [B('Статистика','p:reports'),B('Обновить','p:home')],
@@ -136,7 +136,7 @@ async function vCard(env, id, note) {
     ...(pend.n ? ['📋 Операций в очереди: '+pend.n] : []),
     ...(note ? ['', '<i>'+esc(note)+'</i>'] : []),
   ];
-  return {banner:'admin/account.png',text:lines.join('\n'),kb:[
+  return {text:lines.join('\n'),kb:[
     [B('Баланс','p:um:'+id),B('Выдать / забрать','p:inv:'+id)],
     [B('История операций','p:uh:'+id)],
     [B('‹ Все игроки','p:pl:last:0'),B('Обновить','p:u:'+id),...HOME],
@@ -274,13 +274,13 @@ async function vInventory(env,id,note){
      .bind('full_save_'+id+'_current').first(),
  ]);
  const supplierLine=wallet?'\n\nПоставки: '+fmt(wallet.cups)+' стаканов · открыто '+fmt(wallet.opened)+' · сохранение '+when(wallet.at)+' МСК.':'';
- return {banner:'admin/inventory.png',text:'<b>Имущество · «'+esc(p?.cafe||id)+'»</b>\n\n'+(note?esc(note)+'\n\n':'')+'Выбери раздел, затем предмет и действие. Перед изменением появится подтверждение с игроком и точным количеством.\n\n'+(snap?'Снимок инвентаря: '+when(snap.at)+'. Сотрудники: '+snap.staff.length+' · предметы в рюкзаке: '+snap.inventory.length:'Игрок ещё не прислал инвентарь. Каталог выдачи доступен; личные предметы появятся после его входа.')+supplierLine+'\n\nИзъятие покупки отзывает доступ. Звёзды игроку автоматически не возвращаются.',kb:[...Object.entries(ASSET_GROUPS).reduce((rows,[k,n],i)=>{if(i%2===0)rows.push([]);rows.at(-1).push(B(n,'p:agroup:'+id+':'+k+':0'));return rows;},[]),[B('Найти предмет','p:afind:'+id),B('Выдать сотрудника','p:glmenu:'+id)],[B('‹ Карточка','p:u:'+id),...HOME]]};
+ return {text:'<b>Имущество · «'+esc(p?.cafe||id)+'»</b>\n\n'+(note?esc(note)+'\n\n':'')+'Выбери раздел, затем предмет и действие. Перед изменением появится подтверждение с игроком и точным количеством.\n\n'+(snap?'Снимок инвентаря: '+when(snap.at)+'. Сотрудники: '+snap.staff.length+' · предметы в рюкзаке: '+snap.inventory.length:'Игрок ещё не прислал инвентарь. Каталог выдачи доступен; личные предметы появятся после его входа.')+supplierLine+'\n\nИзъятие покупки отзывает доступ. Звёзды игроку автоматически не возвращаются.',kb:[...Object.entries(ASSET_GROUPS).reduce((rows,[k,n],i)=>{if(i%2===0)rows.push([]);rows.at(-1).push(B(n,'p:agroup:'+id+':'+k+':0'));return rows;},[]),[B('Найти предмет','p:afind:'+id),B('Выдать сотрудника','p:glmenu:'+id)],[B('‹ Карточка','p:u:'+id),...HOME]]};
 }
 async function vAssetPage(env,id,group,page=0){
  if(!ASSET_GROUPS[group])return vInventory(env,id);const entries=await assetEntries(env,id,group);page=Math.max(0,Math.min(Math.ceil(entries.length/8)-1,Number(page)||0));
  const start=page*8,kb=entries.slice(start,start+8).map((a,i)=>[B(a.title,'p:ait:'+id+':'+group+':'+(start+i))]);
  const nav=[];if(page>0)nav.push(B('‹ Назад','p:agroup:'+id+':'+group+':'+(page-1)));if(start+8<entries.length)nav.push(B('Дальше ›','p:agroup:'+id+':'+group+':'+(page+1)));if(nav.length)kb.push(nav);if(group==='badges')kb.push([B('Закрепить значок','p:pin:'+id),B('Снять закрепление','p:unpin:'+id)]);kb.push([B('‹ Имущество','p:inv:'+id),...HOME]);
- return{banner:'admin/'+({resources:'resources',staff:'staff',inventory:'items',badges:'badges'}[group]||'inventory')+'.png',text:'<b>'+esc(ASSET_GROUPS[group])+'</b>\n\n'+(entries.length?'Выбери предмет. Страница '+(page+1)+' из '+Math.ceil(entries.length/8)+'.':'Пока пусто. Снимок обновится при следующем входе игрока.')+(group==='resources'?'\nЕдиницы указаны в названии: для зерна — граммы, для молока и сиропа — миллилитры.':''),kb};
+ return{text:'<b>'+esc(ASSET_GROUPS[group])+'</b>\n\n'+(entries.length?'Выбери предмет. Страница '+(page+1)+' из '+Math.ceil(entries.length/8)+'.':'Пока пусто. Снимок обновится при следующем входе игрока.')+(group==='resources'?'\nЕдиницы указаны в названии: для зерна — граммы, для молока и сиропа — миллилитры.':''),kb};
 }
 async function vAssetDetail(env,id,group,index){
  const a=(await assetEntries(env,id,group))[index];if(!a)return vAssetPage(env,id,group,0);const snap=await adminSnapshot(env,id);const block=await restrictions(env,id);let state='';
@@ -290,12 +290,12 @@ async function vAssetDetail(env,id,group,index){
  if(a.kind==='supplier')state='Архивные открытия: '+fmt(snap?.suppliers?.[a.id]||0)+'. Текущий баланс стаканов отображается в карточке имущества.';
  if(a.kind==='stock')state='По снимку: '+fmt(snap?.stock?.[a.id]||0);
  const amount=['resource','stock','upgrade','supplier'].includes(a.kind);const onlyTake=['staff','inventory','badge'].includes(a.kind);const choices=['staffgift','consumable','badgegift'].includes(a.kind)?['give']:a.kind==='resource'&&a.id==='level'?['set']:onlyTake?['take']:amount?['give','take','set']:['give','take'];
- return{banner:'admin/'+({resources:'resources',staff:'staff',inventory:'items',badges:'badges'}[group]||'inventory')+'.png',text:'<b>'+esc(a.title)+'</b>\n\n'+state+'\n\n'+(onlyTake?'Будет удалён именно выбранный объект.':amount?'Можно добавить, списать или установить точное значение.':a.kind==='product'?'Выдача бесплатная. Отзыв доступа не делает возврат платежа.':'Изменение применится при следующем выходе игры на связь.'),kb:[...choices.map(action=>[B({give:'Выдать',take:'Изъять',set:'Установить значение'}[action],'p:ap:'+id+':'+group+':'+index+':'+action)]),[B('‹ Назад','p:agroup:'+id+':'+group+':'+Math.floor(index/8)),...HOME]]};
+ return{text:'<b>'+esc(a.title)+'</b>\n\n'+state+'\n\n'+(onlyTake?'Будет удалён именно выбранный объект.':amount?'Можно добавить, списать или установить точное значение.':a.kind==='product'?'Выдача бесплатная. Отзыв доступа не делает возврат платежа.':'Изменение применится при следующем выходе игры на связь.'),kb:[...choices.map(action=>[B({give:'Выдать',take:'Изъять',set:'Установить значение'}[action],'p:ap:'+id+':'+group+':'+index+':'+action)]),[B('‹ Назад','p:agroup:'+id+':'+group+':'+Math.floor(index/8)),...HOME]]};
 }
 async function assetConfirmation(env,id,data,admin){
  const d=validateAssetAction(data);if(!d)return{text:'Некорректное действие.',kb:[HOME]};const token=crypto.randomUUID().replaceAll('-','').slice(0,20);const player=await env.DB.prepare('SELECT cafe,first_name FROM players WHERE tg_id=?1').bind(id).first();if(!player)return{text:'Игрок не найден.',kb:[HOME]};
  await env.DB.prepare('INSERT INTO cache(key,val,at)VALUES(?1,?2,?3)').bind('admin_draft_'+token,JSON.stringify({admin,id,data:d,until:Date.now()+15*60000}),Date.now()).run();
- return{banner:'admin/confirm.png',text:'<b>Проверь изменение</b>\n\nИгрок: <b>'+esc(player.first_name||id)+'</b> · <code>'+id+'</code>\nКофейня: «'+esc(player.cafe||'?')+'»\nДействие: <b>'+{give:'выдать',take:'изъять',set:'установить'}[d.action]+'</b>\nОбъект: <b>'+esc(d.title)+'</b>'+(['resource','stock','upgrade','supplier'].includes(d.kind)?'\nКоличество / значение: <b>'+String(d.amount)+'</b>':'')+'\n\nПрименится при следующем выходе игры на связь. Действие попадёт в журнал.',kb:[[B('Подтвердить '+(d.action==='take'?'изъятие':'изменение'),'p:ago:'+token)],[B('Отмена','p:inv:'+id)]]};
+ return{text:'<b>Проверь изменение</b>\n\nИгрок: <b>'+esc(player.first_name||id)+'</b> · <code>'+id+'</code>\nКофейня: «'+esc(player.cafe||'?')+'»\nДействие: <b>'+{give:'выдать',take:'изъять',set:'установить'}[d.action]+'</b>\nОбъект: <b>'+esc(d.title)+'</b>'+(['resource','stock','upgrade','supplier'].includes(d.kind)?'\nКоличество / значение: <b>'+String(d.amount)+'</b>':'')+'\n\nПрименится при следующем выходе игры на связь. Действие попадёт в журнал.',kb:[[B('Подтвердить '+(d.action==='take'?'изъятие':'изменение'),'p:ago:'+token)],[B('Отмена','p:inv:'+id)]]};
 }
 
 /* ---------- вход: команда /admin ---------- */
@@ -339,7 +339,7 @@ export async function adminInput(env, chat, from, msgId, text) {
   if(m==='asset_find'){
     const q=String(text).trim().toLowerCase();if(q.length<2){await show(ask('Найти предмет','Введи хотя бы две буквы.','p:inv:'+data.id));return true;}
     const matches=ADMIN_ASSETS.filter(x=>x.title.toLowerCase().includes(q)).slice(0,12);
-    await done({banner:'admin/search.png',text:'<b>Поиск предмета</b>\n\n'+(matches.length?'Выбери результат.':'Не найдено. Попробуй другое название.'),kb:[...matches.map(a=>[B(a.title,'p:ait:'+data.id+':'+a.group+':'+ADMIN_ASSETS.filter(x=>x.group===a.group).indexOf(a))]),[B('Искать ещё','p:afind:'+data.id),B('‹ Имущество','p:inv:'+data.id)]]});return true;
+    await done({text:'<b>Поиск предмета</b>\n\n'+(matches.length?'Выбери результат.':'Не найдено. Попробуй другое название.'),kb:[...matches.map(a=>[B(a.title,'p:ait:'+data.id+':'+a.group+':'+ADMIN_ASSETS.filter(x=>x.group===a.group).indexOf(a))]),[B('Искать ещё','p:afind:'+data.id),B('‹ Имущество','p:inv:'+data.id)]]});return true;
   }
   if (m === 'find') { const r = await findPlayers(env, text); if (r.length === 1) { await done(await vCard(env, r[0].tg_id)); return true; } { await done({ text: r.length ? `<b>Нашлось: ${r.length}</b>\n\nВыбери игрока.` : 'Никого не нашлось. Попробуй ID, @ник, имя или название кофейни.', kb: [...r.map(p => [playerBtn(p)]), [B('Искать ещё', 'p:find'), ...HOME]] }); return true; } }
   if (m === 'mt') { const tx = String(text).trim().slice(0, 300); if (tx.length < 5) { await show({ text: 'Слишком коротко, пришли текст ещё раз.', kb: [[B('Отмена', 'p:mt')]] }); return true; } await setMaint(env, { text: tx }, from); await done(await vMaint(env, 'Текст обновлён.')); return true; }
@@ -419,8 +419,8 @@ export async function adminCallback(env, cq) {
   }
   if (act === 'lg') { const dr = await env.DB.prepare('SELECT val FROM cache WHERE key = ?1').bind('legdraft_' + from).first(); const d = dr ? JSON.parse(dr.val) : null; if (!d) { await edit(await vHome(env)); return answer('Черновик потерян'); } const leg = parts[2] === 'r' ? null : MONEY_LEGS[Number(parts[2])] || null; await addOp(env, d.id, 'give', d.amount, leg, from); await edit(await vCard(env, d.id, `Начислено: ${fmt(d.amount)} ₽ · ${leg || 'случайная легенда'}`)); return answer('Готово'); }
   if (act === 'lgc') return wait('leg', null, ask('Своя легенда', 'Пришли, как это будет выглядеть в отчёте игрока. Например: «Отправили шейхи».', 'p:home'));
-  if(act==='ops'){await edit({banner:'admin/home.png',text:'<b>Настройки</b>\n\nКанал, акции и обслуживание игры.',kb:[[B('Канал','p:ch'),B('Промокоды','p:prl')],[B('Техработы','p:mt')],HOME]});return answer('');}
-  if(act==='account'){const p=await env.DB.prepare('SELECT banned FROM players WHERE tg_id=?1').bind(id).first();await edit({banner:'admin/account.png',text:'<b>Аккаунт игрока</b>\n\nИзменения аккаунта и связи с другими игроками.',kb:[[B('Переименовать','p:uren:'+id),B('Друзья','p:ufr:'+id)],[B('Изменить пригласившего','p:uref:'+id),B('Уровень','p:ulvl:'+id)],[B(p?.banned?'Разбанить':'Забанить','p:uban:'+id),B('Удалить аккаунт','p:udel:'+id)],[B('Операции игрока','p:uh:'+id)],[B('‹ Карточка','p:u:'+id),...HOME]]});return answer('');}
+  if(act==='ops'){await edit({text:'<b>Настройки</b>\n\nКанал, акции и обслуживание игры.',kb:[[B('Канал','p:ch'),B('Промокоды','p:prl')],[B('Техработы','p:mt')],HOME]});return answer('');}
+  if(act==='account'){const p=await env.DB.prepare('SELECT banned FROM players WHERE tg_id=?1').bind(id).first();await edit({text:'<b>Аккаунт игрока</b>\n\nИзменения аккаунта и связи с другими игроками.',kb:[[B('Переименовать','p:uren:'+id),B('Друзья','p:ufr:'+id)],[B('Изменить пригласившего','p:uref:'+id),B('Уровень','p:ulvl:'+id)],[B(p?.banned?'Разбанить':'Забанить','p:uban:'+id),B('Удалить аккаунт','p:udel:'+id)],[B('Операции игрока','p:uh:'+id)],[B('‹ Карточка','p:u:'+id),...HOME]]});return answer('');}
   if(act==='gi'||act==='gp'||act==='gs'){const sku=act==='gi'?parts[3]:act==='gp'?'pass':'sub_owner';await edit(await assetConfirmation(env,id,{kind:'product',id:sku,action:'give'},from));return answer('');}
   if(['ulvl','uxp','usp'].includes(act)){const resource={ulvl:'level',uxp:'xp',usp:'sp'}[act];return wait('asset_amount',{id,data:{kind:'resource',id:resource,action:resource==='level'?'set':'give'}},ask('Изменить '+{level:'уровень',xp:'опыт',sp:'очки сезона'}[resource],'Пришли новое значение / количество. Далее будет подтверждение.','p:inv:'+id));}
   if(act==='um'){await edit(await vAssetDetail(env,id,'resources',0));return answer('');}

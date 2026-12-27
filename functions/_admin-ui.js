@@ -22,14 +22,6 @@ export function adminMarkup(v,custom=icons){
  text=text.split(/(<tg-emoji\b[^>]*>.*?<\/tg-emoji>|<[^>]*>)/g).map(part=>part.startsWith('<')?part:part.replace(/👥|📅|☕|⭐️?|💰|📈|🕒|🔑|📋|➕|➖|✏️|✅|⏳/gu,emoji=>{const key=bodyIcons[emoji.replace('⭐️','⭐')];return key&&custom[key]?'<tg-emoji emoji-id="'+custom[key]+'">'+ICONS[key][0]+'</tg-emoji>':emoji;})).join('');
  return{text,kb};
 }
-const BANNER_KEYS=['home','players','search','inventory','resources','staff','items','purchases','season','history','maintenance','news','confirm','settings','badges','account','friends','icons'];
-export function adminBanner(v,screen=''){
- if(/^admin\/[a-z]+\.png$/.test(v.banner||'')&&BANNER_KEYS.includes(v.banner.slice(6,-4)))return v.banner;
- const screenKey={pl:'players',find:'search',asset_find:'search',mt:'maintenance',mt0:'maintenance',mt1:'maintenance',mtd:'maintenance',mtx:'maintenance',buy:'purchases',sz:'season',szp:'season',log:'history',uh:'history',refs:'friends',ufr:'friends',ch:'news',po:'news',pn:'news',pc:'news',pe:'news',pngo:'news',all:'news',allgo:'news',ops:'settings',gd:'news',gdv:'news',icons:'icons'}[screen];if(screenKey)return 'admin/'+screenKey+'.png';
- const heading=v.text.replace(/<[^>]+>/g,'').split('\n').slice(0,2).join(' ');
- const key=/Проверь|Точно|Подтвер|Обнулить|Удалить аккаунт|Забанить|Разбанить/.test(heading)?'confirm':/Найти|Поиск|Нашлось/.test(heading)?'search':/Техработ|заглушк/.test(heading)?'maintenance':/Сезон|сезон|Пропуск/.test(heading)?'season':/История|Журнал/.test(heading)?'history':/Покупки/.test(heading)?'purchases':/Деньги|Баланс|Ресурс|сумм|Склад/.test(heading)?'resources':/Сотрудник|команд|легенд/i.test(heading)?'staff':/Инвентар/.test(heading)?'items':/Значок|Значки/.test(heading)?'badges':/Реферал|Друзья/.test(heading)?'friends':/пост|Канал|Рассылка|нового/i.test(heading)?'news':/Brew Crew.*управление/.test(heading)?'home':'settings';
- return 'admin/'+key+'.png';
-}
 // Caption limits apply after Telegram parses HTML. Keep tags balanced on every page.
 export function captionPages(html,limit=850){
  const tokens=String(html).match(/<tg-emoji\b[^>]*>[\s\S]*?<\/tg-emoji>|<[^>]+>|&(?:#[0-9]+|#x[0-9a-f]+|[a-z]+);|[^]/giu)||[];
@@ -97,5 +89,5 @@ export async function adminPanelPage(env,cq){
 export async function adminIconsView(env,admin){
  const row=await env.DB.prepare('SELECT val FROM cache WHERE key=?1').bind('admin_icon_error_'+admin).first();let error;try{error=JSON.parse(row?.val||'null');}catch{}
  const labels={home:'Главная',players:'Игроки',search:'Поиск',money:'Деньги',assets:'Имущество',take:'Изъятие',give:'Выдача',settings:'Настройки',stats:'Статистика',news:'Новости',history:'Журнал',back:'Назад',ok:'Подтверждение',refresh:'Обновление',star:'Stars',lock:'Доступ',edit:'Редактирование'};
- return {banner:'admin/icons.png',text:'<b>Анимированные иконки TgAndroidIcons</b>\n\n'+Object.entries(ADMIN_ICON_SET).map(([key,a])=>'<tg-emoji emoji-id="'+a.id+'">'+a.emoji+'</tg-emoji> '+labels[key]).join('\n')+(error?'\n\nTelegram отклонил оформление: '+String(error.description).replace(/[<>&]/g,'')+'\nДля пользовательских иконок может потребоваться Telegram Premium у владельца бота.':''),kb:[[{text:'Главное',callback_data:'p:home'}]]};
+ return {text:'<b>Анимированные иконки TgAndroidIcons</b>\n\n'+Object.entries(ADMIN_ICON_SET).map(([key,a])=>'<tg-emoji emoji-id="'+a.id+'">'+a.emoji+'</tg-emoji> '+labels[key]).join('\n')+(error?'\n\nTelegram отклонил оформление: '+String(error.description).replace(/[<>&]/g,'')+'\nДля пользовательских иконок может потребоваться Telegram Premium у владельца бота.':''),kb:[[{text:'Главное',callback_data:'p:home'}]]};
 }

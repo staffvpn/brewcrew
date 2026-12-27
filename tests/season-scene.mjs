@@ -4,7 +4,7 @@ import vm from 'node:vm';
 const source=readFileSync(new URL('../index.html',import.meta.url),'utf8'),calls=[];
 class Image {constructor(){this.naturalWidth=48;this.naturalHeight=48;}}
 const e={Image,S:{active:'main',szPet:true},ready:()=>true,passOwned:()=>true,BAR_FACE:192,BT:()=>188,sceneUpgradeProps:(st,u,items)=>items.push({y:192,f:()=>calls.push('counter')}),ctx:{save(){},restore(){},drawImage(...a){calls.push(a);}},drawNeon:()=>calls.push('old-name')};e.window=e;vm.createContext(e);
-vm.runInContext(source.slice(source.indexOf('/* Season rewards use the current counter layout'),source.indexOf('/* Pending orders reserve different floor positions')),e);
+vm.runInContext(source.slice(source.indexOf('/* Season rewards use the current counter layout'),source.indexOf('/* Pending orders advance in arrival order')),e);
 let items=[];e.sceneUpgradeProps({outdoor:false},{},items,0,{});assert.equal(items.length,2);assert.equal(items[1].y,193);items.sort((a,b)=>a.y-b.y).forEach(x=>x.f());assert.equal(calls[0],'counter','counter must paint before the cat');let cat=calls[1];assert.equal(cat[0].src,'img/pass-rewards/pet.png');assert.equal(cat.at(-1),24);assert.equal(cat[5]+cat[7]/2,176);assert.equal(cat[6]+cat[8],189);
 e.drawNeon();assert(!calls.includes('old-name'));
 for(const state of [{pet:false,own:true,active:'main',out:false},{pet:true,own:false,active:'main',out:false},{pet:true,own:true,active:'hall2',out:false},{pet:true,own:true,active:'main',out:true}]){e.S.szPet=state.pet;e.S.active=state.active;e.passOwned=()=>state.own;items=[];e.sceneUpgradeProps({outdoor:state.out},{},items,0,{});assert.equal(items.length,1,'cat eligibility');}

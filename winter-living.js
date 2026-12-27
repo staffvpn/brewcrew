@@ -9,7 +9,7 @@ window.BrewCrewWinterLiving = (() => {
   const treeDecor = new Set(['balls','cuptoys','star','lights','bean','gifts']);
   const signs = new Set(['signDrift','signIce','signLamp']);
   const seasonalDecor = new Set([...temporary,...treeDecor,'wgarland','frost','frostDeep','samovar','sled','aurora']);
-  const thumbnails = {penguin:'penguin-thumb',yeti:'yeti-thumb',cat:'cat-thumb',
+  const thumbnails = {penguin:'penguin-thumb',yeti:'yeti-thumb',cat:'cat',
     tree:'tree',frost:'frost',frostDeep:'frost',wgarland:'garland',samovar:'samovar',sled:'sled',aurora:'aurora',
     candles:'candles',husky:'husky-thumb',ded:'ded-thumb',clock:'clock-thumb',gifts:'gifts',bean:'bean',
     star:'star',lights:'bulbs',balls:'balls',cuptoys:'ornaments',icemachine:'ice-machine',
