@@ -15,7 +15,7 @@ export async function dispatchHelp(env,now,send){
     if(!claim.meta.changes)continue;
     const v=JSON.parse(row.val);
     if(row.tg_id&&v?.orders>0&&now-v.end<86400000){
-      const text='☕ Тебе помогли с запарой!\nБариста '+v.name+' из «'+v.cafe+'» за стойкой '+(v.end-v.start)/60000+' мин.\n'+
+      const text='☕ Тебе помогли с запарой!\nБариста '+v.name+' из «'+v.cafe+'» обслужил'+(v.sex==='f'?'а':'')+' гостей.\n'+
         'Заказов навынос — '+v.orders+' на '+v.gross+' ₽. За помощь — '+v.fee+' ₽ (15%).\nВ твою кассу +'+(v.gross-v.fee)+' ₽.';
       try{
         const result=await send(env,'sendMessage',{chat_id:row.tg_id,text,link_preview_options:{is_disabled:true},

@@ -18,8 +18,8 @@
 <script src="staff-skin-art.js?v=20261119-walk"></script>
 <script src="crew-lines.js?v=1"></script>
 <script src="receiving.js?v=4"></script>
-<script src="cafe-help.js?v=2"></script>
-<link rel="stylesheet" href="cafe-help.css?v=2">
+<script src="cafe-help.js?v=3"></script>
+<link rel="stylesheet" href="cafe-help.css?v=3">
 <script src="event-rewards.js?v=1"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -6141,8 +6141,8 @@ function flyMoney(lx, ly, amt){
 }
 
 /* ============ drawing ============ */
-const cv = document.createElement('canvas'); cv.id = 'cv';
-const ctx = cv.getContext('2d');
+let cv = document.createElement('canvas'); cv.id = 'cv';
+let ctx = cv.getContext('2d');
 let scale = 1;
 let OX = 0, VW = 300;
 function resizeCanvas_old(){ const box = cv.parentElement; const w = (box && box.clientWidth) || cv.clientWidth || 340; const hh = (box && box.clientHeight) || w*300/360; const dpr = Math.min(2, window.devicePixelRatio||1);
@@ -15472,13 +15472,13 @@ var bcVisitSnap=viewSnap34,bcVisitLast=0;
 viewSnap34=function(force){if(!S||!force&&Date.now()-bcVisitLast<60000)return;var d=bcVisitSnap(true);if(!d)return;bcVisitLast=Date.now();d.v=2;d.pv=2;d.sk=JSON.parse(JSON.stringify(skinS()));d.so=Object.keys(S.skinOwned||{}).filter(function(k){return S.skinOwned[k];});d.gold=!!S.goldMachine;d.pet=!!(S.szPet&&(passOwned()||S.c&&S.c.adminPetGift));d.gm=S.gm;d.weather=S.weather;d.open=S.isOpen;d.st=workingStaff('main').filter(s=>!s.isHelper).slice(0,14).map(function(s){return{r:s.role,n:s.isYou?'Хозяин':s.name,x:s.sex,p:s.spr,l:s.legendId||0,pz:!!s.prize,so:!!s.som34,lv:s.lvl||10};});return d;};
 var bcGuestPane='visit';TAB_N.visit='Гости';
 function bcCafeDirectory(p){
- p.innerHTML='';p.append(el('<h3>Кофейни игроков</h3>'),el('<p class="d">Загляни в кофейню, оставь респект или отправь бариста на помощь.</p>'));
+ p.innerHTML='';p.append(el('<h3>Кофейни игроков</h3>'),el('<p class="d">Тапни по гостю у кассы, чтобы подключить свободного бариста. За помощь тебе 15%. В одну кофейню — раз в сутки.</p>'));
  CafeHelp.history(p);
  var input=el('<input type="search" class="bc-cafe-search" maxlength="40" placeholder="Название кофейни" aria-label="Найти кофейню">'),list=el('<div class="bc-cafe-list"></div>'),more=el('<button class="btn ghost" hidden>Показать ещё</button>'),timer,sequence=0,next=0;
  p.append(input,list,more);
  function load(append){var ticket=++sequence,q=input.value.trim();if(q.length===1){list.textContent='Введи хотя бы две буквы';more.hidden=true;return;}if(!append)list.textContent='Ищем кофейни…';more.hidden=true;
   apiPost('/api/cafes',{q:q,offset:append?next:0}).then(function(r){if(ticket!==sequence||!p.isConnected)return;if(!append)list.innerHTML='';if(!r||!r.ok){list.textContent='Не удалось загрузить кофейни. Попробуй ещё раз.';return;}if(!r.list.length&&!append)list.textContent=q?'Не нашли. Попробуй другую часть названия.':'Пока нет других кофеен.';
-   r.list.forEach(function(c){var row=el('<div class="card bc-cafe-row"><span class="bc-cafe-avatar" aria-hidden="true">'+esc((c.cafe||'К').slice(0,1).toLocaleUpperCase('ru-RU'))+'</span><div class="bc-cafe-meta"><div class="t">'+esc(c.cafe)+'</div><p class="d">Уровень '+nf(c.level)+' · <span class="bc-cafe-likes">Респект '+nf(c.likes)+'</span></p></div><button class="btn">Зайти</button></div>');row.dataset.vk=c.vk;row.querySelector('button').onclick=function(){openView34(c.vk,c.cafe);};list.append(row);});next=r.next;more.hidden=!r.more;
+   r.list.forEach(function(c){var row=el('<div class="card bc-cafe-row"><span class="bc-cafe-avatar" aria-hidden="true">'+esc((c.cafe||'К').slice(0,1).toLocaleUpperCase('ru-RU'))+'</span><div class="bc-cafe-meta"><div class="t">'+esc(c.cafe)+'</div><p class="d">Уровень '+nf(c.level)+' · <button class="bc-cafe-likes bc-respect">Респект '+nf(c.likes)+'</button></p></div><button class="btn">Зайти</button></div>');row.dataset.vk=c.vk;CafeHelp.respect(row,c.vk);row.querySelector('.btn').onclick=function(){openView34(c.vk,c.cafe);};list.append(row);});next=r.next;more.hidden=!r.more;
   }).catch(function(){if(ticket===sequence)list.textContent='Нет связи. Попробуй ещё раз.';});
  }
  input.oninput=function(){clearTimeout(timer);sequence++;timer=setTimeout(function(){load(false);},300);};more.onclick=function(){load(true);};load(false);
@@ -15531,32 +15531,67 @@ function bcVisitVisual(v,dt){
  Object.keys(r.staff).forEach(function(id,i){var p=r.staff[id];p.t+=dt;var s=S.staff.find(function(x){return x.id===id;});p.atMach=s.role==='Бариста'&&Math.floor(v.t/4)%2===0;p.washing=s.role==='Мойщица'&&Math.floor(v.t/5)%2===0;p.flip=Math.floor(v.t/6+i)%2===0;p.walk=false;});
 }
 function bcVisitFrame(v,target,dt){
- var real={s:S,r:RT.main,h:H,w:W,scale:scale,vw:VW,ox:OX,tables:TABLES,slots:TABLE_SLOTS,wall:WALL_SLOTS,door:DOOR.slice(),vis:VIS,prev:VIS_PREV,seat:SEATQ,cur:CUR,int:CUR_INT,sko:SKO,skv:SKV,eff:EFFC,key:EFFK,tbl:TBL,chl:CHL,dish:DISHPILE,bar:BARPILE,vip:VIPRUN,liza:LZRUN,dirty:structDirty};
- var flags={},names=['WIN_SKIN','WIN_USER','FLOOR_SKIN','TABLE_SKIN','CHAIR_SKIN','DECOR_ON','ART_ON','MACH_SKIN','GRIND_SKIN','SIGN_SKIN','SIGN_FONT','UNI','__NA'];names.forEach(function(n){flags[n]=window[n];});ctx.save();
- try{S=v.state;RT.main=v.rt;H=HM();W=308;DOOR[0]=322+(RW()-W);layoutSlots();scale=Math.min(cv.width/RW(),cv.height/H);VW=cv.width/scale;OX=-(VW-RW())/2;VIS={};VIS_PREV=[];SEATQ=[];CUR=null;VIPRUN=null;LZRUN=null;applySkins();
-  if(!v.rt){syncScene('main');Object.values(rt('main').staff).forEach(function(p){p.x=p.tx;p.y=p.ty;});v.rt=RT.main;}
-  bcVisitVisual(v,dt);v.w=RW();v.h=H;ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);drawRoom('main');target.width=Math.round(RW()*scale);target.height=Math.round(H*scale);target.getContext('2d').drawImage(cv,Math.round(-OX*scale),0,target.width,target.height,0,0,target.width,target.height);v.rt=RT.main;
- }finally{S=real.s;RT.main=real.r;H=real.h;W=real.w;scale=real.scale;VW=real.vw;OX=real.ox;TABLES=real.tables;TABLE_SLOTS=real.slots;WALL_SLOTS=real.wall;DOOR[0]=real.door[0];DOOR[1]=real.door[1];VIS=real.vis;VIS_PREV=real.prev;SEATQ=real.seat;CUR=real.cur;CUR_INT=real.int;SKO=real.sko;SKV=real.skv;EFFC=real.eff;EFFK=real.key;TBL=real.tbl;CHL=real.chl;DISHPILE=real.dish;BARPILE=real.bar;VIPRUN=real.vip;LZRUN=real.liza;structDirty=real.dirty;names.forEach(function(n){window[n]=flags[n];});ctx.restore();}
+ var real={canvas:cv,context:ctx,street:STREET14,fit:fitRoom._rw,s:S,r:RT.main,h:H,w:W,scale:scale,vw:VW,ox:OX,tables:TABLES,slots:TABLE_SLOTS,wall:WALL_SLOTS,door:DOOR.slice(),vis:VIS,prev:VIS_PREV,seat:SEATQ,cur:CUR,int:CUR_INT,sko:SKO,skv:SKV,eff:EFFC,key:EFFK,tbl:TBL,chl:CHL,dish:DISHPILE,bar:BARPILE,vip:VIPRUN,liza:LZRUN,dirty:structDirty};
+ var flags={},names=['WIN_SKIN','WIN_USER','FLOOR_SKIN','TABLE_SKIN','CHAIR_SKIN','DECOR_ON','ART_ON','MACH_SKIN','GRIND_SKIN','SIGN_SKIN','SIGN_FONT','UNI','__NA'];names.forEach(function(n){flags[n]=window[n];});
+ try{
+  S=v.state;RT.main=v.rt;H=HM();W=308;
+  // Same camera, layout and pixel density as the player's own room.
+  if(target.parentElement){
+   cv=target;ctx=cv.getContext('2d');
+   var dpr=Math.min(typeof LOWFX!=='undefined'&&LOWFX?1.25:2,window.devicePixelRatio||1);
+   var w=Math.round(cv.parentElement.clientWidth*dpr),h=Math.round(cv.parentElement.clientHeight*dpr);
+   if(w!==cv.width||h!==cv.height){cv.width=w;cv.height=h;}
+  }
+  ctx.save();fitRoom._rw=null;fitRoom();layoutSlots();
+  VIS={};VIS_PREV=[];SEATQ=[];CUR=null;VIPRUN=null;LZRUN=null;applySkins();
+  if(!v.rt||v.syncStaff){v.syncStaff=false;syncScene('main');Object.values(rt('main').staff).forEach(function(p){p.x=p.tx;p.y=p.ty;});v.rt=RT.main;}
+  bcVisitVisual(v,dt);v.visibleWidth=VW;v.left=OX;
+  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);drawRoom('main');v.rt=RT.main;
+  if(cv!==target){target.width=cv.width;target.height=cv.height;target.getContext('2d').drawImage(cv,0,0);}
+ }finally{ctx.restore();cv=real.canvas;ctx=real.context;STREET14=real.street;fitRoom._rw=real.fit;S=real.s;RT.main=real.r;H=real.h;W=real.w;scale=real.scale;VW=real.vw;OX=real.ox;TABLES=real.tables;TABLE_SLOTS=real.slots;WALL_SLOTS=real.wall;DOOR[0]=real.door[0];DOOR[1]=real.door[1];VIS=real.vis;VIS_PREV=real.prev;SEATQ=real.seat;CUR=real.cur;CUR_INT=real.int;SKO=real.sko;SKV=real.skv;EFFC=real.eff;EFFK=real.key;TBL=real.tbl;CHL=real.chl;DISHPILE=real.dish;BARPILE=real.bar;VIPRUN=real.vip;LZRUN=real.liza;structDirty=real.dirty;names.forEach(function(n){window[n]=flags[n];});}
 }
 var bcVisitClose=null;
 openView34=function(vk,title){
- if(bcVisitClose)bcVisitClose();var previous={sheet:sheet,tab:hallTab};closeModal();
- var overlay=el('<div id="bcVisit" role="dialog" aria-modal="true" aria-label="В гостях"><header><span class="eyebrow">В гостях</span><h2>'+esc(title||'Кофейня')+'</h2><p class="d bc-visit-status">Заходим…</p></header><div class="bc-visit-picture"></div><footer><button class="btn bc-respect" disabled>Респект</button><button class="btn ghost bc-visit-back">← К списку кофеен</button></footer></div>');document.body.append(overlay);
- var raf=0,last=0,disposed=false,respect=overlay.querySelector('.bc-respect'),status=overlay.querySelector('.bc-visit-status');
- function close(){disposed=true;cancelAnimationFrame(raf);overlay.remove();bcVisitClose=null;try{drawRoom(S.active);}catch(e){}openSheet(previous.sheet||'hall',previous.tab||'guests');}
+ if(bcVisitClose)bcVisitClose();
+ if(modals.length)closeModal();
+ openSheet(null);
+ var overlay=el('<div id="bcVisit" role="dialog" aria-modal="true" aria-label="В гостях"><header><div><b></b><small role="status">Заходим…</small></div><strong hidden></strong></header><div class="bc-visit-picture"></div><footer><button class="btn bc-visit-back">← Вернуться в свою кофейню</button></footer></div>');
+ document.body.append(overlay);
+ var raf=0,last=0,disposed=false,status=overlay.querySelector('small'),name=overlay.querySelector('b');
+ name.textContent=title||'Кофейня';
+ function close(){
+  if(disposed)return;
+  disposed=true;cancelAnimationFrame(raf);overlay.remove();bcVisitClose=null;
+  document.removeEventListener('keydown',escape);
+  CafeHelp.leave(vk);
+  openSheet(null);structDirty=true;
+ }
+ function escape(e){if(e.key==='Escape')close();}
+ document.addEventListener('keydown',escape);
  bcVisitClose=close;overlay.querySelector('.bc-visit-back').onclick=close;
- apiPost('/api/cafeview',{vk:vk}).then(function(r){if(disposed)return;if(!r||!r.ok){status.textContent=r&&r.error||'Не удалось открыть кофейню';return;}
-  overlay.querySelector('h2').textContent=r.cafe;respect.textContent=(r.mine?'Твоя кофейня':r.liked?'Респект оставлен':'Респект')+' · '+nf(r.likes||0);respect.disabled=!!(r.mine||r.liked);
-
-  respect.onclick=function(){respect.disabled=true;apiPost('/api/cafeview',{vk:vk,like:1}).then(function(x){if(disposed)return;if(x&&(x.ok||x.liked)){respect.textContent='Респект оставлен · '+nf(x.likes);var counter=document.querySelector('.bc-cafe-list [data-vk="'+vk+'"] .bc-cafe-likes');if(counter)counter.textContent='Респект '+nf(x.likes);}else{respect.disabled=false;respect.textContent=x&&x.error||'Попробуй позже';}}).catch(function(){respect.disabled=false;respect.textContent='Нет связи. Повторить';});};
-  var d=r.data||{};
-  status.textContent=d.incomplete?'Хозяин ещё не обновил обстановку. Показываем базовый зал.':'Уровень '+nf(r.level)+' · Обстановка кофейни'+(r.at?' · обновлена '+new Date(r.at).toLocaleString('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'')+(d.open===false?' · Кофейня закрыта':'');
-  var c=document.createElement('canvas');overlay.querySelector('.bc-visit-picture').append(c);var v=bcVisitState(d);if(!r.mine)CafeHelp.visit(overlay,vk,v,c);
-  function frame(now){if(disposed)return;if(!last||now-last>=90){var dt=last?Math.min(.15,(now-last)/1000):.1;last=now;try{CafeHelp.preview(v,vk);bcVisitFrame(v,c,dt);CafeHelp.paint(v,overlay,c);}catch(e){console.error('Cafe visit:',e);status.textContent='Не удалось показать зал. Попробуй зайти ещё раз.';return;}}raf=requestAnimationFrame(frame);}
+ apiPost('/api/cafeview',{vk:vk}).then(function(r){
+  if(disposed)return;
+  if(!r||!r.ok){status.textContent=r&&r.error||'Не удалось открыть кофейню';return;}
+  name.textContent=r.cafe;
+  var c=document.createElement('canvas');overlay.querySelector('.bc-visit-picture').append(c);
+  var v=bcVisitState(r.data||{});
+  if(!r.mine)CafeHelp.visit(overlay,vk,v);
+  else status.textContent='Твоя кофейня';
+  function frame(now){
+   if(disposed)return;
+   if(!last||now-last>=33){
+    var dt=last?Math.min(.2,(now-last)/1000):.04;last=now;
+    try{
+     CafeHelp.preview(v,vk);bcVisitFrame(v,c,dt);
+     if(!r.mine)CafeHelp.paint(v,overlay,c);
+    }catch(e){console.error('Cafe visit:',e);status.textContent='Не удалось показать зал. Попробуй зайти ещё раз.';return;}
+   }
+   raf=requestAnimationFrame(frame);
+  }
   raf=requestAnimationFrame(frame);
  }).catch(function(){if(!disposed)status.textContent='Нет связи. Попробуй ещё раз.';});
 };
-var bcVisitCss=document.createElement('style');bcVisitCss.textContent='#bcVisit{position:fixed;inset:0;z-index:100000;background:#efe3c9;color:#392a20;display:flex;flex-direction:column;padding:12px max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom));box-sizing:border-box}#bcVisit header{flex:none;text-align:center}#bcVisit h2{margin:5px 0}#bcVisit .d{color:#69513c;font-size:12px}#bcVisit .bc-visit-picture{flex:1;min-height:0;display:flex;justify-content:center;overflow:hidden}#bcVisit canvas{max-width:100%;max-height:100%;object-fit:contain;image-rendering:auto}#bcVisit footer{display:flex;gap:8px;justify-content:center;padding-top:10px;flex-wrap:wrap}.bc-cafe-search{box-sizing:border-box;width:100%;padding:14px;border:1px solid #cdb99a;border-radius:12px;font:inherit;color:#392a20;background:#fffaf1;margin-bottom:12px}.bc-cafe-list~button[hidden]{display:none!important}.bc-cafe-list .card{margin-bottom:10px}.bc-visit-entry{margin-bottom:12px}';document.head.appendChild(bcVisitCss);
+var bcVisitCss=document.createElement('style');bcVisitCss.textContent='.bc-cafe-search{box-sizing:border-box;width:100%;padding:14px;border:1px solid #cdb99a;border-radius:12px;font:inherit;color:#392a20;background:#fffaf1;margin-bottom:12px}.bc-cafe-list~button[hidden]{display:none!important}.bc-cafe-list .card{margin-bottom:10px}.bc-visit-entry{margin-bottom:12px}';document.head.appendChild(bcVisitCss);
 
 /* Built expansions persist for this cafe; purchased licences survive a new run. */
 var bcCafeNewState=newState;
