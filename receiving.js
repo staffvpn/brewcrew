@@ -94,7 +94,8 @@ window.BrewCrewDock=(()=>{
     angry:['Да ёб твою мать, ты не один тут нахуй!','Давай уже быстрее, блядь! У меня ещё семь точек!','Ты там уснул, что ли?! Я уже к фургону примёрз!'],
     speed:['О, зашевелились!','Вот так бы сразу, блин.','Осторожно, бля! Оно денег стоит!'],
     more:['Ещё палета. Не смотри так, сам заказал.','Ну и кто тут столько всего нахерачил?'],
-    last:['Последний! Не вздумай сейчас на перекур.','Ещё один, и я сваливаю.']
+    last:['Последний! Не вздумай сейчас на перекур.','Ещё один, и я сваливаю.'],
+    done:['Ну наконец-то, блять!']
   };
   const face=`<svg class="dock-face" viewBox="0 0 1024 1536" shape-rendering="crispEdges" aria-hidden="true">
 <g fill="#ffc699">
@@ -139,7 +140,7 @@ window.BrewCrewDock=(()=>{
       </div><div class="dock-tip" role="status"></div>`;
     const find=cls=>box.querySelector('.dock-'+cls);
     const yard=find('yard'),door=find('door'),voice=find('voice'),tip=find('tip');
-    let drag=null,selected=null,lastCount=-1,spoken=0,idle=0,lastDrop=0,alarm=0,hide;
+    let drag=null,selected=null,lastCount=-1,spoken=0,idle=0,lastDrop=0,alarm=0,hide,autoClose;
     const current=()=>S===m.owner&&modals[0]===m;
     const big=()=>S.dockSize>=10;
     function say(topic){
@@ -170,7 +171,7 @@ window.BrewCrewDock=(()=>{
       find('row span').textContent='Палета '+(pallet+1)+' из '+Math.ceil(total/SIZE);
       find('row b').textContent='Принято '+done+' из '+total;
       find('line span').style.width=(done/total*100)+'%';
-      find('guide').hidden=done>0;
+      find('guide').style.display=done?'none':'';
       for(const b of yard.querySelectorAll('.dock-box'))b.remove();
       // Only the exposed top of each column is movable. Neighbouring cartons
       // share an edge and each upper front sits flush on the one below.
@@ -204,7 +205,7 @@ window.BrewCrewDock=(()=>{
     }
     function finish(){
       if(!current())return;
-      clearInterval(reminders);clearTimeout(hide);
+      clearInterval(reminders);clearTimeout(hide);clearTimeout(autoClose);
       closeModal();
       if(sheet==='hall'&&hallTab==='stock')renderSheet();
       const tools=document.getElementById('u9tools');
@@ -213,18 +214,29 @@ window.BrewCrewDock=(()=>{
     }
     function accept(b){
       if(!current()||!b||!b.isConnected||drag)return;
+      const total=S.dockSize;
       const error=receive(b.order,b.crate);
-      draw();
-      if(error){tip.textContent=error;return;}
+      if(error){draw();tip.textContent=error;return;}
       structDirty=true;
+      sfx('crate');
       const left=pending();
       if(!left){
-        postponed=null;finish();sfx('buy');
-        const result=el('<div class="toast" role="status">Поставка принята</div>');
-        document.body.append(result);setTimeout(()=>result.remove(),1500);
+        // The stock is already saved. Only the driver's goodbye is pending.
+        clearInterval(reminders);
+        postponed=null;
+        select(null);
+        b.remove();
+        door.hidden=true;
+        find('guide').remove();
+        find('row b').textContent='Принято '+total+' из '+total;
+        find('line span').style.width='100%';
+        find('later').textContent='Готово';
+        tip.textContent='Поставка принята';
+        say('done');
+        autoClose=setTimeout(finish,2400);
         return;
       }
-      sfx('tap');
+      draw();
       const n=el('<span class="dock-plus"></span>');
       n.textContent='+ '+STOCK[b.order.k].n;yard.append(n);setTimeout(()=>n.remove(),850);
       const now=performance.now();

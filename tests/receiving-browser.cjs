@@ -88,9 +88,15 @@ const {acceptLegal}=require('./legal-fixture.cjs');
     await page.waitForTimeout(250);
     assert(await page.locator('.bc-receiving').evaluate(b=>b.scrollHeight<=b.clientHeight&&b.scrollWidth<=b.clientWidth));
     if(process.env.BC_PREVIEW)await page.screenshot({path:'../brewcrew-qa/dock-small.png'});
+    await page.evaluate(()=>{
+      const play=sfx;
+      window.knocks=0;
+      sfx=(k,...args)=>{if(k==='crate')window.knocks++;return play(k,...args)};
+    });
     await page.evaluate(()=>{window.writeOK=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k===KEY)throw new Error('quota');window.writeOK.call(this,k,v)}});
     await drag();
     assert(await page.locator('.dock-tip').innerText().then(t=>t.includes('Не удалось')));
+    assert.equal(await page.evaluate(()=>window.knocks),0);
     assert.deepEqual(await snapshot(),saved);
     await page.evaluate(()=>{Storage.prototype.setItem=window.writeOK;save()});
     assert.deepEqual(await snapshot(),saved);
@@ -101,6 +107,17 @@ const {acceptLegal}=require('./legal-fixture.cjs');
     await page.locator('.dock-continue').tap();
     await idle();
     for(let n=0;n<6;n++)await drag();
+    assert.equal(await page.evaluate(()=>window.knocks),16);
+    assert.equal(await crates.count(),0);
+    assert.equal(await page.locator('.dock-guide').isVisible(),false);
+    assert.equal(await page.locator('.dock-voice').innerText(),'Ну наконец-то, блять!');
+    assert.equal(await page.locator('.dock-row b').innerText(),'Принято 18 из 18');
+    assert.deepEqual(await snapshot(),[36000,6000,900,0,undefined,before[5]]);
+    if(process.env.BC_PREVIEW){
+      await page.waitForTimeout(400);
+      await page.screenshot({path:'../brewcrew-qa/dock-done.png'});
+    }
+    await page.getByRole('button',{name:'Готово',exact:true}).tap();
     assert.equal(await yard.count(),0);
     assert.equal(await page.locator('#u9delivery').count(),0);
     assert.deepEqual(await snapshot(),[36000,6000,900,0,undefined,before[5]]);
@@ -127,6 +144,8 @@ const {acceptLegal}=require('./legal-fixture.cjs');
     if(process.env.BC_PREVIEW)await page.screenshot({path:'../brewcrew-qa/dock-angry.png'});
     assert.equal(await crates.count(),11,'driver must never remove crates');
     for(let n=0;n<11;n++)await drag();
+    assert(await page.locator('.dock-voice').isVisible());
+    await yard.waitFor({state:'detached',timeout:4000});
     assert.equal(await yard.count(),0);
     assert(await page.evaluate(()=>{
       S.c.gameOwned={...S.c.gameOwned,supply_auto:1};S.autoSupply=true;

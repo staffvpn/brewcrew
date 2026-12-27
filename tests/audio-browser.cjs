@@ -88,7 +88,7 @@ const {acceptLegal}=require('./legal-fixture.cjs');
     await page.waitForTimeout(2500);
     const levels=await page.evaluate(async()=>{
       const levels={};
-      for(const k of ['tap','coin','cup','wipe','door'])levels[k]=await peak(k,400);
+      for(const k of ['tap','coin','cup','wipe','door','crate'])levels[k]=await peak(k,400);
       return levels;
     });
     for(const [key,v] of Object.entries(levels))assert(v>.004&&v<.9,key+' peak '+v);

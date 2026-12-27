@@ -17,7 +17,7 @@
 <script src="alternative-guest-art.js"></script>
 <script src="staff-skin-art.js?v=20261119-walk"></script>
 <script src="crew-lines.js?v=1"></script>
-<script src="receiving.js?v=1"></script>
+<script src="receiving.js?v=2"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>:root{--safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
@@ -6593,6 +6593,15 @@ const SND = {
     noiseHit(.19,'bandpass',950,.85,.075,0,null,[4,350]);
     noiseHit(.16,'bandpass',1220,.9,.052,.15,null,[5,400]);
   },
+  crate(){
+    // A cardboard knock, then the softer second edge settling on the floor.
+    const pitch=R(.93,1.07);
+    noiseHit(.062,'bandpass',1050*pitch,.8,.12);
+    tone(129*pitch,.23,'sine',.11);
+    tone(256*pitch,.14,'triangle',.05,.005);
+    noiseHit(.12,'lowpass',820*pitch,1.1,.12,.046);
+    tone(166*pitch,.14,'sine',.047,.054);
+  },
   grinder(){ noiseHit(1.1, 'bandpass', 1900, 2.2, 0.06, 0, null, [11, 350]); tone(118,1.0,'sawtooth',0.012); },
   pump(delay){ if(!AU) return; const t = actx.currentTime + (delay||0); const o = actx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 52; const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260; const g = actx.createGain();
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.05, t+0.15); g.gain.setValueAtTime(0.05, t+1.6); g.gain.exponentialRampToValueAtTime(0.0001, t+2.0);
@@ -6618,11 +6627,11 @@ function audioReady(){return AU && audioEnabled() && actx.state==='running' && !
 function sfx(k,a,b,c){
   if(!SND[k])return;
   if(audioReady())return SND[k](a,b,c);
-  // A tap may land before the browser finishes resuming audio. Never replay old sales.
-  if(k==='tap' && AU?.resuming && audioEnabled() && !HOOK.quiet){
+  // A gesture may land before the browser finishes resuming audio. Never replay old sales.
+  if((k==='tap'||k==='crate') && AU?.resuming && audioEnabled() && !HOOK.quiet){
     const bus=AU,at=performance.now();
     bus.resuming.then(()=>{
-      if(AU===bus && audioReady() && performance.now()-at<180)SND.tap();
+      if(AU===bus && audioReady() && performance.now()-at<180)SND[k]();
     });
   }
 }
