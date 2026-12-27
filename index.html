@@ -17,6 +17,7 @@
 <script src="alternative-guest-art.js"></script>
 <script src="staff-skin-art.js?v=20261119-walk"></script>
 <script src="crew-lines.js?v=1"></script>
+<script src="receiving.js?v=1"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>:root{--safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
@@ -1251,7 +1252,7 @@ function orderStock(k, packs, mode){
   if(mode===true) mode = 'express';
   mode = mode || 'normal';
   const st = STOCK[k];
-  const free = mode==='shop' ? Math.min(stockCap(k) - stockQty(k), stockCap(k)*SHOP_SHARE) : stockFree(k);
+  const free = mode==='shop' ? Math.min(stockFree(k), stockCap(k)*SHOP_SHARE) : stockFree(k);
   packs = Math.min(packs, Math.floor(free / st.pack));
   if(packs < 1) return mode==='shop' ? 'В руках столько не унести или на складе нет места' : 'На складе нет места: всё, что влезет, уже едет';
   const mul = mode==='shop' ? 2 : mode==='express' ? 1.35 : (packs>=5 ? 0.92 : 1);
@@ -1261,24 +1262,31 @@ function orderStock(k, packs, mode){
   spend(price,'supply','Закупка: '+st.n+' · '+packs+' уп. ('+(st.pack*packs)+' '+(st.unit||'ед.')+') · '+({shop:'самовывоз',express:'срочная доставка',normal:'обычная доставка'}[mode]||mode));
   if(mode==='shop'){ const q = st.pack*packs; if(st.perish) S.stock[k].push({q, exp:S.day+st.perish}); else S.stock[k] = (S.stock[k]||0) + q; S.youAwayUntil = Date.now() + 45000; HOOK.struct(); return null; }
   const eta = mode==='express' ? absNow()+5 : absNow()+60;
-  S.orders.push({k, q:st.pack*packs, eta, price});
+  S.orders.push({k, q:st.pack*packs, eta, price, automatic:bcOwnerAutoOrdering});
   return null;
 }
 function packsToFull(k){ return Math.floor(stockFree(k) / STOCK[k].pack); }
 function nextOpenAbs(){ const o = S.hours.open*60; return S.gm < o ? S.day*DAY_MIN + o : (S.day+1)*DAY_MIN + o; }
+function putStock(k,q){
+  const st=STOCK[k];
+  if(st.perish){
+    const life=st.perish+(k==='milk'?Math.floor(maxUpg('storage')/5):0);
+    (S.stock[k]??=[]).push({q,exp:S.day+life});
+  }else S.stock[k]=(S.stock[k]||0)+q;
+}
 function deliver(){
-  const now = absNow(); const arrived = S.orders.filter(o=>o.eta<=now);
+  const now = absNow(); const arrived = S.orders.filter(o=>!o.crates && o.eta<=now);
   if(!arrived.length) return;
   for(const o of arrived){
     if(chance(supplier().wrong) && !S.flags.noSupplierEv){ const ids = ['supplier_sour','courier','e_kefir','e_beans_mold'].filter(x=>EV[x]); HOOK.event(pick(ids), {k:o.k}); }
+    if(!o.automatic){ BrewCrewDock.arrive(o); continue; }
     const st = STOCK[o.k];
-    if(st.perish && !S.stock[o.k]) S.stock[o.k] = [];
-    if(st.perish){ const life = st.perish + (o.k==='milk' ? Math.floor(maxUpg('storage')/5) : 0); S.stock[o.k].push({q:o.q, exp:S.day+life}); }
-    else S.stock[o.k] = (S.stock[o.k]||0) + o.q;
+    putStock(o.k,o.q);
     const cap = stockCap(o.k); const q = stockQty(o.k);
     if(q > cap){ const over = q-cap; takeStock({[o.k]:over}); const back = Math.round(over*unitCost(o.k)); income(back); S.fin.today.supply -= back; HOOK.toast(st.n+': не влезло на склад, поставщик забрал лишнее и вернул '+fmtR(back)); }
   }
-  S.orders = S.orders.filter(o=>o.eta>now);
+  S.orders = S.orders.filter(o=>o.crates || o.eta>now);
+  if(!HOOK.quiet) save();
   HOOK.toast('Приехала поставка'); HOOK.struct();
 }
 function spoilCheck(){
@@ -6631,7 +6639,12 @@ function ambientTick(){
 
 /* ---------- сохранение ---------- */
 function snapshot(){ S.savedAt = Date.now(); S.sound = soundOn; const copy = Object.assign({}, S); return JSON.stringify(copy, (k,v)=> k==='distract' ? undefined : v); }
-function save(){if(window.BrewCrewFreeze?.blocked())return;if(!S||(window.BrewCrewSaves?.active&&!BrewCrewSaves.canWrite()))return;const raw=snapshot();if(window.BrewCrewSaves?.active){BrewCrewSaves.writeLocal(S,raw);return;}try{localStorage.setItem(KEY,raw);}catch(e){}}
+function save(){
+  if(window.BrewCrewFreeze?.blocked()||!S||(window.BrewCrewSaves?.active&&!BrewCrewSaves.canWrite()))return false;
+  const raw=snapshot();
+  if(window.BrewCrewSaves?.active)return BrewCrewSaves.writeLocal(S,raw);
+  try{localStorage.setItem(KEY,raw);return true;}catch(e){return false;}
+}
 function cloudOK(){ return !window.BrewCrewLab && tg && tg.CloudStorage && tg.isVersionAtLeast && tg.isVersionAtLeast('6.9'); }
 function saveCloud(){if(!S||(window.BrewCrewSaves?.active&&!BrewCrewSaves.canWrite()))return;if(window.BrewCrewSaves?.active){BrewCrewSaves.writeCloud(snapshot());BrewCrewSaves.writeServer(snapshot(),true);return;} }
 function loadLocal(){if(window.BrewCrewSaves?.active)return BrewCrewSaves.peekLocal();try{const data=[KEY,'brewcrew_v3','brewcrew_v3_bak'].map(k=>{try{return JSON.parse(localStorage.getItem(k)||'null');}catch{return null;}}).filter(s=>s?.v===3);return data.sort((a,b)=>(Number(b.level)||0)-(Number(a.level)||0)||(Number(b.day)||0)-(Number(a.day)||0))[0]||null;}catch(e){return null;}}
@@ -7199,6 +7212,7 @@ function stockVisible(k){
 }
 function renderStock(p, id){
   p.appendChild(el(`<div class="h chalk">Склад</div>`));
+  BrewCrewDock.stockButton(p);
   if(ext34('supply_auto')){
    const b=el('<button class="btn ghost">Автозакупка продуктов · '+(S.autoSupply===false?'Выкл':'Вкл')+'</button>');
    b.onclick=()=>{S.autoSupply=S.autoSupply===false;save();renderSheet()};p.append(b);
@@ -7219,13 +7233,14 @@ function renderStock(p, id){
   Object.keys(STOCK).forEach(k=>{
     if(!stockVisible(k)) return;
     const st = STOCK[k], q = bookQty(k), cap = stockCap(k);
-    const pend = S.orders.filter(o=>o.k===k);
+    const pend = S.orders.filter(o=>o.k===k&&!o.crates);
+    const waiting=S.orders.filter(o=>o.k===k&&o.crates).reduce((sum,o)=>sum+o.q,0);
     const unit = purchaseUnit(k),quoted=offerKey();
-    const full = packsToFull(k), shopMax = Math.floor(Math.min(cap - q, cap*SHOP_SHARE) / st.pack);
+    const full = packsToFull(k), shopMax = Math.floor(Math.min(stockFree(k), cap*SHOP_SHARE) / st.pack);
     const eta = pend.length ? Math.max(0, Math.min(...pend.map(o=>o.eta)) - absNow()) : 0;
     const card = el(`<div class="card"><div class="row"><span class="t">${st.n}</span><span class="sp"></span><span class="tag num ${low.includes(k)?'warn':''}">${st.show(q)} из ${st.show(cap)}</span></div>
       ${bar(q/cap*100, low.includes(k)?'var(--bad)':'var(--caramel)')}
-      <div class="d">Упаковка ${st.packN}: ${fmt(unit)} ₽${st.perish?' · хранится '+st.perish+' дн.':''}${pend.length?' · в пути '+st.show(pend.reduce((a,o)=>a+o.q,0))+', будет через '+eta+' игр. мин':''}</div>
+      <div class="d">Упаковка ${st.packN}: ${fmt(unit)} ₽${st.perish?' · хранится '+st.perish+' дн.':''}${pend.length?' · в пути '+st.show(pend.reduce((a,o)=>a+o.q,0))+', будет через '+eta+' игр. мин':''}${waiting?' · на разгрузке '+st.show(waiting):''}</div>
       <div class="row wrap"></div></div>`);
     card.dataset.stock=k;
     const row = card.querySelector('.row.wrap');
@@ -7233,7 +7248,7 @@ function renderStock(p, id){
     const add = (txt, cost, dis, fn, cls) => { const b = el(btnHtml(txt, cost, dis, cls)); b.onclick = fn; row.appendChild(b); };
     if(full >= 1){ add(`До полного: ${full} уп. · ${fmt(unit*full*(full>=5?0.92:1))} ₽`, unit*full*(full>=5?0.92:1), false, ()=>go(full, 'normal', 'Поставщик привезёт через игровой час'));
       add(`Срочно 1 уп. · ${fmt(unit*1.35)} ₽`, unit*1.35, false, ()=>go(1, 'express', 'Срочная доставка через 5 игровых минут'), 'ghost'); }
-    else row.appendChild(el(`<span class="tag">${pend.length?'Остальное уже едет':'Склад полный'}</span>`));
+    else row.appendChild(el(`<span class="tag">${waiting?'Ждёт разгрузки':pend.length?'Остальное уже едет':'Склад полный'}</span>`));
     if(shopMax >= 1){ const n = Math.max(1, Math.min(shopMax, Math.ceil(shopMax/2))); add(`Сходить в магазин: ${n} уп. · ${fmt(unit*2*n)} ₽`, unit*2*n, false, ()=>go(n, 'shop', youNeeded('main') ? 'Ты сбегал в магазин. Минуту за стойкой никого' : 'Сбегал в магазин, товар уже на полке'), 'ghost'); }
     p.appendChild(card);
   });
@@ -7398,7 +7413,7 @@ function queueModal(m,front){
     if(!inc || evDef(inc)?.cat!=='inspect')return;
   }
   if(m.kind==='note' && !front && !/долг|банкрот|арендодатель|коллектор|платёж|оплат|сохранени|блокиров|возврат|ошибка/i.test(m.title||''))return;
-  if(front&&modals[0]?.kind!=='mk') modals.unshift(m);else modals.push(m);
+  if(front&&!['mk','unload'].includes(modals[0]?.kind)) modals.unshift(m);else modals.push(m);
   showModal();
 }
 function closeModal(){ modals.shift(); $('#modalRoot').innerHTML = ''; showModal(); renderHud(); structDirty = true; }
@@ -8755,13 +8770,14 @@ function zReport(f){
 
 /* ---------- модальные окна v15 ---------- */
 const MODAL15 = {};
+MODAL15.unload=BrewCrewDock.render;
 const _showModal14 = showModal;
 showModal = function(){
   const root = $('#modalRoot'); if(root.firstChild || !modals.length || !S) return;
   const m = modals[0]; if(!MODAL15[m.kind]) return _showModal14();
   const veil = el(`<div class="veil"><div class="modal" role="dialog" aria-modal="true"></div></div>`); const box = veil.firstChild;
   const btn = (label, fn, cls) => { const b = el(`<button class="btn ${cls||''}">${esc(label)}</button>`); b.onclick = fn; return b; };
-  if(m.kind !== 'carpet'&&m.kind!=='mk'&&m.kind!=='shiftIncome') veil.addEventListener('click', e => { if(e.target===veil) closeModal(); });
+  if(!['carpet','mk','shiftIncome','unload'].includes(m.kind)) veil.addEventListener('click', e => { if(e.target===veil) closeModal(); });
   MODAL15[m.kind](box, m, btn);
   root.appendChild(veil); refreshAfford();
 };
@@ -14060,6 +14076,7 @@ function sceneTools(){
   const stock=t.querySelector('#u9stock'),urgent=urgentStock();
   stock.hidden=!urgent.length;
   if(urgent.length)toolBadge(stock,urgent.length,'Пора заказать продукты · '+urgent.map(k=>STOCK[k].n).join(', '));
+  BrewCrewDock.refresh(t);
 }
 /* --- листы: в «Магазине» и «Команде» нет чужих вкладок; старый магазин из настроек переехал сюда --- */
 try{ openShop=function(tab){ try{ window.__shopCat=tab?'p:'+((SHOP29_TABS.some(function(t){return t[0]===tab;}))?tab:(tab==='help'?'money':SHOP29_TABS[0][0])):allCats()[0][0]; window.__shopSc=0; }catch(e){} openSheet('hall','shop'); }; window.openShop=openShop; }catch(e){}
@@ -19121,6 +19138,7 @@ Promise.resolve(window.BrewCrewLab?.ready).then(function(){return BrewCrewFreeze
 
 </script>
 <script src="long-table-lab.js?v=2"></script>
+<link rel="stylesheet" href="receiving.css?v=1">
 <link rel="stylesheet" href="cafe-ui.css?v=4">
 <script src="cafe-ui.js?v=7"></script>
 <script src="panel-scroll.js?v=1"></script>

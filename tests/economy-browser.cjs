@@ -39,7 +39,9 @@ const result=await p.evaluate(async()=>{
  fresh();S.gm=600;const money=S.money,res=sellOne('main',{offline:true});check(res&&!res.fail,'sale unavailable');const f=S.fin.today;near(f.L.in.sales,res.amount,'gross sales ledger');near(f.acq,res.amount*.02,'card fee');near(S.money-money,res.amount*.98,'card net cash');reconcile(f);
  const beforeDelivery=S.money,d=sellOne('main',{delivery:true,offline:true});check(d&&!d.fail,'delivery unavailable');near(S.money-beforeDelivery,d.amount-Math.round(d.amount*.3)-15,'delivery net');near(f.L.out.comm,Math.round(d.amount*.3),'delivery commission');near(f.L.out.supply,15,'delivery packaging');reconcile(f);
  // Orders are prepaid and delivery cannot charge again.
- S.stock.beans=0;const beforeOrder=S.money;check(!orderStock('beans',1,'normal'),'stock order refused');const order=S.orders[0];near(beforeOrder-S.money,order.price,'prepayment');S.gm+=61;deliver();near(S.money,beforeOrder-order.price,'delivery double debit');check(stockQty('beans')>0,'stock not delivered');reconcile(f);
+ S.stock.beans=0;const beforeOrder=S.money;check(!orderStock('beans',1,'normal'),'stock order refused');const order=S.orders[0];near(beforeOrder-S.money,order.price,'prepayment');S.gm+=61;deliver();near(S.money,beforeOrder-order.price,'delivery double debit');
+ check(!stockQty('beans')&&order.crates?.length===1,'manual order bypassed unloading');
+ near(stockFree('beans'),stockCap('beans')-order.q,'unloaded stock reservation');reconcile(f);
  // Tips are a separate jar; the owner may withdraw once or give them to staff.
  Math.random=()=>.1;S.tips={jar:0,since:S.day};tipDrop(1000);near(S.tips.jar,120*(weekend938()?2:1),'tip accrual');S.tips.jar=tipJarCap()-10;tipDrop(1000);near(S.tips.jar,tipJarCap(),'tip cap');Math.random=()=>.5;S.tips={jar:1234,since:S.day};let cash=S.money;tipsTake();near(S.money-cash,1234,'tips withdrawal');check(f.L.in.tips===1234,'tips category');tipsTake();near(S.money-cash,1234,'tips replay');S.tips.jar=800;cash=S.money;tipsGive();near(S.money,cash,'staff tips entered owner wallet');check(!S.tips.jar,'tips not cleared');
  // Full 24h payroll, late hire and removal settle the same accrued minutes once.

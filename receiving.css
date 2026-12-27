@@ -1,0 +1,43 @@
+#modalRoot .modal.bc-receiving{
+  width:min(100%,414px,56vh);width:min(100%,414px,calc((100dvh - 144px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)) / 1.5 + 20px));
+  min-width:min(100%,270px);padding:10px!important;gap:0!important;
+  background:#fff6e6!important;color:#452b1d!important;container-type:inline-size;
+  font-family:var(--body);overscroll-behavior:contain
+}
+.bc-receiving>*{flex:none}
+.dock-head,.dock-row{display:flex;align-items:center;justify-content:space-between;padding:0 3px}
+.dock-head strong{font-size:clamp(16px,5.8cqw,21px);font-weight:800;letter-spacing:-.5px}
+#modalRoot .dock-later{border:none;border-radius:12px;padding:0 12px;height:36px;font:700 13px var(--body);background:#efdfc7;color:#543420}
+.dock-line{height:6px;margin:7px 2px;border-radius:6px;background:#e7d8bf;overflow:hidden}
+.dock-line span{display:block;height:100%;background:#278154;transition:width .15s}
+.dock-row,.dock-tip{font-size:clamp(11px,3.7cqw,14px);font-weight:700;line-height:1.25}
+.dock-row{padding-bottom:8px;color:#765034}
+.dock-row b{font-variant-numeric:tabular-nums;color:#236843}
+.dock-tip{text-align:center;margin-top:8px;min-height:17px}
+.dock-yard{
+  position:relative;isolation:isolate;overflow:hidden;aspect-ratio:2/3;width:100%;
+  background:#85482f url(img/delivery-yard.png) center/cover;border-radius:13px;
+  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none
+}
+#modalRoot .dock-yard button{position:absolute;touch-action:none;cursor:pointer;background:none;min-height:0;height:auto;border:none;box-shadow:none;padding:0;margin:0;-webkit-tap-highlight-color:transparent}
+.dock-yard button:focus-visible{outline:2px solid #ffeba4;outline-offset:2px}
+.dock-face,.dock-guide{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.dock-guide{filter:drop-shadow(0 1px 1px #4e2e1d)}
+.dock-door{left:47%;width:51%;top:15%;height:29%!important;border-radius:15%}
+.dock-door::after{content:"";position:absolute;left:24%;width:54%;top:65%;height:22%;transform:perspective(84px) rotateX(34deg);border:2px dashed #adffc4;box-shadow:0 0 13px #9effab80,inset 0 0 8px #75ee9840;background:#45c88040;border-radius:8px}
+.dock-door.over::after{background:#86f98799;box-shadow:0 0 20px #90ffac;transform:perspective(84px) rotateX(34deg) scale(1.1)}
+.dock-voice{position:absolute;pointer-events:none;left:2%;bottom:40.5%;width:max-content;max-width:47%;background:#fff4dd;color:#392014;border:2px solid #573425;padding:6px 8px;border-radius:12px;font-size:clamp(11px,3.6cqw,14px);font-weight:700;line-height:1.18;box-shadow:0 2px 0 #43251566}
+.dock-voice::after{content:"";position:absolute;left:25%;bottom:-7px;width:10px;height:10px;background:inherit;transform:rotate(45deg);border:solid #573425;border-width:0 2px 2px 0}
+[data-mood="2"] .dock-voice{color:#802810;background:#ffdfbf}
+.dock-box{position:absolute;display:block;width:18%;aspect-ratio:1;touch-action:none}
+.dock-carton{display:block;width:100%;height:100%;pointer-events:none;overflow:visible}
+.dock-box.held{z-index:25!important;pointer-events:none;transform:translate(-50%,-76%) scale(1.12) rotate(-6deg)!important;filter:drop-shadow(0 -2px 0 #fff1a9) drop-shadow(0 0 5px #ffd54f) drop-shadow(0px 10px 3px #37231766)}
+.dock-box.selected svg{filter:drop-shadow(0 0 5px #ffdf83)}
+.dock-plus{position:absolute;top:29%;left:73%;transform:translate(-50%,0);color:white;background:#226344;border-radius:11px;font:700 12px var(--body);padding:4px 8px;white-space:nowrap;pointer-events:none;animation:dock-up .8s forwards}
+@keyframes dock-up{to{transform:translate(-50%,-140%);opacity:0}}
+.dock-face :is(.f0,.f1,.f2){display:none}
+.dock-yard[data-mood="0"] .f0,.dock-yard[data-mood="1"] .f1,.dock-yard[data-mood="2"] .f2{display:block}
+.dock-face .spark{animation:dock-anger 1.2s ease-in-out 2 forwards;transform-origin:224px 1054px}
+@keyframes dock-anger{0%{opacity:0;transform:scale(.7)}15%,72%{opacity:1;transform:scale(1.12)}100%{opacity:0;transform:translateY(-6px)}}
+@media(prefers-reduced-motion:reduce){.dock-plus,.dock-face .spark{animation:none}.dock-line span{transition:none}}
+@media(max-height:630px){#modalRoot .modal.bc-receiving{padding:7px!important}.dock-row{padding-bottom:4px}.dock-line{margin:5px 2px;height:4px}.dock-tip{margin-top:5px}}
