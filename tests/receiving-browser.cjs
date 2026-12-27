@@ -154,6 +154,25 @@ const {acceptLegal}=require('./legal-fixture.cjs');
       if(S.orders.length!==1||!S.orders[0].automatic)return false;
       const q=S.orders[0].q;S.gm+=61;deliver();return !S.orders.length&&stockQty('beans')===q;
     }),'auto supply should keep working unattended');
+    // All stock types must have their own artwork, including boxes under the top row.
+    await page.evaluate(()=>{
+      while(modals.length)closeModal();
+      openSheet(null);
+      S.autoSupply=false;
+      S.orders=Object.keys(STOCK).map(k=>({k,q:STOCK[k].pack,eta:absNow()}));
+      S.orders.forEach(BrewCrewDock.arrive);
+      renderHud();
+    });
+    await idle();
+    const labels=await page.evaluate(async()=>{
+      const sprites=[...document.querySelectorAll('.dock-box .dock-carton svg')];
+      const img=new Image();
+      img.src=sprites[0].querySelector('image').getAttribute('href');
+      await img.decode();
+      return [sprites.length,new Set(sprites.map(s=>s.getAttribute('viewBox'))).size,
+        Object.keys(STOCK).length,img.naturalWidth*3===img.naturalHeight*4];
+    });
+    assert.deepEqual(labels,[11,11,11,true]);
     assert.deepEqual(errors,[]);
     console.log('PASS unloading, partial reload, write rollback, both resume buttons, inventory and prepayment');
   }finally{await browser.close()}

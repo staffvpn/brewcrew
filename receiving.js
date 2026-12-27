@@ -62,19 +62,14 @@ window.BrewCrewDock=(()=>{
     if(postponed!==S&&!modals.length&&(!sheet||(sheet==='hall'&&hallTab==='stock'))&&
       !window.BrewCrewFreeze?.blocked()&&(!window.BrewCrewSaves?.active||BrewCrewSaves.canWrite()))open();
   }
-  const icons={
-    beans:'<g fill="#60301a" stroke="#48200e" stroke-width=".7" transform="rotate(32 13 17)"><ellipse cx="10.8" cy="17.4" rx="2" ry="3"/><ellipse cx="15.1" cy="16.1" rx="2" ry="3"/><path stroke="#cd8953" d="M10.8 15q-1.1 1.1 0 2.4t0 2.3M15 13.6q-1 1.6 0 2.4t0 2.4"/></g>',
-    milk:'<path d="M10 14l1-2h4l1 2v7h-6z" fill="#5b9dc6" stroke="#264b69" stroke-width=".75"/><path d="M10.4 14h5.2v1h-5.2z M13 15.8q-3.6 4 0 4 3.6 0 0-4" fill="#fff"/>',
-    cups:'<path d="M9 13h8v1h-8z M10 14h6l-1 7h-4z" fill="#fff" stroke="#512a19" stroke-width=".9"/><path d="M10 15.5h6l-.5 3h-5z" fill="#82462c"/>',
-    tea:'<path fill="#397139" d="M9 20Q7 13 17 12Q19 21 9 20"/><path stroke="#d8e39b" d="M9 20l6-6"/>',
-    syrup:'<path fill="#b73648" d="M12 12h2v3l2 2v4h-6v-4l2-2z"/><path stroke="#632615" d="M11 12h4m-4 6h4"/>',
-    desserts:'<path fill="#a45839" d="M9 16l6-3 2 3v4H9z"/><path stroke="#ffe2c5" d="M9 18h8"/><circle cx="14" cy="13" r="1.3" fill="#c22b3b"/>',
-    matcha:'<path fill="#3f683c" d="M8 15h10q-5 12-10 0"/><ellipse cx="13" cy="15" rx="5" ry="1.4" fill="#94bb37"/>',
-    sandwiches:'<path fill="#e59932" stroke="#965421" d="M8 17l7-5 3 5v3H8z"/><path stroke="#558b31" stroke-width="1.4" d="M8 18h10"/>',
-    pastry:'<path fill="#d58a29" stroke="#9a5126" d="M8 19q4-12 10 0l-4-2-1 1-2-1z"/>',
-    food:'<path fill="#e87428" d="M8 21l5-9 4 4z"/><path stroke="#478338" stroke-width="1.6" d="M15 15l2-3m-2 3 3-1"/>',
-    hoz:'<path fill="#579998" d="M12 14h3l2 7H9z"/><path stroke="#306d79" stroke-width="1.5" d="M10 12h5v2"/>'
-  };
+  // The last cell is a sealed parcel for any future stock type.
+  const labels={beans:0,milk:1,cups:2,tea:3,syrup:4,desserts:5,matcha:6,sandwiches:7,pastry:8,food:9,hoz:10};
+  function sticker(k){
+    const cell=labels[k]??11;
+    return '<rect x="9.5" y="21" width="32" height="32" rx="2.5" fill="#fff5db" stroke="#935426" stroke-width="1"/>'+
+      '<svg x="10.5" y="22" width="30" height="30" overflow="hidden" viewBox="'+(cell%4)+' '+Math.floor(cell/4)+' 1 1">'+
+      '<image href="img/delivery-icons.webp" width="4" height="3"/></svg>';
+  }
   function art(k,id){
     const paper=['#d88b46','#c27b40','#df9651','#d88c4c'][id%4];
     return '<svg class="dock-carton" viewBox="0 0 60 60" aria-hidden="true">'+
@@ -84,9 +79,9 @@ window.BrewCrewDock=(()=>{
       '<path d="M1 14h49v44H1z" fill="'+paper+'"/></g>'+
       '<path fill="#8a481f" opacity=".5" d="M2 53h47v4H2zM47 15h2v39h-2z"/>'+
       '<path fill="#f6b96f" d="M2 15h46v2H2zM2 17h2v35H2z"/>'+
-      '<path fill="#ffe0a1" d="M29 5h8l-9 9v8h-8v-8z"/><path fill="#c48245" d="M20 15h8v2h-8z"/>'+
-      '<path fill="#7b411c" d="M5 49h7v1H5zM5 51h5v1H5zM39 18h7v1h-7z"/>'+
-      '<g transform="translate(0 3) scale(2)"><rect x="6.5" y="11" width="13" height="12" rx="1" fill="#fff0cd" stroke="#925229" stroke-width=".6"/>'+icons[k]+'</g></svg>';
+      '<path fill="#ffe0a1" d="M29 5h8l-9 9v6h-8v-6z"/><path fill="#c48245" d="M20 15h8v2h-8z"/>'+
+      '<path fill="#7b411c" d="M4 49h4v1H4zM4 51h3v1H4zM39 18h7v1h-7z"/>'+
+      sticker(k)+'</svg>';
   }
   const words={
     start:['Только не по одному зерну, ладно?','Куда ставить? А, вон туда…','Давай, я уже на аварийке.'],
