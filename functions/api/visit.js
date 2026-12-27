@@ -1,6 +1,6 @@
 // POST /api/visit — зайти в гости к другу: похвалить, оставить чаевые или подкинуть таракана. Раз в день на пару.
 import { json, verifyInitData } from '../_lib.js';
-const ACT = { praise: { op: 'fpraise', text: 'Ты оставил другу 5 звёзд. Его рейтинг подрос.' }, gift: { op: 'fgift', amount: 5000, cost: 5000, text: 'Ты оставил другу 5 000 ₽ чаевых.' }, prank: { op: 'fprank', text: 'Таракан доставлен. Ждём реакции.' } };
+const ACT = { praise: { op: 'fpraise', text: 'Ты похвалил кофейню друга. Его рейтинг подрос.' }, gift: { op: 'fgift', amount: 5000, cost: 5000, text: 'Ты оставил другу 5 000 ₽ чаевых.' }, prank: { op: 'fprank', text: 'Таракан доставлен. Ждём реакции.' } };
 export async function onRequestPost({ request, env }) {
   if (!env.DB || !env.BOT_TOKEN) return json({ ok: false }, 503);
   let body; try { body = await request.json(); } catch { return json({ ok: false }, 400); }

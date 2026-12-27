@@ -47,8 +47,8 @@ const {acceptLegal}=require('./legal-fixture.cjs');
     await idle();
     if(process.env.BC_PREVIEW)await page.screenshot({path:'../brewcrew-qa/dock.png'});
     assert(await yard.evaluate(y=>y.offsetWidth>300&&y.offsetHeight>450));
-    assert.equal(await crates.count(),12);
-    assert.equal(await top.count(),4);
+    assert.equal(await crates.count(),15);
+    assert.equal(await top.count(),5);
     const snapshot=()=>page.evaluate(()=>{
       const s=JSON.parse(localStorage.getItem(KEY));
       return [s.stock.milk.reduce((n,v)=>n+v.q,0),s.stock.beans,s.stock.cups,
@@ -100,13 +100,13 @@ const {acceptLegal}=require('./legal-fixture.cjs');
     assert.deepEqual(await snapshot(),saved);
     await page.evaluate(()=>{Storage.prototype.setItem=window.writeOK;save()});
     assert.deepEqual(await snapshot(),saved);
-    for(let n=0;n<10;n++)await drag();
-    assert.equal(await crates.count(),6);
+    for(let n=0;n<13;n++)await drag();
+    assert.equal(await crates.count(),3);
     await page.locator('.dock-later').tap();
     await page.evaluate(()=>openSheet('hall','stock'));
     await page.locator('.dock-continue').tap();
     await idle();
-    for(let n=0;n<6;n++)await drag();
+    for(let n=0;n<3;n++)await drag();
     assert.equal(await page.evaluate(()=>window.knocks),16);
     assert.equal(await crates.count(),0);
     assert.equal(await page.locator('.dock-guide').isVisible(),false);

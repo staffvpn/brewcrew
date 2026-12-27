@@ -29,7 +29,7 @@
 .dock-voice{position:absolute;pointer-events:none;left:2%;bottom:40.5%;width:max-content;max-width:47%;background:#fff4dd;color:#392014;border:2px solid #573425;padding:6px 8px;border-radius:12px;font-size:clamp(11px,3.6cqw,14px);font-weight:700;line-height:1.18;box-shadow:0 2px 0 #43251566}
 .dock-voice::after{content:"";position:absolute;left:25%;bottom:-7px;width:10px;height:10px;background:inherit;transform:rotate(45deg);border:solid #573425;border-width:0 2px 2px 0}
 [data-mood="2"] .dock-voice{color:#802810;background:#ffdfbf}
-.dock-box{position:absolute;display:block;width:18%;aspect-ratio:1;touch-action:none}
+.dock-box{position:absolute;display:block;width:14.4%;aspect-ratio:1;touch-action:none}
 .dock-carton{display:block;width:100%;height:100%;pointer-events:none;overflow:visible}
 .dock-box.held{z-index:25!important;pointer-events:none;transform:translate(-50%,-76%) scale(1.12) rotate(-6deg)!important;filter:drop-shadow(0 -2px 0 #fff1a9) drop-shadow(0 0 5px #ffd54f) drop-shadow(0px 10px 3px #37231766)}
 .dock-box.selected svg{filter:drop-shadow(0 0 5px #ffdf83)}

@@ -62,6 +62,12 @@ staffModal=function(box,m,btn){
   close.setAttribute('aria-label','Закрыть');
   title.append(close);
   const quote=el('<div class="crew-quote"></div>');
+  if(CafeHelp.away(s)){
+    quote.textContent='Помогает в «'+S.cafeHelp.out.cafe+'». Вернётся после выезда.';
+    content.append(title,quote);
+    box.append(content);
+    return;
+  }
   quote.textContent=crewLine(s);
   const stats=el('<dl class="crew-stats"></dl>');
   for(const [label,value,low] of [

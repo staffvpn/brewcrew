@@ -2,7 +2,8 @@
 // space. A crate's number fixes its pallet and position across reloads.
 window.BrewCrewDock=(()=>{
   'use strict';
-  const SIZE=12;
+  const columns=[2,1,3,0,4];
+  const SIZE=columns.length*3;
   const pending=()=>S.orders.reduce((n,o)=>n+(o.crates?.length||0),0);
   let postponed=null;
 
@@ -170,10 +171,10 @@ window.BrewCrewDock=(()=>{
       for(const b of yard.querySelectorAll('.dock-box'))b.remove();
       // Only the exposed top of each column is movable. Neighbouring cartons
       // share an edge and each upper front sits flush on the one below.
-      const cols=[[],[],[],[]];
+      const cols=columns.map(()=>[]);
       for(const item of list){
         const i=item.crate.id-pallet*SIZE;
-        if(i>=0&&i<SIZE)cols[[1,2,0,3][i%4]].push(item);
+        if(i>=0&&i<SIZE)cols[columns[i%columns.length]].push(item);
       }
       cols.forEach((col,x)=>{
         col.sort((a,b)=>a.crate.id-b.crate.id);
@@ -181,8 +182,8 @@ window.BrewCrewDock=(()=>{
           const top=y===col.length-1;
           const b=document.createElement(top?'button':'div');
           b.className='dock-box';
-          b.style.left=(31.15+x*15.2)+'%';
-          b.style.bottom=(11.65+y*8.8)+'%';
+          b.style.left=(31.15+x*12.2)+'%';
+          b.style.bottom=(11.6+y*7.05)+'%';
           b.style.zIndex=String(16-x*3+y);
           b.innerHTML=art(order.k,crate.id);
           if(top){

@@ -1,0 +1,15 @@
+#bcVisit .help-visit{flex:none;width:min(100%,420px);margin:8px auto 0;font-size:13px;text-align:center}
+#bcVisit .help-open{width:100%;min-height:42px}
+#bcVisit .help-pick{box-sizing:border-box;max-height:52dvh;overflow:auto;padding:12px 14px;text-align:left;background:#fff8ec;border-radius:16px;box-shadow:0 2px 0 #59321b24}
+#bcVisit .help-title{font-size:17px;font-weight:800}
+#bcVisit .help-pick p{margin:6px 0 10px;line-height:1.35}
+#bcVisit .help-hint{color:#74451e;font-weight:600}
+#bcVisit .help-pick select{display:block;width:100%;box-sizing:border-box;min-height:42px;background:#f7ead1;color:inherit;font:inherit;font-weight:700;border:1px solid #caab7a;border-radius:10px;padding:8px}
+#bcVisit .help-actions{display:flex;gap:8px}
+#bcVisit .help-actions button{flex:1}
+#bcVisit .help-pick [hidden],.help-log[hidden]{display:none!important}
+.help-log,.help-active{border-radius:12px;background:var(--card,#fff7eb);color:var(--ink,#392a20);font-size:13px;line-height:1.4;text-align:left}
+.help-log{margin:8px 0 12px;padding:8px 12px}
+.help-active{padding:8px 10px;font-weight:700;background:#e1efcd;color:#305420}
+.help-log summary{cursor:pointer;font-weight:700;padding:5px 0}
+.help-log p{margin:6px 0;padding:6px 0;border-top:1px solid #91602d30;overflow-wrap:anywhere}

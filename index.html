@@ -17,7 +17,9 @@
 <script src="alternative-guest-art.js"></script>
 <script src="staff-skin-art.js?v=20261119-walk"></script>
 <script src="crew-lines.js?v=1"></script>
-<script src="receiving.js?v=3"></script>
+<script src="receiving.js?v=4"></script>
+<script src="cafe-help.js?v=1"></script>
+<link rel="stylesheet" href="cafe-help.css?v=1">
 <script src="event-rewards.js?v=1"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -409,9 +411,6 @@ body{background:var(--bg) radial-gradient(120% 60% at 50% 0%, #2c1e15 0%, #1d141
 .metric{font-size:13px;color:var(--muted);margin:2px 0}
 .metric b{color:var(--cream);font-family:var(--mono)}
 .metric b.g{color:#3a7a25}
-.review .stars{font-size:14px;color:#c8322b;letter-spacing:1px;white-space:nowrap}
-.review .stars i{font-style:normal;color:#cdb894}
-.review .small{font-size:11px;opacity:.8}
 .tour{display:flex;flex-direction:column;gap:3px;font-family:var(--mono);font-size:12px}
 .trow{display:grid;grid-template-columns:18px 1fr auto;gap:8px;padding:3px 0;border-bottom:1px dashed rgba(236,235,228,.25)}
 .trow.me{color:#ffe27a}
@@ -429,7 +428,6 @@ body{background:var(--bg) radial-gradient(120% 60% at 50% 0%, #2c1e15 0%, #1d141
 .steam.l{left:22%}.steam.r{right:22%;animation-delay:.25s}
 @keyframes steam{from{transform:translateY(10px) scale(.5);opacity:.9}to{transform:translateY(-40px) scale(1.4);opacity:0}}
 .arev{width:min(86vw,360px);background:#fbf8f1;color:#2a1d15;padding:10px 12px;box-shadow:0 0 0 3px #2a1d15,4px 4px 0 3px rgba(0,0,0,.5);transform:rotate(-2deg)}
-.astars{color:#c8322b;font-size:18px;letter-spacing:2px}.astars i{font-style:normal;color:#cdb894}
 .atxt{font-size:15px;font-weight:700;line-height:1.35;margin:4px 0}
 .aauth{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#6d5a46}
 @media (prefers-reduced-motion: reduce){.angry,.angry.out,.aface,.steam{animation:none}}
@@ -616,6 +614,7 @@ input,textarea,select{font-size:16px!important}
 .vip-card{display:flex;gap:12px;align-items:flex-start}
 .vip-card img{width:88px;height:auto;image-rendering:auto;flex:none;filter:drop-shadow(2px 3px 0 rgba(0,0,0,.25))}
 .vip-card img.unmet{filter:grayscale(1) brightness(.6)}
+.vip-card img.guest-portrait{width:76px;height:112px;object-fit:contain;object-position:center top}
 .vip-card h2{margin:2px 0 6px}
 .vip-card p{margin:0 0 6px;font-size:13px;line-height:1.4}
 .vip-ch{display:flex;flex-direction:column;gap:2px;padding:8px 10px;margin:8px 0;background:rgba(0,0,0,.06);box-shadow:inset 3px 0 0 #b8463a;font-size:13px}
@@ -1184,7 +1183,7 @@ function newState(name, city, carry){
     rivals:RIVALS.map(r=>({id:r.id, rel:0, power:50+RI(-10,10), status:'open', ask:0, talks:0, owned:false})),
     c:{earnedRun:0, sold:0, byItem:{}, guests:0, angry:0, fights:0, fines:0, finesSum:0, inspections:0, passed:0, fired:0, quits:0, absences:0, absurd:0, geese:0, daysNoFine:0, praised:0, scolded:0, bought:0, maxDayRev:0, subs:0, conflicts:0, breakdowns:0, regularsMax:0, promoted:0},
     seen:{g:[], p:[]}, ach:{}, shares:0, perks:{}, franchises:0, bankrupts:0, cityLog:[city],
-    weather:'cloud', task:null, kitchen:{tier:0, build:null}, reviews:[], delivery:null, loyalty:null, tour:null, evLast:{}, restock:true, restockAt:0.35, rush:null, supplier:'normal', tips:{jar:0, since:1}, shrink:{}, shrinkLog:[], invDay:1, focus:null, corp:null, adsCd:{}, sound:true, savedAt:Date.now(), created:Date.now(), noInspectUntil:0, flags:{}};
+    weather:'cloud', task:null, kitchen:{tier:0, build:null}, delivery:null, loyalty:null, tour:null, evLast:{}, restock:true, restockAt:0.35, rush:null, supplier:'normal', tips:{jar:0, since:1}, shrink:{}, shrinkLog:[], invDay:1, focus:null, corp:null, adsCd:{}, sound:true, savedAt:Date.now(), created:Date.now(), noInspectUntil:0, flags:{}};
   if(carry){ Object.assign(s, {ach:carry.ach, seen:carry.seen, shares:carry.shares, perks:{}, franchises:carry.franchises, bankrupts:carry.bankrupts, cityLog:carry.cityLog.concat(city), sound:carry.sound});
   }
   return s;
@@ -1398,7 +1397,7 @@ function staffPresent(s,roomId,now,a){
  return true;
 }
 function youNeeded(roomId){if(roomId!=='main')return false;const now=Date.now(),a=absNow();return !S.staff.some(s=>!s.isYou&&s.role==='Бариста'&&staffPresent(s,roomId,now,a));}
-function workingStaff(roomId){const now=Date.now(),a=absNow(),ownerNeeded=youNeeded(roomId);return S.staff.filter(s=>staffPresent(s,roomId,now,a)&&(!s.isYou||(ownerNeeded&&!(S.youAwayUntil>now))));}
+function workingStaff(roomId){const now=Date.now(),a=absNow(),ownerNeeded=youNeeded(roomId);const crew=S.staff.filter(s=>staffPresent(s,roomId,now,a)&&(!s.isYou||(ownerNeeded&&!(S.youAwayUntil>now))));return CafeHelp.withGuest(crew,roomId);}
 const STAFF_SHIFTS = {
   full:{label:'Полная смена', ranges:[[0,1440]]},
   day:{label:'Дневная · 08:00–20:00', ranges:[[480,1200]]},
@@ -1409,7 +1408,7 @@ function staffShiftAt(s, minute=S.gm){
   const shift = staffShiftKey(s);
   return s.isYou || s.today==='sub' || shift==='full' || STAFF_SHIFTS[shift].ranges.some(([from,to])=>minute>=from&&minute<to);
 }
-function staffOnDuty(s){ return s.today==='sub'||(s.today==='work'&&staffShiftAt(s)); }
+function staffOnDuty(s){ return !CafeHelp.away(s)&&(s.today==='sub'||(s.today==='work'&&staffShiftAt(s))); }
 function staffShiftMinutes(shift,from=S.hours.open*60,to=S.hours.close*60){
   return STAFF_SHIFTS[shift].ranges.reduce((minutes,[start,end])=>minutes+Math.max(0,Math.min(end,to)-Math.max(start,from)),0);
 }
@@ -2415,7 +2414,7 @@ function advanceGameMinutes(n){
 }
 function hourly(){
   deliver();
-  kitchenTick(); rushTick(); reviewTick(); autoOrder(); staffRequestsTick();
+  kitchenTick(); rushTick(); autoOrder(); staffRequestsTick();
   if(S.isOpen && EV.toaster && EV.toaster.cond(S) && chance(0.012) && !S.incidents.some(i=>i.id==='toaster')) HOOK.event('toaster', {});
   if(S.isOpen && dirtLevel('main') > 0.55 && chance(0.04*dirtLevel('main'))) S.pending.push({at:absNow()+RI(10,60), ev:'inspect_san'});
   if(S.delivery && S.delivery.on) deliveryRate((4.6 - S.delivery.rating)*0.02);
@@ -2454,6 +2453,7 @@ function simulateOffline(realMs){
   HOOK.quiet = true;
   for(let i=0;i<steps;i++){
     eff = (sub ? 0.8 : 0.6) * (i < (sub?240:120) ? 1 : (sub||!window.__econ2 ? 0.5 : (offNightAt(t0 + i*60000) ? 0.5 : 0.25))); // без хозяина команда расслабляется: через 2 часа (4 с подпиской); ночью спад мягче
+    CafeHelp.simulationTime=t0+i*60000;
     const gmins = 60000 / REAL_PER_GMIN;
     gAcc += gmins; const whole = Math.floor(gAcc); gAcc -= whole; advanceGameMinutes(whole);
     if(S.isOpen && S.closedUntil <= absNow()){
@@ -2471,6 +2471,7 @@ function simulateOffline(realMs){
     // нерешённые события решаются сами
     for(const inc of S.incidents.slice()) if(Date.now() - inc.at > 20*60000){ expireIncident(inc); expired++; }
   }
+  CafeHelp.simulationTime=0;
   HOOK.quiet = false;
   return {money:S.money-before, guests:S.c.guests-guests0, mins:Math.round(capped/60000), expired};
 }
@@ -2519,26 +2520,6 @@ function kitchenTick(){
   HOOK.modal({kind:'note', title:'Открыта кухня: '+KITCHEN[b.tier].n, chips:[[b.tier>=2?'Нужен повар на смене':'Повар не нужен', null], ['Новые позиции в меню', true]]});
 }
 
-/* ---------- отзывы на картах ---------- */
-const REV_AUTH = ['Анатолий', 'Ксения', 'Гость', 'Мама Тимофея', 'Дмитрий В.', 'Котик_2004', 'Владимир Ильич', 'Ирина (не та)', 'Местный житель', 'Аноним', 'Олег из офиса', 'Бабушка Зина', 'Ярослав', 'Lena_coffee', 'Серёга с района'];
-const REV_TXT = {
-  1:['Кофе холодный, бариста горячий, ушёл в слезах. Не от бариста.', 'Попросил капучино, дали капучино. Я хотел, чтобы меня отговорили.', 'Сидел 4 часа с одним американо, выгнали. Это фашизм.', 'Музыка играла не та. Какая была нужна — не скажу, должны чувствовать.', 'В туалете нет полотенец, зато есть кот. Кот не помог.', 'Бариста посмотрел на меня как на пустой холдер.', 'Пенка была плоская, как мои отношения.', 'Ждал раф 20 минут. За это время успел развестись по Госуслугам.'],
-  2:['Вкусно, но очень громко молола кофемолка. Прямо в душу.', 'Круассан нормальный, но смотрел на меня с осуждением.', 'Цены как в Милане, интерьер как в Твери.', 'Нормально, но я ждал, что будет лучше. Я всегда жду, что будет лучше.', 'Девушка на кассе сказала «хорошего дня» таким тоном, что день не задался.'],
-  3:['Кофе как кофе. Жизнь как жизнь.', 'Пойдёт. Вайфай быстрее, чем бариста.', 'Средне. Как зарплата.', 'Ничего особенного, но кот красивый.', 'Были с женой. Жена довольна, я молчу.'],
-  4:['Хороший капучино. Минус звезда за то, что я не умею ставить пять.', 'Уютно. Остался бы жить, но выгнали в 23:00. А, вы круглосуточные. Тогда остался бы жить.', 'Бариста запомнил моё имя. Неправильно, но запомнил.', 'Вкусно и быстро. Подозрительно.', 'Пришёл злой, ушёл просто уставший. Прогресс.'],
-  5:['Лучший раф в районе. Видел все. Это не хвастовство, это диагноз.', 'Бариста выслушал мои проблемы и сделал латте. Психолог берёт больше.', 'Пришла на 5 минут, ушла через 3 часа и с новым мужем.', 'Моё место силы. Особенно столик у розетки.', 'Тут даже очередь приятная. Никогда такого не писал.']
-};
-function reviewTick(){
-  if(!S.isOpen || !chance(1/16)) return;
-  let stars = Math.round(S.rep + R(-1.4, 1.2));
-  const today = S.fin.today; if(S.c.angry - (S.c._angryDay||0) > 6) stars--; if(S.meters.chaos > 55) stars--; if(S.rush) stars--;
-  stars = clamp(stars, 1, 5);
-  S.reviews = S.reviews || [];
-  S.reviews.unshift({id:S.uid++, day:S.day, stars, author:pick(REV_AUTH), text:pick(REV_TXT[stars]), reply:null});
-  S.reviews = S.reviews.slice(0, 25);
-  repAdd((stars - 3) * 0.02);
-  if(stars <= 2) HOOK.toast('Новый отзыв на картах: '+stars+' из 5'); HOOK.struct();
-}
 
 /* ---------- доставка ---------- */
 const DELIVERY_COST = 60000;
@@ -3548,7 +3529,7 @@ newState = function(name, city, carry){ const s = _newState14(name, city, carry)
 
 /* ---------- v15.1: рейтинг без замкнутого круга ---------- */
 let REP_OFF = false, REP_CAUSE = null;
-const REP_N = {angry:'Злые гости', slip:'Падения на мокром полу', reviews:'Отзывы', events:'События', rush:'Запары', rivals:'Конкуренты', decor:'Интерьер и траты', staff:'Команда', other:'Другое'};
+const REP_N = {angry:'Злые гости', slip:'Падения на мокром полу', reviews:'Ранее', events:'События', rush:'Запары', rivals:'Конкуренты', decor:'Интерьер и траты', staff:'Команда', other:'Другое'};
 function repAdd(v){
   if(!v || !S) return;
   if(v < 0 && REP_OFF) return;                 // пока игрока нет, рейтинг не падает
@@ -3565,21 +3546,6 @@ simulateOffline = (function(fn){ return function(){ const prev = REP_OFF; REP_OF
 rivalsDay = withRep('rivals', rivalsDay);
 spendAction = withRep('decor', spendAction);
 decorDaily = withRep('decor', decorDaily);
-// отзыв зависит от того, как обслужили сегодня, а не только от старого рейтинга
-function reviewTick(){
-  if(!S.isOpen || !chance(1/16)) return;
-  const f = S.fin.today, guests = Math.max(12, f.guests||0), angry = Math.max(0, S.c.angry - (S.c._angryDay||0));
-  const angryRate = angry / (guests + angry);
-  let q = 4.4 - angryRate*6 - dirtLevel('main')*1.4 - (S.rush && S.rush.until > absNow() ? 0.15 : 0) - (S.meters.chaos > 60 ? 0.4 : 0) + 0.04*(room('main').upg.decor||0) + 0.03*(room('main').upg.menu||0);
-  q = q*0.75 + S.rep*0.25;
-  const stars = clamp(Math.round(q + R(-0.9, 0.9)), 1, 5);
-  S.reviews = S.reviews || [];
-  const decorReview = stars>=3 ? window.bcLuxuryDecorReview?.() : null;
-  S.reviews.unshift({id:S.uid++, day:S.day, stars, author:pick(REV_AUTH), text:decorReview||pick(REV_TXT[stars]), reply:null});
-  S.reviews = S.reviews.slice(0, 25);
-  REP_CAUSE = 'reviews'; repAdd((stars - 3) * 0.02); REP_CAUSE = null;
-  if(stars <= 2) HOOK.toast('Новый отзыв на картах: '+stars+' из 5'); HOOK.struct();
-}
 // подсказки в улучшениях
 (function(){ const reg = UPG.find(u=>u.id==='register'), saf = UPG.find(u=>u.id==='safety');
   const r0 = reg.eff, s0 = saf.eff;
@@ -3610,11 +3576,6 @@ function rushTick16(){
 }
 rushTick = withIncome('tasks', rushTick16);
 
-/* ---------- отзывы: больше живых и больше хороших ---------- */
-REV_TXT[5].push('Зашёл на пять минут, просидел два часа. Кофе отличный, бариста шутит лучше моих друзей.','Капучино как облачко. Я плакал. Это был хороший плач.','Обслужили быстро, даже очередь из школьников не испугала.','Кот спал у меня на ноге весь завтрак. Пять звёзд коту и кофе.','Сырники как у бабушки, только бабушка так не умела.','Лучшее, что случилось со мной в понедельник.','Бариста запомнил моё имя. И мой раф. И мою бывшую. Деликатно не спрашивал.','Чисто, тепло, вкусно. Даже не к чему придраться, а я пытался.','Пришёл злой, ушёл добрый. Магия или сироп.','Раф заменяет мне психотерапевта и стоит дешевле.','Атмосфера, музыка, круассаны. Возьмите меня на работу.','Пятница, девять утра, а у них никто не орёт. Это вообще законно?');
-REV_TXT[4].push('Хороший кофе, быстрая касса. Минус звезда за очередь, но я её понимаю.','Вкусно и недорого. Стулья можно помягче, а так супер.','Всё понравилось, кроме того, что пришлось уйти.','Латте отличный, круассан чуть вчерашний, но кто я такой, чтобы судить.','Уютно, музыка приятная, бариста улыбается. Почти правда.','Нормальная кофейня без понтов. Таких мало.','Зашёл погреться, остался на второй капучино.','Быстро, вкусно, вайфай летает. Звезду забрал мой начальник, он тоже тут сидел.','Нашёл свою кофейню у дома. Буду ходить, пока не поднимут цены.');
-REV_TXT[3].push('Нормально. Не плохо и не хорошо. Как погода в ноябре.','Кофе хороший, очередь длинная. Взял с собой, пил в лифте.','Средне по больнице, но по дороге на работу сойдёт.','Неплохо. Но я видел, как бариста ел мой круассан. Почти мой.');
-REV_TXT[2].push('Ждал долго, кофе остыл, но бариста извинился. Спасибо хоть так.','Шумно и тесно. Но кофе ничего.');
 
 /* ---------- инвентарь сезона ---------- */
 function invAdd(it){ S.inv = S.inv || []; it.uid = (S.uid++); it.at = Date.now(); S.inv.push(it); HOOK.struct(); return it; }
@@ -3822,8 +3783,6 @@ const _processPending17 = processPending;
 processPending = function(){ if(S.closedUntil > absNow()) return; return _processPending17(); };
 const _scheduleEvents17 = scheduleEvents;
 scheduleEvents = function(nowReal){ if(S.closedUntil > absNow()){ S.nextEv = Math.max(S.nextEv||0, nowReal + 60000); S.nextAbsurd = Math.max(S.nextAbsurd||0, nowReal + 120000); return; } return _scheduleEvents17(nowReal); };
-const _reviewTick17 = reviewTick;
-reviewTick = function(){ if(!isWorking()) return; return _reviewTick17(); };
 
 /* ---------- службы: дороже на высоких уровнях, раз в день, видно эффект ---------- */
 function svcCost(sv){ return Math.round(sv.cost * (1 + 0.6*(S.level-1)) * (1 + 0.5*(S.rooms.length-1)) / 100) * 100; }
@@ -4549,7 +4508,7 @@ def('e_grinder_scream', {cat:'normal', t:'Кофемолка кричит', x:'�
 def('e_milk_vegan', {cat:'normal', t:'Овсяный бунт', x:'Шесть человек одновременно требуют растительное молоко: овсяное, миндальное, кокосовое, банановое, фисташковое и «из конопли, но законное».', o:[
  {t:'Закупить все виды', fx:{m:-6000, mod:['check',1.08,48,'Альтернативное молоко: чек +8%']}, out:'Холодильник похож на аптеку. Зато чек вырос.'},
  {t:'Только овсяное, остальное — нет', fx:{soul:1}, out:'Пятеро ушли, шестой остался и объяснил вам про экологию. 40 минут.'},
- {t:'Налить обычное и сказать, что овсяное', fx:{chaos:3, rep:-2, pathos:1}, out:'Двое поверили. Один почувствовал. Отзыв на картах называется «РАЗОБЛАЧЕНИЕ».'}]});
+ {t:'Налить обычное и сказать, что овсяное', fx:{chaos:3, rep:-2, pathos:1}, out:'Двое поверили. Один почувствовал. Пост в районном чате называется «РАЗОБЛАЧЕНИЕ».'}]});
 
 /* --- ночная смена --- */
 def('e_night_taxi', {cat:'normal', cond:NIGHT, t:'Таксисты', x:'Три часа ночи. Двенадцать таксистов поставили машины у входа и устроили у вас летучку: кто где стоит, кого где развели и почему «Яндекс» опять поднял комиссию.', o:[
@@ -4679,10 +4638,10 @@ def('e_bigdog', {cat:'normal', t:'Огромный пёс', x:'В кофейню
  {t:'Обслужить пса: вода и печенье', fx:{soul:3, m:-50}, out:'Через 10 минут прибежал хозяин в одном тапке. Оставил 2000 чаевых.', then:[{after:[5,20], p:1, fx:{m:2000}, note:'Хозяин огромного пса отблагодарил'}]},
  {t:'Объявить пса талисманом', fx:{chaos:2, mod:['traffic',1.1,6,'Пёс-талисман: гостей +10%']}, out:'Пёс прожил у вас полдня. Потом ушёл по своим делам. Вернётся.'},
  {t:'Выпроводить', fx:{}, out:'Пёс вежливо вышел и лёг у двери. Гости перешагивали его с уважением.'}]});
-def('e_fake_review_bot', {cat:'normal', t:'Продавец отзывов', x:'Мужчина предлагает 50 пятизвёздочных отзывов за 7000. Показывает образцы: «Отличный кофе! Очень вкусно! Рекомендую! Хорошее место! Кофе!»', o:[
- {t:'Купить', fx:(S)=>{ spend(7000,'other'); repAdd(0.15); if(chance(0.4)) return {fx:{rep:-4}, out:'Карты заметили накрутку и спрятали отзывы. Заодно понизили рейтинг.'}; return {fx:{}, out:'Рейтинг подрос. Все отзывы от «Ивана Иванова». Пятьдесят Иванов.'}; }},
+def('e_fake_review_bot', {cat:'normal', t:'Боты из соседнего подъезда', x:'Мужчина предлагает 50 рекламных постов в районных чатах за 7000. Показывает образцы: «Отличный кофе! Очень вкусно! Рекомендую! Хорошее место! Кофе!»', o:[
+ {t:'Купить', fx:(S)=>{ spend(7000,'other'); repAdd(0.15); if(chance(0.4)) return {fx:{rep:-4}, out:'Админы вычислили ботов и выложили вашу переписку. Теперь ты местная знаменитость.'}; return {fx:{}, out:'Рейтинг подрос. Все посты от «Ивана Иванова». Пятьдесят Иванов.'}; }},
  {t:'Отказать', fx:{soul:1}, out:'Он ушёл к конкурентам. Через неделю у «Кофе Хаус Плюс» пятьдесят Иванов.', then:[{after:DAYS(2,5), p:0.7, fx:{rival:[-5,'chain']}, note:'У конкурентов накрутка. Их рейтинг подозрителен'}]},
- {t:'Попросить отзыв для конкурентов, но плохой', fx:{m:-5000, pathos:2, chaos:1}, out:'«Ужасный кофе! Очень невкусно! Не рекомендую! Плохое место! Кофе!» Конкуренты в шоке.'}]});
+ {t:'Заказать антирекламу конкурентам', fx:{m:-5000, pathos:2, chaos:1}, out:'«Ужасный кофе! Очень невкусно! Не рекомендую! Плохое место! Кофе!» Конкуренты в шоке.'}]});
 def('e_parrot', {cat:'normal', t:'Попугай-матерщинник', x:'Гостья пришла с попугаем на плече. Попугай громко и очень чётко обложил кассира трёхэтажным матом. Гостья делает вид, что не знает его.', o:[
  {t:'Записать попугая на видео', fx:{mod:['traffic',1.15,6,'Попугай-матерщинник: гостей +15%'], chaos:2}, out:'Видео «Попугай заказал раф» набрало миллион. Попугай знает слово «раф». И ещё много слов.'},
  {t:'Попросить вывести попугая', fx:{}, out:'Попугай на выходе обложил всю очередь. Очередь аплодировала.'},
@@ -5051,10 +5010,10 @@ BH('machine_rip', 'Похороны кофемашины', 'Старая коф�
  {t:'Устроить поминки', fx:{m:-3000, moodAll:8, soul:2}, out:'Бутерброды, чай, бариста зачитал речь: «Она прошла с нами три кражи, два потопа и одного Валеру». Кто-то плакал. Кто-то от лука.'},
  {t:'Сдать на металлолом', fx:{m:1800, moodAll:-4}, out:'Получили 1800 рублей и косые взгляды. Бариста сказал, что ты продал бы и бабушку, если бы за неё давали по весу.'},
  {t:'Оставить в подсобке как память', fx:{chaos:1}, out:'Стоит в углу и молчит. Новый стажёр уверен, что она смотрит на него по ночам.'}]);
-BH('review_pay', 'Оплата отзывом', 'Гость допивает раф и спокойно говорит: «Денег нет, но я поставлю вам пять звёзд на картах. Это сейчас дороже денег».', [
- {t:'Согласиться', fx:{m:-380, rep:1}, out:'Поставил пять звёзд. И ещё три таких же «блогера» пришли по его совету.'},
- {t:'Позвать охрану', fx:{m:380, rep:-2}, out:'Заплатил, плюясь. Отзыв всё равно поставил: одну звезду и фото уборщицы.'},
- {t:'Пусть моет посуду', fx:{chaos:1, soul:1}, out:'Мыл сорок минут, разбил две чашки и ушёл уставший, но с пятью звёздами. Мойщица его усыновила бы.'}]);
+BH('review_pay', 'Раф за рекламу', 'Гость допивает раф и спокойно говорит: «Денег нет, но я вас в своём блоге похвалю. Это сейчас дороже денег».', [
+ {t:'Согласиться', fx:{m:-380, rep:1}, out:'Снял сторис. И ещё три таких же «блогера» пришли по его совету.'},
+ {t:'Позвать охрану', fx:{m:380, rep:-2}, out:'Заплатил, плюясь. В блог выложил фото охранника. Подписал «менеджер по оплате».'},
+ {t:'Пусть моет посуду', fx:{chaos:1, soul:1}, out:'Мыл сорок минут, разбил две чашки и ушёл с чистой совестью. Мойщица его усыновила бы.'}]);
 BH('price_faint', 'Обморок от цены', 'Постоянный гость попросил «как обычно», увидел новую цену в терминале и медленно сел на пол. Лицо как у человека, которому показали квитанцию за ЖКХ.', [
  {t:'Сделать по старой цене', fx:{m:-120, soul:2}, out:'Поднялся, перекрестил кассу и ушёл. Завтра придёт снова — проверять, не стало ли хуже.'},
  {t:'Вызвать скорую', fx:{m:-500, rep:1}, out:'Врач послушал, посмотрел на цены и сказал: «Понимаю». Уехали вместе — пить чай в машине.'},
@@ -6064,7 +6023,7 @@ function simRoom(id, dt){
     let sp;
     if(j.atCounter){ finishJob(id, j); continue; }
     if(j.ready){ j.hand = (j.hand||0) + dt; if(j.hand >= (workingStaff(id).some(s=>s.role==='Официант'||s.role==='Бариста') ? 1.2 : 2.5)) finishJob(id, j); continue; }
-    if(j.by){ const b = S.staff.find(s=>s.id===j.by); sp = staffSpeed(b) * (j.cook ? 1 + 0.2*((S.kitchen||{}).tier||0) : 1); if(r.staff[j.by]) r.staff[j.by].prog = j.p; }
+    if(j.by){ const b = baristas.find(s=>s.id===j.by)||cooks.find(s=>s.id===j.by); sp = staffSpeed(b) * (j.cook ? 1 + 0.2*((S.kitchen||{}).tier||0) : 1); if(r.staff[j.by]) r.staff[j.by].prog = j.p; }
     else if(!baristas.length && r.jobs.indexOf(j)===0) sp = 0.25; else continue;
     if(rm.broken.machine && j.coffee) sp = 0;
     j.p += dt * sp * (j.cook ? 1 : (window.__econ2 ? 1+0.07*rm.upg.machine : 1+0.15*rm.upg.machine)) / (window.__econ2 && !j.cook ? 9*econ3Cx() : 5);
@@ -6693,7 +6652,7 @@ function onTrack(r){
     else if(o.op==='msg'){ queueModal({kind:'adminmsg', text:String(o.text||'')}); }
     else if(o.op==='staff'){ const st = makePrizeStaff(Math.max(5, Math.min(50, a||20))); toast('В команду '+he(st,'пришёл','пришла')+' '+st.name+', уровень '+st.lvl+'. '+(o.text||'')); sfx('level'); syncScene('main'); }
     else if(o.op==='rename'){ S.name = String(o.text||S.name).slice(0,28); toast('Название кофейни изменено: «'+S.name+'»'); setTimeout(renderGame, 50); }
-    else if(o.op==='fpraise'){ S.reviews = S.reviews||[]; S.reviews.unshift({id:S.uid++, day:S.day, stars:5, author:String(o.text||'Друг'), text:'Зашёл к другу. Кофе отличный, бариста живой, кот наглый. Пять звёзд.', reply:null}); repAdd(0.05); toast(String(o.text||'Друг')+' заходил и поставил 5 звёзд'); }
+    else if(o.op==='fpraise'){ repAdd(0.05); toast(String(o.text||'Друг')+' зашёл в гости и похвалил кофейню'); }
     else if(o.op==='fgift'){ S.money += a; toast(String(o.text||'Друг')+' оставил чаевые '+fmt(a)+' ₽'); sfx('coin'); }
     else if(o.op==='fprank'){ pushIncident('f_prank', {sname:String(o.text||'Друг')}); }
     else if(o.op==='level'){ S.level = Math.max(1, Math.min(60, a||1)); S.xp = 0; toast('Администрация выдала уровень '+S.level); sfx('level'); setTimeout(renderGame, 50); }
@@ -6714,7 +6673,7 @@ function catchUp(){
   const gap = Date.now() - (S.savedAt||Date.now());
   if(gap < 90000) return;
   S.savedAt=Date.now(); // Never simulate the same absence twice.
-  const before = {money:S.money, day:S.day, staff:S.staff.length, angry:S.c.angry, reviews:(S.reviews||[]).length, inc:S.c.absurd + Object.keys(S.evLast||{}).length};
+  const before = {money:S.money, day:S.day, staff:S.staff.length, angry:S.c.angry, inc:S.c.absurd + Object.keys(S.evLast||{}).length};
   const r = simulateOffline(gap);
   for(const id in RT){ RT[id].guests = []; RT[id].queue = []; RT[id].pickup = []; RT[id].jobs = []; RT[id].seats = RT[id].seats.map(()=>null); }
 
@@ -7107,6 +7066,7 @@ function buyUpg(u, id, n){
 
 /* ---------- команда ---------- */
 function staffStatus(s){
+  if(CafeHelp.away(s))return ['','На выезде'];
   if(s.today==='work' && !staffShiftAt(s)) return ['','Вне смены'];
   if(s.distract) return ['warn', distN(s)];
   if(s.today==='absent') return ['warn','Прогул'];
@@ -7546,7 +7506,7 @@ function showModal(){
       el(`<div class="rlines">${[['Уровень', f.level||1], ['Рейтинг', sn.rep!=null?(+sn.rep).toFixed(1).replace('.',','):'—'], ['Команда', sn.staff!=null?sn.staff+' чел.':'—'], ['Кухня', sn.kitchen?KITCHEN[sn.kitchen].n:'нет'], ['Кофемашина', sn.machine!=null?'ур. '+sn.machine:'—'], ['Интерьер', sn.decor!=null?'ур. '+sn.decor:'—'], ['Доставка', sn.delivery?'подключена':'нет']].map(([a,b])=>`<div class="rrow"><span>${a}</span><b>${b}</b></div>`).join('')}</div>`),
       el(`<div class="d">Раз в день можно сделать одно из трёх. Друг увидит это у себя в игре.</div>`));
     const act = (label, a) => btn(label, ()=>{ apiPost('/api/visit', {to:f.tg_id, action:a}).then(r=>{ toast(r && r.ok ? (r.text||'Готово') : (r && r.error) || 'Не получилось'); if(r && r.ok && r.cost) { spend(r.cost,'other'); save(); } }).catch(()=>toast('Нет связи')); closeModal(); }, a==='prank'?'red':'ghost');
-    box.append(act('Заказать кофе и оставить 5 звёзд', 'praise'), act('Оставить чаевые 5 000 ₽', 'gift'), act('Подкинуть таракана', 'prank'), btn('Уйти', closeModal, 'ghost'));
+    box.append(act('Заказать кофе и похвалить кофейню', 'praise'), act('Оставить чаевые 5 000 ₽', 'gift'), act('Подкинуть таракана', 'prank'), btn('Уйти', closeModal, 'ghost'));
   }
   else if(m.kind==='adminmsg'){ box.append(el(`<div class="eyebrow">Сообщение от команды игры</div>`), el(`<p>${esc(m.text)}</p>`), btn('Понятно', closeModal)); }
   else if(m.kind==='intro'){
@@ -7575,7 +7535,6 @@ function showModal(){
     if(m.days) heads.push(['Календарь', `Прошло игровых дней: ${m.days}. ${m.days>1?'Команда клянётся, что всё было под контролем.':'Ночь прошла спокойно. Почти.'}`]);
     if(m.gone>0) heads.push(['Кадры', `Из команды ушли: ${m.gone}. На прощание забрали фикус.`]);
     if(m.events) heads.push(['Происшествия', `Без тебя решились сами ${m.events} событий. Как именно — лучше не спрашивать.`]);
-    if(m.reviews) heads.push(['Отзывы', `Гости оставили ${m.reviews} новых отзывов.`]);
     if(m.angry) heads.push(['Очередь', `Не дождались и ушли злыми: ${m.angry} гостей.`]);
     if(m.mins>(ownerSub()?240:120)) heads.push(['Смена', ownerSub()?'Без хозяина команда расслабляется: после четырёх часов выручка падает вдвое.':(window.__econ2?'Без хозяина команда расслабляется: после первых двух часов выручка падает вчетверо. С подпиской «Владелец» команда держит темп 4 часа.':'Без хозяина команда расслабляется: после первых двух часов выручка падает вдвое.')]); if(m.capH===9) heads.push(['Ночная смена', 'Ночью сейф копит выручку 9 часов вместо 6, а команда работает вполсилы, но без спада к утру. Спи спокойно.']); if(m.capped) heads.push(['Сейф', `Сейф вмещает выручку только за ${m.capH||(ownerSub()?12:6)} часов. Всё, что сверху, сгорело: это ещё около ${m.lostH} ч работы. Заходи почаще, чтобы забирать.`]);
     box.append(el(`<div class="eyebrow">Районные вести · пока тебя не было</div>`), el(`<h2>${m.money>=0?'+':'−'}${fmt(Math.abs(m.money))} ₽</h2>`));
@@ -7587,7 +7546,7 @@ function showModal(){
   else if(m.kind==='adfail'){ const a = ADS.find(x=>x.id===m.id); box.append(el(`<div class="eyebrow">Реклама провалилась</div>`), el(`<h2>${esc(a.n)}</h2>`), el(`<p>${esc(m.t)}</p>`)); const res = el(`<p class="d"></p>`); box.appendChild(res); const fin = (txt) => { box.querySelectorAll('.btn').forEach(b=>b.remove()); res.textContent = txt; box.appendChild(btn(pick(HARD.close), closeModal)); save(); renderHud(); };
     box.append(btn('Позвонить и наорать', ()=>{ const r0 = Math.random(); if(r0 < 0.35){ const v = Math.round(a.cost*0.5/100)*100; income(v); S.fin.today.other -= v; sfx('coin'); fin('Менеджер испугался и вернул половину: +'+fmt(v)+' ₽. Голос сорван, но оно того стоило'); } else if(r0 < 0.65){ addMod(a.mod[0], a.mod[1], a.mod[2], a.n+' (перезапуск): гостей +'+Math.round((a.mod[1]-1)*100)+'%'); sfx('level'); fin('Пообещали перезапустить бесплатно. И перезапустили. Гостей больше'); } else { meter('chaos', 1); sfx('bad'); fin('На том конце сказали «Ваш звонок очень важен для нас» и положили трубку. Навсегда'); } }), btn('Написать претензию', ()=>{ if(chance(0.7)){ const v = Math.round(a.cost*0.3/100)*100; S.pending.push({at:absNow()+RI(120,300), fx:{m:v}, note:'Ответ на претензию: вернули '+fmt(v)+' ₽'}); fin('Претензия отправлена. Ответят через пару игровых часов. Юрист говорит, шансы хорошие'); } else fin('Ответили шаблоном: «Ваше мнение очень важно». Денег не будет'); }, 'ghost'), btn('Забить', closeModal, 'ghost')); }
   else if(m.kind==='dumb'){ const r = rt(S.active), g = r.guests.find(x=>x.gid===m.gid); if(!g || g.state==='leave'){ closeModal(); return; } box.append(el(`<div class="eyebrow">Тупой вопрос у кассы</div>`), el(`<h2>«${esc(g.q||'Ээээ…')}»</h2>`), el(`<p>Очередь стоит и дышит в спину. Что делаем?</p>`));
-    box.append(btn('Ответить вежливо', ()=>{ g.dumb = false; g.prog = Math.max(g.prog, 0.5); const tip = Math.round(estCheck(S.active)*0.1/10)*10; if(tip>0){ income(tip); } meter('soul', 0.5); toast(pick(['Гость всё понял. Наверное. Оставил '+fmt(tip)+' ₽ чаевых','Объяснили, что раф — это не фамилия. Чаевые +'+fmt(tip)+' ₽'])); closeModal(); }), btn('Выгнать', ()=>{ const q = r.queue; r.queue = q.filter(x=>x!==g); g.state = 'leave'; g.kicked = true; S.c.kicked = (S.c.kicked||0)+1; meter('pathos', 0.5); bubble2(0, 0, pick(['Ну и пожалуйста','Я на вас в отзывах напишу','Можно было просто сказать']), 2400, g); r.queue.slice(0,3).forEach(x=>{ x.wait = Math.max(0, x.wait - 10); }); if(chance(0.2)){ S.reviews = S.reviews||[]; S.reviews.unshift({id:S.uid++, day:S.day, stars:1, author:pick(REV_AUTH), text:pick(['Спросил, что такое раф, а меня выгнали. Хамы','Задал простой вопрос — указали на дверь. Не советую','Выгнали за любопытство. Кофе, наверное, тоже хамский'])}); S.reviews = S.reviews.slice(0,25); repAdd(-0.03); toast('Выгнанный написал злой отзыв'); } else toast('Очередь выдохнула и зааплодировала'); sfx('tap'); closeModal(); }, 'red'), btn('Терпеть', closeModal, 'ghost')); }
+    box.append(btn('Ответить вежливо', ()=>{ g.dumb = false; g.prog = Math.max(g.prog, 0.5); const tip = Math.round(estCheck(S.active)*0.1/10)*10; if(tip>0){ income(tip); } meter('soul', 0.5); toast(pick(['Гость всё понял. Наверное. Оставил '+fmt(tip)+' ₽ чаевых','Объяснили, что раф — это не фамилия. Чаевые +'+fmt(tip)+' ₽'])); closeModal(); }), btn('Выгнать', ()=>{ const q = r.queue; r.queue = q.filter(x=>x!==g); g.state = 'leave'; g.kicked = true; S.c.kicked = (S.c.kicked||0)+1; meter('pathos', 0.5); bubble2(0, 0, pick(['Ну и пожалуйста','Да идите вы со своим рафом','Можно было просто сказать']), 2400, g); r.queue.slice(0,3).forEach(x=>{ x.wait = Math.max(0, x.wait - 10); }); toast('Очередь выдохнула и зааплодировала'); sfx('tap'); closeModal(); }, 'red'), btn('Терпеть', closeModal, 'ghost')); }
   else if(m.kind==='z'){ const z = m.z; box.append(el(`<div class="zrep"><div class="zh">«${esc(S.name)}»<br>Z-ОТЧЁТ · ДЕНЬ ${m.day}</div>${z.lines.map(([a,b])=>`<div class="zl"><span>${esc(a)}</span><i></i><b class="num">${esc(b)}</b></div>`).join('')}<div class="zj">${esc(z.joke)}</div><div class="zf">СМЕНА ЗАКРЫТА · КАССИР ПОДПИСАЛ КРИВО</div></div>`), btn(pick(HARD.close), closeModal)); }
   else if(m.kind==='ach'){ box.append(el(`<div class="eyebrow">Достижение</div>`), el(`<h2>${esc(m.n)}</h2>`), el(`<p>${esc(m.d)}${m.reward?' Награда: +'+m.reward+' опыта владельца (+'+(m.reward*3)+'% к доходу навсегда).':''}</p>`), btn(pick(HARD.close), closeModal)); }
   else if(m.kind==='bankrupt'){
@@ -7722,6 +7681,7 @@ function frame(t){
     saveT += dt; if(saveT > 6){ saveT = 0; save(); }
     cloudT += dt; if(cloudT > 30){ cloudT = 0; saveCloud(); }
     trackT += dt; if(trackT > 120){ trackT = 0; track(); }
+    CafeHelp.tick();
     entT += dt; if(entT > 600){ entT = 0; refreshEntitlements(); }
   }
   }catch(e){ showCrash((e&&e.message)+'\n'+(e&&e.stack)); }
@@ -7792,7 +7752,7 @@ function migrate(){
   S.shrink = S.shrink || {}; S.shrinkLog = S.shrinkLog || []; S.invDay = S.invDay || S.day; S.adsCd = S.adsCd || {};
   S.supplier = S.supplier || 'normal'; S.tips = S.tips || {jar:0, since:S.day};
   S.kitchen = S.kitchen || {tier:0, build:null};
-  S.reviews = S.reviews || []; S.evLast = S.evLast || {};
+  delete S.reviews; S.evLast = S.evLast || {};
   S.restock=false;S.hozAuto=false;S.autoOrder=false; S.restockAt = S.restockAt || 0.35;
   for(const k in STOCK) if(STOCK[k].perish && !Array.isArray(S.stock[k])) S.stock[k] = [];
   S.restock=false;
@@ -7932,16 +7892,7 @@ function renderMenu(p){
   salesCards(p);
 }
 /* --- гости: постоянные и книга --- */
-function renderReviews(p){
-  const list = S.reviews || [];
-  p.appendChild(el(`<div class="h chalk">Отзывы на картах</div>`));
-  if(!list.length){ p.appendChild(el(`<div class="empty">Отзывов пока нет. Они появляются сами: гости пишут о том, что видели.</div>`)); return; }
-  list.slice(0, 8).forEach(rv=>{
-    const c = el(`<div class="card review s${rv.stars}"><div class="row"><span class="t">${esc(rv.author)}</span><span class="sp"></span><span class="stars">${'★'.repeat(rv.stars)}<i>${'★'.repeat(5-rv.stars)}</i></span></div><div class="d">«${esc(rv.text)}»</div><div class="d small">день ${rv.day}</div></div>`);
-    p.appendChild(c);
-  });
-}
-function renderGuests(p){ renderReviews(p); sub = 'book'; renderMore(p); }
+function renderGuests(p){ sub = 'book'; renderMore(p); }
 /* --- опыт: франшиза и достижения --- */
 function renderOwner(p){
   const need = xpNeed(); const next = [];
@@ -8146,14 +8097,13 @@ function angryZoom(g, why){
   if(now - angryAt < 2*60000 || document.hidden || !atlasReady || HOOK.quiet || g.spr==null) return;
   angryAt = now;
   const txt = pick(ANGRY_TXT[why] || ANGRY_TXT.wait);
-  S.reviews = S.reviews || []; S.reviews.unshift({id:S.uid++, day:S.day, stars:1, author:pick(REV_AUTH), text:txt, reply:null}); S.reviews = S.reviews.slice(0,25); repAdd(-0.04);
   const guest=bcAlternativeGuestSprites.get(g.spr);
   const custom=guest && bcAlternativeGuestImage.naturalWidth;
   const [x,y,w,h]=custom ? guest.portrait : META[g.spr].slice(1);
   const c=document.createElement('canvas'), hh=Math.round(h*.55);
   c.width=w;c.height=hh;
   c.getContext('2d').drawImage(custom?bcAlternativeGuestImage:atlas,x,y,w,hh,0,0,w,hh);
-  const ov = el(`<div class="angry" aria-hidden="true"><div class="aface"></div><div class="steam l"></div><div class="steam r"></div><div class="arev"><div class="astars">★<i>★★★★</i></div><div class="atxt"></div><div class="aauth">новый отзыв на картах</div></div></div>`);
+  const ov = el(`<div class="angry" aria-hidden="true"><div class="aface"></div><div class="steam l"></div><div class="steam r"></div><div class="arev"><div class="atxt"></div><div class="aauth">гость ушёл недовольным</div></div></div>`);
   c.className = 'aimg'; ov.querySelector('.aface').appendChild(c); ov.querySelector('.atxt').textContent = '«'+txt+'»';
   document.body.appendChild(ov); sfx('bad'); sfx('babble',6,120,.05);
   const sc = $('#scene'); if(sc){ sc.classList.remove('shake'); void sc.offsetWidth; sc.classList.add('shake'); }
@@ -8938,7 +8888,7 @@ function onTrack(r){
     else if(o.op==='msg'){ queueModal({kind:'adminmsg', text:tx}); }
     else if(o.op==='staff'){ const st = makePrizeStaff(Math.max(5, Math.min(50, a||20))); toast('В команду '+he(st,'пришёл','пришла')+' '+st.name+', уровень '+st.lvl+'. '+tx); sfx('level'); syncScene('main'); }
     else if(o.op==='rename'){ S.name = String(tx||S.name).slice(0,28); toast('Название кофейни изменено: «'+S.name+'»'); setTimeout(renderGame, 50); }
-    else if(o.op==='fpraise'){ S.reviews = S.reviews||[]; S.reviews.unshift({id:S.uid++, day:S.day, stars:5, author:tx||'Друг', text:'Зашёл к другу. Кофе отличный, бариста живой, кот наглый. Пять звёзд.', reply:null}); repAdd(0.05); toast((tx||'Друг')+' оставил отзыв на пять звёзд'); }
+    else if(o.op==='fpraise'){ repAdd(0.05); toast(String(o.text||'Друг')+' зашёл в гости и похвалил кофейню'); }
     else if(o.op==='fgift'){ income(a, 'friends', (tx||'Друг')+' оставил чаевые'); toast((tx||'Друг')+' оставил чаевые '+fmt(a)+' ₽'); sfx('coin'); }
     else if(o.op==='fprank'){ pushIncident('f_prank', {sname:tx||'Друг'}); }
     else if(o.op==='level'){ S.level = Math.max(1, Math.min(60, a||1)); S.xp = 0; toast('Администрация выдала уровень '+S.level); sfx('level'); setTimeout(renderGame, 50); }
@@ -8982,8 +8932,8 @@ function repCard(p){
   const t = S.fin.today, y = S.fin.hist[0] || {};
   const rows = L => Object.keys(L||{}).filter(k=>Math.abs(L[k]) >= 0.005).sort((a,b)=>L[a]-L[b]).map(k=>`<div class="zl"><span>${esc(REP_N[k]||k)}</span><i></i><b class="num" style="color:${L[k]<0?'var(--bad)':'var(--good)'}">${L[k]>0?'+':'−'}${Math.abs(L[k]).toFixed(2).replace('.',',')}</b></div>`).join('');
   const today = rows(t.repLog), yday = rows(y.repLog);
-  p.appendChild(el(`<div class="card chalkboard rep15"><div class="t chalk">Рейтинг ${S.rep.toFixed(2).replace('.',',')}</div>
-    <div class="d">Опускают: гости, ушедшие злыми из очереди, грязь, мокрый пол без таблички, плохие отзывы, проваленные запары. Поднимают: быстрая очередь, чистота, хорошие отзывы, выдержанные запары, хорошие решения в событиях, интерьер и меню.</div>
+  p.appendChild(el(`<div class="card chalkboard rep15"><div class="t chalk">Рейтинг кофейни · ${S.rep.toFixed(2).replace('.',',')} из 5</div>
+    <div class="d">Чем выше рейтинг, тем больше гостей. Держи зал в чистоте и следи за очередью. На оценку также влияют запары и решения в событиях.</div>
     <div class="d">Ниже 2,0 рейтинг падает вдвое медленнее. Пока тебя нет в игре, он не падает.</div>
     ${today?`<div class="h2">Сегодня</div>${today}`:''}${yday?`<div class="h2">Вчера</div>${yday}`:''}${!today && !yday?'<div class="d">Сегодня рейтинг пока не менялся.</div>':''}</div>`));
 }
@@ -9184,6 +9134,7 @@ function guestProfile(box,btn,name,bio,photo,openChannel){
   const card=el('<div class="vip-card"><div><h2>'+esc(name)+'</h2><p>'+esc(bio)+'</p></div></div>');
   if(photo){
     const image=new Image();
+    image.className='guest-portrait';
     image.alt='';
     image.src=photo;
     card.prepend(image);
@@ -9919,7 +9870,7 @@ const BOSSES = [
 
   {id:'critic', n:'Ресторанный критик с камерой', badge:'Пережил критика', d:'Миллион подписчиков, кольцевая лампа и полное отсутствие жалости.', stages:[
     {t:'Критик снимает вход', x:'{boss} снимает вашу дверь и говорит в камеру: «Ну, посмотрим, что тут за кофейня, о которой все молчат».', o:[
-      {t:'Улыбнуться в камеру', test:()=>S.rep >= 3.8, win:'Подписчики в чате пишут «милые». Начало хорошее.', lose:'Рейтинг на картах у вас средний, он зачитал худший отзыв вслух.'},
+      {t:'Улыбнуться в камеру', test:()=>S.rep >= 3.8, win:'Подписчики в чате пишут «милые». Начало хорошее.', lose:'Он заметил кислую мину кассира. Теперь в чате просят показать его ещё раз.'},
       {t:'Попросить не снимать', test:()=>chance(0.25), win:'Он уважительно выключил камеру. На пять минут.', lose:'«Они запрещают снимать! Что они скрывают?» — уже в прямом эфире.'},
       {t:'Сделать ему комплимент', test:()=>chance(0.5), win:'Он растаял и сказал зрителям, что тут «приятные люди».', lose:'Он сказал зрителям, что к нему подлизываются. Это плохо.'}]},
     {t:'Критик пробует фирменный напиток', x:'{boss} заказал «самое фирменное, что у вас есть» и навёл камеру на чашку.', o:[
@@ -10054,7 +10005,7 @@ const LZ_WHY = {
   young:'Кофейня совсем молодая, ещё пахнет свежей краской. Но характер уже виден.',
   legend:'Эта кофейня пережила гусей, проверки и запары. Стены тут помнят больше, чем бариста.',
   odd:'Здесь есть вещи, которые я не ожидала увидеть в кофейне. И не уверена, что хотела. Но запомнила навсегда.',
-  flawless:'Рейтинг на картах тут такой, что я пришла искать подвох. Не нашла. Обидно даже.',
+  flawless:'У кофейни рейтинг такой, что я пришла искать подвох. Не нашла. Обидно даже.',
   broken:'Здесь всё время что-то ломается, но команда чинит быстрее, чем я успеваю достать телефон.',
   zoo:'Кот на моём плече тут сразу нашёл друзей. Кажется, питомцев здесь больше, чем столиков.',
   drama:'За час здесь произошло больше, чем в трёх сезонах моего любимого сериала. Ссоры, примирения, гусь.'};
@@ -11275,10 +11226,10 @@ def('kk_poach', {cat:'story', t:'Переманивают {s}', x:'«Кофе К
   {t:'Поднять зарплату на 15%', fx:KK(-10, {raise:1.15, mood:15}, '{s} остаётся. В «Кофе Кофе» расстроились: у них кончаются бариста.')},
   {t:'Отпустить', fx:KK(10, {fire:1}, '{s} ушёл к ним. Через окно видно, как он учит их варить нормально.')},
   {t:'Переманить их бариста в ответ', fx:KK(-20, {m:-60000, mood:5}, 'Их лучший бариста теперь у тебя. Принёс свой темпер и обиду на сеть.')}]});
-def('kk_reviews', {cat:'story', t:'Волна плохих отзывов', x:'За ночь на картах появилось 14 одинаковых отзывов: «тараканы, грубый персонал, кофе как из лужи». Все от аккаунтов без фото, созданных вчера.', o:[
-  {t:'Спокойно ответить с фактами', fx:KK(-10, {soul:1}, 'Ответили каждому с фото зала и сертификатами. Карты удалили половину отзывов как спам.')},
-  {t:'Заказать такие же им', fx:KKc(0.3, KK(5, {rep:-1, st:{karma:-1}}, 'Заказ вскрылся. Скриншоты переписки ходят по району. Неловко.'), KK(-25, {st:{karma:-1}}, 'У них теперь тоже тараканы. На картах. Совесть немного скребёт.'))},
-  {t:'Ничего не делать', fx:KK(5, {mod:['traffic',0.9,48,'Плохие отзывы: гостей −10%']}, 'Новые гости читают отзывы и идут мимо. Старые знают правду.')}]});
+def('kk_reviews', {cat:'story', t:'Спам в чате района', x:'За ночь в чате появилось 14 одинаковых сообщений: «тараканы, грубый персонал, кофе как из лужи». Все от аккаунтов без фото, созданных вчера.', o:[
+  {t:'Показать кухню в прямом эфире', fx:KK(-10, {soul:1}, 'Показали даже пол за холодильником. Админ забанил ботов.')},
+  {t:'Заказать такие же им', fx:KKc(0.3, KK(5, {rep:-1, st:{karma:-1}}, 'Заказ вскрылся. Скриншоты переписки ходят по району. Неловко.'), KK(-25, {st:{karma:-1}}, 'У них теперь тоже тараканы. Если верить чату. Совесть немного скребёт.'))},
+  {t:'Ничего не делать', fx:KK(5, {mod:['traffic',0.9,48,'Сплетни: гостей −10%']}, 'Новые гости читают чат и идут мимо. Старые знают правду.')}]});
 def('kk_promo', {cat:'story', t:'Стакан у твоей двери', x:'Человек в костюме стакана раздаёт купоны «Кофе Кофе» прямо у твоего входа. Гости берут купон и разворачиваются.', o:[
   {t:'Нанять своего промоутера', fx:KK(-10, {m:-15000, mod:['traffic',1.08,48,'Свой промоутер: гостей +8%']}, 'Теперь у входа битва двух стаканов. Прохожие снимают на телефоны.')},
   {t:'Угостить стакан и переманить', fx:KK(-15, {m:-3000}, 'Стакан выпил капучино и теперь раздаёт твои купоны. Костюм чужой, но кому какое дело.')},
@@ -11835,19 +11786,6 @@ sellFranchise = function(cityId){ const lvl = S.level, mich = S.mich34, prem = S
 const _staffSpeed931 = staffSpeed;
 staffSpeed = function(s){ let v = _staffSpeed931.apply(this, arguments); try{ const L = perk('train34'); if(L) v *= 1 + 0.02*L; if(s && !s.isYou && s.mood >= 85 && (s.fatigue || 0) < 30) v *= 1.08; }catch(e){} return v; };
 
-/* ---------- отзывы: от гостей реже, добавились от сотрудников ---------- */
-const _reviewTick931 = reviewTick;
-reviewTick = function(){ if(!chance(0.4)) return; return _reviewTick931.apply(this, arguments); };
-const STAFF_REV = {
-  good:['Лучшее место, где я работал. Платят вовремя, выходные — святое.', 'Ухожу на повышение, но буду скучать по этой команде.', 'Хозяин помнит, как зовут всех, даже мойщицу. Редкость.', 'Научили варить кофе так, что меня теперь зовут везде.'],
-  mid:['Нормально. Кофе хороший, смены длинные.', 'Работать можно, если не боишься очередей.', 'Команда хорошая, заботы не хватает.'],
-  bad:['Задерживали зарплату и смотрели, как будто так и надо.', 'Три смены подряд без выходных. Кофе вкусный, люди — нет.', 'Сказали, что я незаменим, и заменили через неделю.', 'Уставал так, что засыпал на мешках с зерном.']};
-const _removeStaff931 = removeStaff;
-removeStaff = function(id){ try{ const s = S.staff.find(x => x.id === id); if(s && !s.isYou && !s.sold && (s.shifts || 0) >= 5 && chance(0.45)){
-    const st = staffState(s), stars = st >= 75 ? 5 : st >= 50 ? (chance(0.5) ? 4 : 3) : chance(0.5) ? 2 : 1, k = stars >= 4 ? 'good' : stars === 3 ? 'mid' : 'bad';
-    S.reviews = S.reviews || []; S.reviews.unshift({id:S.uid++, day:S.day, stars, author:'Бывш. '+roleN(s).toLowerCase()+' '+s.name, text:pick(STAFF_REV[k]), reply:null, staff:1}); S.reviews = S.reviews.slice(0, 25);
-    repAdd(stars >= 4 ? 0.02 : stars <= 2 ? -0.03 : 0); } }catch(e){}
-  return _removeStaff931.apply(this, arguments); };
 
 /* ---------- закрытие смены ---------- */
 const _closeDay931 = closeDay;
@@ -13335,7 +13273,7 @@ function heroFor(k){
   if(k==='guests')return '';
   try{
     if(k==='team'){ var w=workingStaff(S.active), pay=0;
-      w.forEach(function(s){ try{ pay+=shiftPay(s)||0; }catch(e){} });
+      w.forEach(function(s){ if(s.isHelper)return; try{ pay+=shiftPay(s)||0; }catch(e){} });
       return HERO('сегодня на смене', w.length+' чел.', pay?('ФОТ '+nf(pay)+' ₽ за смену'):'смена идёт'); }
     if(k==='money'){ var f=(S.fin&&S.fin.today)||{}, pr=0; try{ pr=profitOf(f); }catch(e){}
       return HERO('выручка за сегодня','+'+nf(f.rev||0)+' ₽','зарплаты '+nf(f.wages||0)+' ₽ · закупки '+nf((f.supply||0)+(f.cogs||0))+' ₽ · итог '+(pr<0?'−':'+')+nf(Math.abs(pr))+' ₽'); }
@@ -15531,10 +15469,11 @@ var bcStoreCss=document.createElement('style');bcStoreCss.textContent='.bc-star-
 
 /* Saved cafe visits: public layout, isolated visual simulation, no economy ticks. */
 var bcVisitSnap=viewSnap34,bcVisitLast=0;
-viewSnap34=function(force){if(!S||!force&&Date.now()-bcVisitLast<60000)return;var d=bcVisitSnap(true);if(!d)return;bcVisitLast=Date.now();d.v=2;d.pv=2;d.sk=JSON.parse(JSON.stringify(skinS()));d.so=Object.keys(S.skinOwned||{}).filter(function(k){return S.skinOwned[k];});d.gold=!!S.goldMachine;d.pet=!!(S.szPet&&(passOwned()||S.c&&S.c.adminPetGift));d.gm=S.gm;d.weather=S.weather;d.open=S.isOpen;d.st=workingStaff('main').slice(0,14).map(function(s){return{r:s.role,n:s.isYou?'Хозяин':s.name,x:s.sex,p:s.spr,l:s.legendId||0,pz:!!s.prize,so:!!s.som34,lv:s.lvl||10};});return d;};
+viewSnap34=function(force){if(!S||!force&&Date.now()-bcVisitLast<60000)return;var d=bcVisitSnap(true);if(!d)return;bcVisitLast=Date.now();d.v=2;d.pv=2;d.sk=JSON.parse(JSON.stringify(skinS()));d.so=Object.keys(S.skinOwned||{}).filter(function(k){return S.skinOwned[k];});d.gold=!!S.goldMachine;d.pet=!!(S.szPet&&(passOwned()||S.c&&S.c.adminPetGift));d.gm=S.gm;d.weather=S.weather;d.open=S.isOpen;d.st=workingStaff('main').filter(s=>!s.isHelper).slice(0,14).map(function(s){return{r:s.role,n:s.isYou?'Хозяин':s.name,x:s.sex,p:s.spr,l:s.legendId||0,pz:!!s.prize,so:!!s.som34,lv:s.lvl||10};});return d;};
 var bcGuestPane='visit';TAB_N.visit='Гости';
 function bcCafeDirectory(p){
- p.innerHTML='';p.append(el('<h3>Кофейни игроков</h3>'),el('<p class="d">Загляни в другую кофейню и оставь респект. Найти заведение можно по названию.</p>'));
+ p.innerHTML='';p.append(el('<h3>Кофейни игроков</h3>'),el('<p class="d">Загляни в кофейню, оставь респект или отправь бариста на помощь.</p>'));
+ CafeHelp.history(p);
  var input=el('<input type="search" class="bc-cafe-search" maxlength="40" placeholder="Название кофейни" aria-label="Найти кофейню">'),list=el('<div class="bc-cafe-list"></div>'),more=el('<button class="btn ghost" hidden>Показать ещё</button>'),timer,sequence=0,next=0;
  p.append(input,list,more);
  function load(append){var ticket=++sequence,q=input.value.trim();if(q.length===1){list.textContent='Введи хотя бы две буквы';more.hidden=true;return;}if(!append)list.textContent='Ищем кофейни…';more.hidden=true;
@@ -15550,7 +15489,7 @@ renderGuests=function(p){ S.bookNew=0;
  var tabs=el('<div class="bc-guests-nav" role="tablist" aria-label="Гости"><button class="chipbtn" role="tab" data-guest-pane="visit">В гости</button><button class="chipbtn" role="tab" data-guest-pane="cafe">Гости кофейни</button></div>'),body=el('<div class="bc-guests-body" role="tabpanel"></div>');p.append(tabs,body);
  tabs.querySelectorAll('button').forEach(function(b){var active=b.dataset.guestPane===bcGuestPane;b.classList.toggle('on',active);b.setAttribute('aria-selected',String(active));b.onclick=function(){bcGuestPane=b.dataset.guestPane;structDirty=true;renderSheet();};});
  if(bcGuestPane==='visit'){bcCafeDirectory(body);return;}
- renderReviews(body);sub='book';renderMore(body);S.bookNew=0;
+ CafeHelp.history(body);repCard(body);sub='book';renderMore(body);S.bookNew=0;
 
 };
 var bcGuestOpen=openSheet;
@@ -15559,7 +15498,7 @@ if(hallTab==='visit')hallTab='guests';
 
 function bcVisitState(d){
  var f=JSON.parse(JSON.stringify(S));f.decor={items:(d.sd||[]).map(id=>({id}))};f.badgeList=d.bg||[];f.badgeSlots=f.badgeList.map(b=>b.id);f.badgeOn=f.badgeSlots[0]||null;f.active='main';f.name=d.n||'Кофейня';f.level=d.lv||1;f.rep=d.rp||3;f.day=d.day||1;f.gm=d.gm||840;f.weather=d.weather||'sun';f.isOpen=d.open!==false;f.closedUntil=0;
- f.incidents=[];f.mods=[];f.pending=[];f.rivals=[];f.rival=null;f.crownWeek=null;f.neonSign=null;f.spends={};f.mich34={stars:d.mi||0};f.wear34={main:100};f.prem34=null;f.dishes={main:0};f.meters={chaos:0};f.kitchen={tier:d.kt||0};
+ delete f.cafeHelp;f.incidents=[];f.mods=[];f.pending=[];f.rivals=[];f.rival=null;f.crownWeek=null;f.neonSign=null;f.spends={};f.mich34={stars:d.mi||0};f.wear34={main:100};f.prem34=null;f.dishes={main:0};f.meters={chaos:0};f.kitchen={tier:d.kt||0};
  var main=f.rooms.find(function(r){return r.id==='main';});main.upg=Object.assign({},d.up);if(d.pv!==2)main.upg.tables=bcLegacyPlaces(main.upg.tables,(d.so||[]).includes('room:wide'),(d.so||[]).includes('room:wide')&&(d.so||[]).includes('room:deep'));main.broken={};f.rooms=[main];
  f.skin=JSON.parse(JSON.stringify(d.sk||{floor:'oak',wall:'cream',win:'win',table:'light',chair:'walnut',decor:{}}));f.skinOwned={};(d.so||[]).forEach(function(k){f.skinOwned[k]=1;});Object.keys(f.skin).forEach(function(k){if(typeof f.skin[k]==='string')f.skinOwned[k+':'+f.skin[k]]=1;});
  f.goldMachine=!!d.gold;f.szPet=!!d.pet;f.interior={main:d.it||undefined};f.szStyles=d.it?[d.it]:[];f.promoSt=f.szStyles.slice();f.ent={interiors:f.szStyles.slice(),frames:d.fr?['frame_'+d.fr]:[],passes:d.pet?[{season:sezId()}]:[],extras:[d.fr==='flag'?'flagship':null,d.uf?'uniform':null,d.mu?'music':null].filter(Boolean),lux:[],skins:[]};
@@ -15598,11 +15537,12 @@ openView34=function(vk,title){
  bcVisitClose=close;overlay.querySelector('.bc-visit-back').onclick=close;
  apiPost('/api/cafeview',{vk:vk}).then(function(r){if(disposed)return;if(!r||!r.ok){status.textContent=r&&r.error||'Не удалось открыть кофейню';return;}
   overlay.querySelector('h2').textContent=r.cafe;respect.textContent=(r.mine?'Твоя кофейня':r.liked?'Респект оставлен':'Респект')+' · '+nf(r.likes||0);respect.disabled=!!(r.mine||r.liked);
+  if(!r.mine)CafeHelp.visit(overlay,vk,r.cafe);
   respect.onclick=function(){respect.disabled=true;apiPost('/api/cafeview',{vk:vk,like:1}).then(function(x){if(disposed)return;if(x&&(x.ok||x.liked)){respect.textContent='Респект оставлен · '+nf(x.likes);var counter=document.querySelector('.bc-cafe-list [data-vk="'+vk+'"] .bc-cafe-likes');if(counter)counter.textContent='Респект '+nf(x.likes);}else{respect.disabled=false;respect.textContent=x&&x.error||'Попробуй позже';}}).catch(function(){respect.disabled=false;respect.textContent='Нет связи. Повторить';});};
   var d=r.data||{};if(d.incomplete){status.textContent='Хозяин ещё не обновил обстановку. Она появится после следующего входа в игру.';return;}
   status.textContent='Уровень '+nf(r.level)+' · Обстановка кофейни'+(r.at?' · обновлена '+new Date(r.at).toLocaleString('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'')+(d.open===false?' · Кофейня закрыта':'');
   var c=document.createElement('canvas');overlay.querySelector('.bc-visit-picture').append(c);var v=bcVisitState(d);
-  function frame(now){if(disposed)return;if(!last||now-last>=90){var dt=last?Math.min(.15,(now-last)/1000):.1;last=now;try{bcVisitFrame(v,c,dt);}catch(e){console.error('Cafe visit:',e);status.textContent='Не удалось показать зал. Попробуй зайти ещё раз.';return;}}raf=requestAnimationFrame(frame);}
+  function frame(now){if(disposed)return;if(!last||now-last>=90){var dt=last?Math.min(.15,(now-last)/1000):.1;last=now;try{CafeHelp.preview(v,vk);bcVisitFrame(v,c,dt);}catch(e){console.error('Cafe visit:',e);status.textContent='Не удалось показать зал. Попробуй зайти ещё раз.';return;}}raf=requestAnimationFrame(frame);}
   raf=requestAnimationFrame(frame);
  }).catch(function(){if(!disposed)status.textContent='Нет связи. Попробуй ещё раз.';});
 };
@@ -15967,7 +15907,7 @@ removeStaff=function(id){var s=S.staff.find(function(s){return s.id===id;});if(s
 var bcEconomyClose=closeDay,bcClosingState=null;
 closeDay=function(){if(!S||!S.isOpen||bcClosingState===S)return;bcPayrollEnsure();bcClosingState=S;try{return bcEconomyClose.apply(this,arguments);}finally{bcClosingState=null;}};
 var bcEconomyOffline=simulateOffline;
-simulateOffline=function(){var quiet=HOOK.quiet;try{return bcEconomyOffline.apply(this,arguments);}finally{HOOK.quiet=quiet;}};
+simulateOffline=function(){var quiet=HOOK.quiet;try{return bcEconomyOffline.apply(this,arguments);}finally{CafeHelp.simulationTime=0;HOOK.quiet=quiet;}};
 
 
 OUT_N.acq='Эквайринг';OUT_N.comm='Комиссия доставки';OUT_N.interest='Проценты по кредиту';
@@ -16231,11 +16171,6 @@ function bcDrawLuxuryCounterDecor(){
   if(bcLuxuryDecorActive(bcLuxuryDecorBySku.lux_jump_rope_owl)) bcLuxurySprite('decor/jump-rope-owl',111,BT(),27,24);
   if(bcLuxuryDecorActive(bcLuxuryDecorBySku.skin_decor_bluti_fruti)) bcLuxurySprite('decor/bluti-fruti',178,BAR_BOT-7,29,46);
 }
-window.bcLuxuryDecorReview=function(){
-  const recent=(S.reviews||[]).slice(0,6);
-  const remarks=bcLuxuryDecor.filter(item=>bcLuxuryDecorActive(item) && !recent.some(review=>review.text===item.review));
-  return remarks.length && chance(.35) ? pick(remarks).review : null;
-};
 const bcLuxuryTab = SKIN_CAT.findIndex(([key])=>key==='lux');
 SKIN_CAT.splice(bcLuxuryTab,1);
 SKIN_CAT.unshift(['lux-interiors','Интерьеры'],['lux','Предметы декора']);
@@ -16680,7 +16615,7 @@ MODAL15.lera=function(box,m,btn){
   if(k===2) box.append(btn('Принято',function(){ S.lera.task={day:S.day, need:30, done:0}; toast('Задание Леры: 30 кофейных сегодня'); closeModal(); lrDone(); }));
 };
 MODAL15.lera_card=function(box,m,btn){
-  guestProfile(box,btn,'Лера','Миксолог кофейни «Просвет». Ходит с фоксом, пьёт эспрессо в два глотка, говорит коротко.',null,lrOpen);
+  guestProfile(box,btn,'Лера','Миксолог кофейни «Просвет». Ходит с фоксом, пьёт эспрессо в два глотка, говорит коротко.',window.LERA_ICON,lrOpen);
 };
 var css=document.createElement('style'); css.textContent='.lr-sl{margin:10px 0 4px}.lr-tr{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:0;border-radius:12px;scrollbar-width:none}.lr-tr::-webkit-scrollbar{display:none}.lr-tr figure{flex:0 0 100%;margin:0;scroll-snap-align:center;aspect-ratio:2/3;max-height:52vh;background:#efe4d2;border-radius:12px;overflow:hidden}.lr-tr figure img{width:100%;height:100%;object-fit:cover;display:block}.lr-rc{display:flex;flex-direction:column;justify-content:center;padding:18px;box-sizing:border-box;color:#3a2412}.lr-rc b{font-size:20px;margin-bottom:10px}.lr-rc ol{margin:0;padding-left:20px;font-size:15px;line-height:1.7}.lr-rc span{margin-top:12px;font-size:12px;opacity:.7}.lr-dt{display:flex;justify-content:center;gap:6px;margin-top:8px}.lr-dt i{width:6px;height:6px;border-radius:3px;background:#c9b48e;opacity:.5}.lr-dt i.on{opacity:1;background:#7a4a24}';
 document.head.appendChild(css);
@@ -17703,14 +17638,6 @@ window.sceneUpgradeProps=sceneUpgradeProps;
 cv.addEventListener('pointerdown',function(e){ try{ if(sheet||!S||modals.length) return; var b=cv.getBoundingClientRect(); var x=OX+(e.clientX-b.left)/b.width*VW, y=(e.clientY-b.top)/b.height*H; var rr=rt(S.active);
   for(var i=rr.guests.length-1;i>=0;i--){ var g=rr.guests[i]; if(!g.weird||g.hidden) continue; if(x>g.x-16&&x<g.x+16&&y>g.y-gh(g)&&y<g.y+4){ if(g===rr.queue[0]&&g.state==='queue') return; if(g.state==='wait'||g.state==='toPick') return; g._tapAt=Date.now(); e.stopImmediatePropagation(); if(window.GMENU_WEIRD) GMENU_WEIRD(g,WEIRD[g.weird].n); cnt('taps'); return; } } }catch(err){} },true);
 
-/* ---------- 3. смешные отзывы ---------- */
-try{
- REV_TXT[1].push('Одна звезда. Кофе слишком горячий, а я слишком нежный','Бариста не узнал меня. Я хожу сюда второй раз в жизни','Попросил сделать как дома. Сделали как у них дома. Не понравилось','Капучино было без души. Душа была в соседнем стакане','Не было свободных розеток. Пришлось общаться с людьми','Кот проигнорировал меня. Это была последняя капля','Заказал раф, получил осознание, что жизнь проходит');
- REV_TXT[2].push('Две звезды. Одна за кофе, вторая за то, что бариста извинился за мою собственную ошибку','Было вкусно, но я пришёл ругаться','Сахар в пакетиках, а у меня травма от пакетиков','Музыка хорошая, но не моя','Кофе нормальный, но слишком честный, я не готов к такому');
- REV_TXT[3].push('Три звезды. Средний кофе для среднего человека. Я обиделся','Всё нормально. Слишком нормально. Подозрительно','Пришёл на минутку, просидел три часа. Ставлю три, потому что я опоздал на работу','Кофе как моя зарплата: вроде есть, а вроде и нет','Бариста улыбнулся, я растерялся и забыл, что хотел заказать');
- REV_TXT[4].push('Четыре звезды. Пятую оставлю себе на вырост','Бариста посмотрел на меня как мама в детстве. Тепло и с подозрением','Хороший кофе. Пошёл на работу и даже не плакал','Пенка такая плотная, что на неё можно поставить ложку и ипотеку','Минус звезда за то, что круассаны закончились на мне','Здесь можно сидеть с ноутбуком и выглядеть занятым. Идеально');
- REV_TXT[5].push('Пять звёзд. Пришёл грустным, ушёл грустным, но с кофе','Бариста запомнил моё имя. Теперь мне неловко сюда не ходить','Лучший раф в районе. Не говорите моей маме, она тоже варит','Ставлю пять, потому что шесть нельзя','Был с девушкой, ушёл с девушкой и тортом. Магия','Кот лёг мне на ноутбук и отправил письмо начальнику. Повышение мне одобрили','Кофе такой, что я позвонил бывшей и сказал спасибо');
-}catch(e){}
 
 /* ---------- 6. пакости конкурентов ---------- */
 function rv(inc){ var r=pick(RIVALS); inc.sname=r.n; inc.rid=r.id; return true; }
@@ -17727,10 +17654,10 @@ def('rp_cookie',{cat:'normal',t:'Печенье у очереди',x:'«{s}» п
 
 
 
-def('rp_reviews',{cat:'normal',t:'Отзывы-близнецы',x:'За ночь на картах появилось пять одинаковых отзывов: «Кофе как вода из лужи». У всех авторов нет аватарок, последний подписан «привет от {s}».',pre:rv,o:[
- {t:'Ответить каждому стихами',fx:function(){ win(); return {fx:{soul:2,rep:1},out:'«Ваш отзыв как лужа — мелок и не нужен». Ответы набрали больше лайков, чем отзывы.'}; }},
- {t:'Пожаловаться в поддержку карт',fx:G([{rep:1},'Поддержка удалила все пять. Конкуренты написали шестой, но с ошибками.'],[{pathos:1},'Поддержка ответила через неделю: «Спасибо за обращение». Отзывы висят.'],0.6)},
- {t:'Написать им такие же',fx:{chaos:3,rep:-1,pathos:2},out:'Война отзывов. Через день район читал ваши перепалки как сериал. Рейтинг у обоих просел.'}]});
+def('rp_reviews',{cat:'normal',t:'Боты-близнецы',x:'За ночь в домовом чате появилось пять одинаковых сообщений: «Кофе как вода из лужи». У всех авторов нет аватарок, последний подписан «привет от {s}».',pre:rv,o:[
+ {t:'Написать стих на доске у входа',fx:function(){ win(); return {fx:{soul:2,rep:1},out:'«Воду из лужи мы бережём. Только соседям её подаём». Доску фоткают с утра.'}; }},
+ {t:'Позвать админа чата',fx:G([{rep:1},'Админ снёс все пять. Конкуренты написали шестое, но с ошибками.'],[{pathos:1},'Админ написал «гляну». Через неделю выяснилось, что он и есть конкурент.'],0.6)},
+ {t:'Написать им такие же',fx:{chaos:3,rep:-1,pathos:2},out:'Война в чатах. Через день район читал ваши перепалки как сериал. Рейтинг у обоих просел.'}]});
 def('rp_milk',{cat:'normal',t:'Скупили молоко',x:'«{s}» скупили всё молоко в ближайшем магазине, пока у вас кончался запас. Продавщица разводит руками.',pre:rv,o:[
  {t:'Перейти на растительное и назвать это трендом',fx:function(){ win(); return {fx:{soul:1,mod:['check',1.04,8,'Растительный тренд: чек +4%']},out:'Табличка «Сегодня только овсяное. Это осознанность». Гости в восторге, кто-то впервые попробовал и остался.'}; }},
  {t:'Съездить на рынок',fx:function(){ return {fx:{m:-M(700)},out:'Бариста вернулся с рынка с молоком, творогом и семечками. Семечки не просили.'}; }},
@@ -17775,9 +17702,6 @@ setInterval(function(){ try{ if(S) achTick(); }catch(e){} },6000);
 try{ var css=document.createElement('style'); css.textContent='.fchat{position:fixed;left:10px;top:calc(env(safe-area-inset-top,0px) + 112px);max-width:72%;background:rgba(36,26,20,.92);color:#f6ead6;border-radius:12px;padding:7px 11px 8px;font:500 13px/1.3 "Golos Text",sans-serif;z-index:60;transform:translateY(12px);opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.25)}.fchat.on{opacity:1;transform:none}.fchat i{display:block;font-style:normal;font-size:10px;letter-spacing:.06em;text-transform:uppercase;opacity:.6}.fchat b{color:#ffcf7a;margin-right:5px}'; document.head.appendChild(css); }catch(e){}
 window.FUN2={chat:chatSeq, quirk:newQuirk, weird:function(k){ var rr=rt(S.active), g=rr.guests.find(function(g){ return !g.reg&&!g.hidden; }); if(g){ g.weird=k||pick(WK); weirdActive=g; } return g; }, ach:achTick};
 })();
-// Keep the existing ambient review frequency without generating reviews for tasks.
-const ambientReviewTick=reviewTick;
-reviewTick=function(){ if(chance(0.33))return ambientReviewTick.apply(this,arguments); };
 
 /* ================= 26.11: чаевые сами, личные чаевые, собери заказ сам («я передумал»), новые места для тапов, закреплённые значки ================= */
 (function(){
@@ -18188,10 +18112,10 @@ def('hm_revision',{cat:'normal',t:'Ревизия',x:'Ревизия на скл
 def('hm_tips',{cat:'normal',t:'«Сдачи не надо»',x:'Гость заплатил за раф 280 рублей тремя сотнями и торжественно сказал: «Сдачи не надо». Двадцать рублей. Бариста стоит с ними, как с медалью.',o:[
  {t:'Поблагодарить от души',fx:{soul:1},out:'Гость ушёл, чувствуя себя меценатом. Бариста купил на эти деньги жвачку и поделился с командой.'},
  {t:'Повесить двадцатку в рамочку',fx:{chaos:1,moodAll:2},out:'Над кассой рамочка: «Самые щедрые чаевые месяца». Гость увидел через неделю и оставил уже пятьдесят.'}]});
-def('hm_yandex',{cat:'normal',t:'Отзыв на картах',x:'Новый отзыв на картах, одна звезда: «Бариста улыбался слишком искренне. Подозрительно. Наверное, что-то подсыпают».',o:[
- {t:'Ответить официально',fx:{},out:'«Спасибо за отзыв, мы передадим бариста, чтобы улыбался менее искренне». Отзыв набрал 200 лайков, все на ваш ответ.'},
+def('hm_yandex',{cat:'normal',t:'Подозрительная улыбка',x:'У кассы скандалят: «Бариста улыбался слишком искренне. Подозрительно. Наверное, что-то подсыпают».',o:[
+ {t:'Вручить гостю книгу жалоб',fx:{},out:'Гость открыл книгу, достал ручку и улыбнулся. Очень подозрительно.'},
  {t:'Попросить бариста больше не улыбаться',fx:{moodAll:-3,rep:1},out:'Бариста весь день работал с лицом налогового инспектора. Рейтинг почему-то вырос.'},
- {t:'Попросить друзей накидать пятёрок',fx:function(){ if(chance(0.4)) return {fx:{rep:-2},out:'Карты нашли накрутку и повесили плашку «Подозрительные отзывы». Подозрительно теперь всё.'}; return {fx:{rep:1},out:'Двенадцать пятёрок, одна от твоей мамы: «Мой сын очень старается». Удалить её рука не поднялась.'}; }}]});
+ {t:'Позвать друзей заступиться',fx:function(){ if(chance(0.4)) return {fx:{rep:-2},out:'Все двенадцать друзей зашли с одинаковой улыбкой. Гость вызвал полицию.'}; return {fx:{rep:1},out:'Первой прибежала мама и сказала, что у тебя с детства такое лицо. Очередь зааплодировала.'}; }}]});
 def('hm_ty',{cat:'normal',t:'Мы с вами на «ты»?',x:'Бариста сказал гостю «привет, что будешь?». Гость, мужчина в костюме: «Мы с вами на "ты" не переходили». Очередь замерла.',o:[
  {t:'Извиниться за бариста',fx:{rep:1},out:'Бариста извинился так официально, что гость смутился и сам перешёл на «ты».'},
  {t:'«У нас кофейня, тут все на "ты"»',fx:{pathos:1,chaos:1},out:'Гость подумал и сказал: «Ладно. Тогда, братан, раф». Очередь выдохнула.'}]});
@@ -18474,7 +18398,7 @@ var F={
  9:['spa','Путёвка в баню','Самый уставший сотрудник парится и возвращается как новенький'],
  11:['letter2','Записка от снегоуборщика','Нашли под дверью утром'],
  13:['mood','Горячие пирожки от повара','Повар пёк ночью. Говорит, не спалось. Настроение +10',10],
- 14:['rep','Отзыв от пенсионерки на картах','«Внучки, у вас тепло». Пять звёзд и фотография варежки. Рейтинг +0,05'],
+ 14:['rep','Сарафанное радио','«Внучки, у вас тепло». Бабушка привела весь подъезд. Рейтинг +0,05'],
  16:['traffic','Каток напротив','Залили каток. После катания все идут к вам греться. Гостей +12% на 12 часов',[1.12,12]],
  17:['badge','Значок «Без шапки в минус 20»','Для тех, кто открывает кофейню, когда весь район сидит дома'],
  18:['money','Найденная заначка','В кармане старого пуховика. Пуховик не твой',2500],
@@ -18667,27 +18591,6 @@ function weekKey(){ var d=msk(); var day=(d.getUTCDay()+6)%7; d.setUTCDate(d.get
 /* ---------- 1. ожидания гостей растут с уровнем ---------- */
 var _sg=spawnGuest; spawnGuest=function(id,reg){ var r=_sg.apply(this,arguments); try{ if(on()){ var gs=rt(id).guests, g=gs[gs.length-1]; if(g&&!g._e3&&g.patience<900){ g._e3=1; g.patience*=Math.max(0.78,1-0.012*((S.level||1)-1)); } } }catch(e){} return r; };
 
-/* ---------- 2. отзывы от конкретных гостей ---------- */
-var RT_={
- wait:['Стоял в очереди так долго, что успел передумать, захотеть снова и опоздать на работу.','Очередь двигалась медленнее, чем мой карьерный рост. Ушёл.','Ушёл, не дождавшись. Бариста выглядел так, будто тоже хотел уйти.','Пока ждал капучино, сосед по очереди рассказал мне всю свою жизнь. Кофе я так и не попробовал.','Двадцать минут смотрел, как люди передо мной выбирают сироп. Больше не приду. Ну, может, в пятницу.','Очередь как в девяностых за колбасой. Колбасы, кстати, тоже не было.'],
- empty:['Хотел латте. Сказали, молоко кончилось. Кофейня без молока — это просто комната с кофемашиной.','Половина меню «закончилась», вторая половина «скоро будет».','Пришёл за кофе, ушёл с опытом. Опыт так себе.','Нет того, что я хотел. Того, что я не хотел, тоже нет.'],
- dirty:['Столы липкие. Я теперь часть интерьера.','На полу лужа. Я не знаю, что это было, и не хочу знать.','Санитарка из поликлиники, где я лечусь, расплакалась бы от гордости за свою чистоту по сравнению с этим залом.'],
- other:['Ушёл ни с чем. Зато проветрился.','Не обслужили. Видимо, у них сегодня день тишины.']};
-var RT_LONG=['Кофе хороший. Ждал как в поликлинике.','Вкусно, но я успел состариться.','Капучино отличный, а очередь — как на приём к хирургу. Три звезды.','Дождался. Горжусь собой больше, чем кофе.'];
-var RT_TIRED=['Заказал раф, получил американо и взгляд, полный боли.','Бариста перепутал мой заказ и извинился так устало, что я сам ему чаевые оставил. Но две звезды.','Мне налили молоко без кофе. Бариста сказал «смена длинная». Понимаю, но нет.'];
-var RT_FAST=['Отдали за минуту. Подозрительно хорошо.','Бариста улыбнулся. Я до сих пор думаю, что это значит.','Быстро, вкусно, без драмы. Даже не о чем написать. Пять.','Пришёл злой, ушёл добрый. Что вы туда кладёте?'];
-function addRev(g,stars,txt,cause){ try{ S.reviews=S.reviews||[]; S.reviews.unshift({id:S.uid++, day:S.day, stars:stars, author:(g&&g.name)||pick(REV_AUTH), text:txt, reply:null, cause:cause||null});
-  S.reviews=S.reviews.slice(0,25); REP_CAUSE='reviews'; repAdd((stars-3)*0.025); REP_CAUSE=null;
-  S.c.revG=S.c.revG||{}; S.c.revG[cause||'x']=(S.c.revG[cause||'x']||0)+1;
-  if(stars<=2&&!HOOK.quiet) HOOK.toast('Гость оставил отзыв: '+stars+' из 5'); HOOK.struct(); }catch(e){} }
-var _gl=guestLeaves; guestLeaves=function(id,g,why){ var r=_gl.apply(this,arguments); try{ if(on()&&['dirty','mess'].includes(why)&&g&&!g._rv&&chance(0.4)){ g._rv=1; var k=why==='wait'?'wait':why==='empty'?'empty':(why==='dirty'||why==='mess')?'dirty':(RT_[why]?why:'other'); addRev(g, chance(0.6)?1:2, pick(RT_[k]||RT_.other), k); } }catch(e){} return r; };
-var _co=completeOrder; completeOrder=function(id,g,tapped){ var w=g?(g.waitMax||g.wait||0):0, pt=g?g.patience||60:60; var r=_co.apply(this,arguments); try{ if(on()&&g&&!g._rv&&g.state!=='brew'&&g.state!=='leave'){
-  var tired=workingStaff(id).filter(function(s){ return s.role==='Бариста'&&!s.isYou; }).some(function(s){ return (s.fatigue||0)>80; });
-  if(tired&&chance(0.05)){ g._rv=1; addRev(g,2,pick(RT_TIRED),'tired'); }
-  else if(w>pt*0.7&&chance(0.12)){ g._rv=1; addRev(g,3,pick(RT_LONG),'long'); }
-  else if(w<pt*0.2&&chance(0.015)){ g._rv=1; addRev(g,5,pick(RT_FAST),'fast'); } } }catch(e){} return r; };
-/* случайных отзывов вдвое меньше: теперь их пишут реальные гости */
-var _rv=reviewTick; reviewTick=function(){ if(on()&&chance(0.5)) return; return _rv.apply(this,arguments); };
 
 /* ---------- 3. рынок поставщиков: цены скачут по неделям ---------- */
 var WHY_UP={beans:'засуха в Бразилии',milk:'коровы ушли в декрет всем стадом',cups:'завод стаканов закрыли на проверку',syrup:'на сахар ввели пошлину',tea:'в Китае сезон дождей',matcha:'японцы распробовали матчу сами',hoz:'химия подорожала вместе со всем',desserts:'кондитер уволился и забрал рецепты',food:'овощебаза сгорела, говорят, сама',sandwiches:'хлебозавод бастует',pastry:'масло подорожало на треть'};
@@ -18821,11 +18724,11 @@ function crewAll(){ return S.staff.filter(function(x){ return !x.isYou; }); }
 /* ---------- заслуги: запара, поток, хороший отзыв ---------- */
 function merit(s,why){ s.merit={until:absNow()+180, why:why}; }
 function hasMerit(s){ return s.merit&&s.merit.until>absNow(); }
-var FL={}, RU={}, lastRev=null;
+var FL={}, RU={};
 var _co=completeOrder; completeOrder=function(id){ var r=_co.apply(this,arguments); try{ if(on()){ FL[id]=(FL[id]||0)+1; if(FL[id]===10) crewOn(id).forEach(function(x){ if(x.role==='Бариста'||x.role==='Кассир') merit(x,'держал'+(x.sex==='f'?'а':'')+' поток'); }); } }catch(e){} return r; };
 var _gl=guestLeaves; guestLeaves=function(id,g,why){ var r=_gl.apply(this,arguments); try{ if(why) FL[id]=0; }catch(e){} return r; };
 setInterval(function(){ try{ if(!on()||!S||!S.isOpen) return; (S.rooms||[]).forEach(function(rm){ var q=rt(rm.id).queue.length; if(q>=5) RU[rm.id]=(RU[rm.id]||0)+2; else { if((RU[rm.id]||0)>=40) crewOn(rm.id).forEach(function(x){ merit(x,'вытащил'+(x.sex==='f'?'а':'')+' запару'); }); RU[rm.id]=0; } });
-  var top=(S.reviews||[])[0]; if(top&&top!==lastRev){ if(lastRev&&top.stars===5&&top.day===S.day){ var c=crewOn('main').filter(function(x){ return x.role==='Бариста'; }); if(c.length) merit(pick(c),'похвалили в отзыве'); } lastRev=top; } }catch(e){} },2000);
+}catch(e){} },2000);
 
 /* ---------- премия ---------- */
 function weekCount(s){ s.bfLog=(s.bfLog||[]).filter(function(d){ return S.day-d<7; }); return s.bfLog.length; }
@@ -18910,26 +18813,6 @@ var _cd=closeDay; closeDay=function(){ var wk0=Math.floor(S.day/7); var r=_cd.ap
   S.staff.forEach(function(x){ if(x.tmrOff===S.day){ x.today='off'; x.fatigue=clamp(x.fatigue-40,0,100); x.mood=clamp(x.mood+15,0,100); } });
   if(Math.floor(S.day/7)!==wk0 && b.plan?.promised) weekEnd();
   else if(!b.plan?.promised) b.plan=null; }catch(e){} return r; };
-})();
-/* 02.12: отзывы — автор того же пола, что и текст; точка в конце; «Видел всё» */
-(function(){
-var AM=['Анатолий','Дмитрий В.','Владимир Ильич','Олег из офиса','Ярослав','Серёга с района','Игорь','Дед Михалыч','Тимур','Паша-курьер'];
-var AF=['Ксения','Мама Тимофея','Ирина (не та)','Бабушка Зина','Lena_coffee','Марина','Светлана Петровна','Аня_латте','Вика с пятого этажа','Тётя Галя'];
-try{ AM.concat(AF).forEach(function(a){ if(REV_AUTH.indexOf(a)<0) REV_AUTH.push(a); }); }catch(e){}
-var MASC=['Никита','Илья','Кузьма','Фома','Лёва','Миша','Саша','Женя','Валера','Гоша','Паша','Дима','Серёжа','Серёга','Вова','Петя','Коля','Толя','Ваня','Лёша','Костя','Витя','Юра','Гена','Боря','Слава','Дед','Дедушка','Папа','Дядя'];
-var RM=/(^|[^а-яё])(ушёл|пришёл|зашёл|пошёл|нашёл|попросил|хотел|сидел|ждал|дождался|успел|видел|смотрел|стоял|писал|взял|пил|был|плакал|пытался|обиделся|растерялся|забыл|опоздал|позвонил|готов|заказал|остался|просидел|грустным|злой|уставший|нежный|оставил|передумал|проветрился|горжусь собой|с женой|с девушкой)(?![а-яё])/i;
-var RF=/(^|[^а-яё])(ушла|пришла|зашла|пошла|нашла|попросила|хотела|сидела|ждала|дождалась|успела|видела|смотрела|стояла|писала|взяла|пила|плакала|пыталась|обиделась|растерялась|забыла|опоздала|позвонила|готова|заказала|осталась|просидела|грустной|злая|уставшая|нежная|оставила|передумала|проветрилась|с мужем|с новым мужем)(?![а-яё])/i;
-function tg(t){ var m=RM.test(t), f=RF.test(t); return m&&!f?'m':f&&!m?'f':'n'; }
-function ag(a){ a=String(a||''); if(AM.indexOf(a)>=0) return 'm'; if(AF.indexOf(a)>=0) return 'f'; var w=a.split(/[\s_]/)[0]; if(!w||/\d/.test(a)||/^(Гость|Аноним|Местный|Котик)/.test(a)) return 'n'; if(MASC.indexOf(w)>=0) return 'm'; if(/[ая]$/i.test(w)) return 'f'; if(/[бвгджзйклмнпрстфхцчшщ]$/i.test(w)) return 'm'; return 'n'; }
-window.revGender={t:tg,a:ag};
-function fix(){ try{ if(!S||!S.reviews) return; S.reviews.forEach(function(r){ if(!r||r._g) return; r._g=1; var t=String(r.text||'').trim().replace('Видел все.','Видел всё.'); if(t&&!/[.!?…»)]$/.test(t)) t+='.'; r.text=t;
-  var g=tg(t), a=ag(r.author); if(g!=='n'&&a!==g) r.author=pick(g==='m'?AM:AF); }); }catch(e){} }
-try{ REV_TXT[1].push('Пришла за латте, ушла за валерьянкой.','Заказала на овсяном, сделали на обычном. Теперь мы с желудком не разговариваем.');
- REV_TXT[2].push('Ждала раф так долго, что успела сменить аватарку.','Попросила без сахара. Видимо, без сахара тут и отношение.');
- REV_TXT[3].push('Зашла с подругой. Подруге понравилось, но у подруги плохой вкус.','Кофе нормальный. Я ждала, что бариста будет как на фото в отзывах.');
- REV_TXT[4].push('Пришла поработать с ноутбуком. Десять минут работала, остальное время смотрела на кота.','Латте такой красивый, что жалко было пить. Выпила, конечно.');
- REV_TXT[5].push('Зашла погреться, ушла влюблённая в раф.','Бариста нарисовала на пенке сердечко. Муж ревнует.','Пришла грустная, ушла с круассаном и планами на жизнь.','Лучшая кофейня района. Проверила все, у меня было много свободного времени.'); }catch(e){}
-setInterval(fix,700); setTimeout(fix,300);
 })();
 /* ================= 02.12: зимний пропуск 2.0 — новые награды, только отдельные предметы (модели подключаются из img/w26/) ================= */
 (function(){
@@ -19122,9 +19005,9 @@ Promise.resolve(window.BrewCrewLab?.ready).then(function(){return BrewCrewFreeze
 
 </script>
 <script src="long-table-lab.js?v=2"></script>
-<link rel="stylesheet" href="receiving.css?v=1">
+<link rel="stylesheet" href="receiving.css?v=2">
 <link rel="stylesheet" href="cafe-ui.css?v=5">
-<script src="cafe-ui.js?v=7"></script>
+<script src="cafe-ui.js?v=8"></script>
 <script src="panel-scroll.js?v=1"></script>
 <link rel="stylesheet" href="supplier-lab.css?v=3">
 <script src="supplier-rules.js?v=10"></script>
