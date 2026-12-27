@@ -6115,7 +6115,7 @@ function completeOrder(id, g, tapped){
   let amt = res.amount;
   if(tapped){ const tip = Math.round(amt*(window.__econ2?0.03:0.05)); income(tip); amt += tip; }
   coinFeel(tapped,amt);flyMoney(g.x, g.y - g.h - 4, amt);
-  sfx('coin');
+  if(id===S.active) sfx('coin');
   if(g.reg){ const rg = S.regs.find(x=>x.id===g.reg); rg.loyal = clamp(rg.loyal + (g.wait < 20 ? 4 : 1) * (S.loyalty ? 1.5 : 1), 0, 100); S.c.regularsMax = Math.max(S.c.regularsMax, rg.loyal); }
   g.item = res.item.n; g.orders = (g.orders||0) + 1;
   if(window.offerBrew?.(id,res.item,g))return;
@@ -6147,6 +6147,7 @@ function finishJob(id, j){
   if(j.corp){ corpDone(); return; }
   const g = j.g; r.pickup = r.pickup.filter(x=>x!==g); r.pickup.forEach((x,i)=>x.pi=i);
   if(g.courier){ const w = (performance.now() - (j.t0||performance.now()))/1000; deliveryRate(w < 40 ? 0.01 : -0.04); g.state = 'leave'; return; }
+  if(id===S.active) sfx('cup');
   S.dishes = S.dishes || {}; S.dishes[id] = (S.dishes[id]||0) + 0.35;
   if(g.reorder && g.seat!=null && r.seats[g.seat]===g){ g.reorder = false; g.state = 'toSeat'; return; }
   if(g.kind==='fast'){ g.state = 'leave'; return; }
@@ -6471,32 +6472,66 @@ const DISTRACT = {phone:'Сидит в телефоне', sleep:'Уснул', sm
 
 /* ---------- звук: зал и техника, всё синтезом ---------- */
 const PREFS_KEY = 'brewcrew_prefs';
-let prefs = {master:0.8, amb:0.6, fx:0.8};
-try{ Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS_KEY)||'{}')); }catch(e){}
+const prefs = {master:0.8, amb:0.6, fx:0.8};
+try{
+  const saved=JSON.parse(localStorage.getItem(PREFS_KEY)||'{}');
+  for(const k of Object.keys(prefs)){
+    if(Number.isFinite(saved?.[k]))prefs[k]=clamp(saved[k],0,1);
+  }
+}catch(e){}
 function savePrefs(){ try{ localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); }catch(e){} applyVolumes(); }
 let actx = null, AU = null, soundOn = true;
 function noiseBuffer(sec){ const b = actx.createBuffer(1, actx.sampleRate*sec, actx.sampleRate); const d = b.getChannelData(0); for(let i=0;i<d.length;i++) d[i] = Math.random()*2-1; return b; }
+let telegramPaused=false;
+function audioEnabled(){return soundOn && prefs.master>0 && !document.hidden && !telegramPaused;}
 function unlockAudio(){
-  if(actx){ if(actx.state==='suspended') actx.resume(); return; }
-  try{ actx = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ return; }
+  if(!audioEnabled() || (actx?.state==='running' && AU))return;
+  try{
+    if(!actx || actx.state==='closed'){
+      AU=null;
+      actx=new (window.AudioContext||window.webkitAudioContext)();
+    }
+    if(!AU)buildAudio();
+    // A WebView can reject resume before touchend, or interrupt audio on a call.
+    // Keep the gesture listeners alive for the next user action.
+    if(actx.state!=='running')AU.resuming=actx.resume().catch(()=>{});
+  }catch(e){ /* Audio may be unavailable in this WebView. */ }
+}
+function buildAudio(){
   const master = actx.createGain(), amb = actx.createGain(), fx = actx.createGain();
   amb.connect(master); fx.connect(master); master.connect(actx.destination);
-  AU = {master, amb, fx, noise:noiseBuffer(2), busyUntil:0, nextClink:0, nextBabble:0};
+  const noise=noiseBuffer(2);
   // фоновый гул зала: розоватый шум через полосовой фильтр, громкость следует за числом гостей
-  const src = actx.createBufferSource(); src.buffer = AU.noise; src.loop = true;
+  const src = actx.createBufferSource(); src.buffer = noise; src.loop = true;
   const bp = actx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 520; bp.Q.value = 0.6;
   const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400;
   const g = actx.createGain(); g.gain.value = 0;
   src.connect(bp).connect(lp).connect(g).connect(amb); src.start();
   const lfo = actx.createOscillator(), lfoG = actx.createGain(); lfo.frequency.value = 0.13; lfoG.gain.value = 0.004; lfo.connect(lfoG).connect(g.gain); lfo.start();
-  AU.room = g;
+  AU = {master,amb,fx,noise,room:g,busyUntil:0,nextCoin:0,nextClink:0,nextBabble:0};
   applyVolumes();
 }
-function applyVolumes(){ if(!AU) return; const on = soundOn ? 1 : 0; AU.master.gain.value = prefs.master*on; AU.amb.gain.value = prefs.amb; AU.fx.gain.value = prefs.fx; }
+function applyVolumes(){
+  if(!AU || actx.state==='closed')return;
+  AU.master.gain.value=audioEnabled()?prefs.master:0;
+  AU.amb.gain.value=prefs.amb;
+  AU.fx.gain.value=prefs.fx;
+}
+function syncAudio(){
+  applyVolumes();
+  if(actx)unlockAudio();
+}
+function toggleSound(){
+  soundOn=!soundOn;
+  if(soundOn && !prefs.master){prefs.master=.8;savePrefs();}
+  applyVolumes();
+  if(soundOn){unlockAudio();sfx('tap');}
+  save();
+}
 function env(g, t, a, peak, d){ g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t+a); g.gain.exponentialRampToValueAtTime(0.0001, t+a+d); }
 function tone(f, d, type, v, delay, dest){ if(!AU) return; const t = actx.currentTime + (delay||0); const o = actx.createOscillator(), g = actx.createGain(); o.type = type||'sine'; o.frequency.setValueAtTime(f, t); env(g, t, 0.008, v||0.08, d); o.connect(g).connect(dest||AU.fx); o.start(t); o.stop(t+d+0.05); }
 function noiseHit(dur, filt, freq, q, v, delay, dest, wobble){ if(!AU) return; const t = actx.currentTime + (delay||0); const s = actx.createBufferSource(); s.buffer = AU.noise; const f = actx.createBiquadFilter(); f.type = filt; f.frequency.setValueAtTime(freq, t); f.Q.value = q||1; const g = actx.createGain();
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t+0.05); g.gain.setValueAtTime(v, t+dur-0.15); g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t+Math.min(.05,dur*.14)); g.gain.setValueAtTime(v, t+dur-Math.min(.15,dur*.68)); g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
   if(wobble){ const l = actx.createOscillator(), lg = actx.createGain(); l.frequency.value = wobble[0]; lg.gain.value = wobble[1]; l.connect(lg).connect(f.frequency); l.start(t); l.stop(t+dur); }
   s.connect(f).connect(g).connect(dest||AU.fx); s.start(t, Math.random()); s.stop(t+dur+0.05); }
 const SND = {
@@ -6525,8 +6560,31 @@ const SND = {
     noiseHit(.62,'lowpass',270,.9,.025,0,null,[23,105]);
     tone(52,.67,'triangle',.014);
   },
-  coin(){tone(1174,.08,'sine',.055);tone(1760,.14,'sine',.042,.055);},
-  door(){ tone(1568,0.9,'sine',0.035); tone(2349,0.7,'sine',0.02,0.02); tone(1975,0.6,'sine',0.015,0.12); },
+  coin(){
+    const t=actx.currentTime;
+    if(t<AU.nextCoin)return;
+    AU.nextCoin=t+.09;
+    noiseHit(.045,'bandpass',1450,1.3,.07);
+    tone(1180,.17,'sine',.072);
+    tone(2386,.105,'sine',.022);
+    tone(1735,.28,'sine',.051,.064);
+  },
+  door(){
+    tone(1288,.82,'sine',.04);
+    tone(2630,.38,'sine',.012);
+    tone(1704,.64,'sine',.026,.085);
+  },
+  cup(){
+    const f=R(1450,1570);
+    tone(256,.09,'triangle',.047);
+    tone(f,.24,'sine',.038,.008);
+    tone(f*1.67,.15,'sine',.016,.012);
+    tone(f*.96,.11,'sine',.014,.073);
+  },
+  wipe(){
+    noiseHit(.19,'bandpass',950,.85,.075,0,null,[4,350]);
+    noiseHit(.16,'bandpass',1220,.9,.052,.15,null,[5,400]);
+  },
   grinder(){ noiseHit(1.1, 'bandpass', 1900, 2.2, 0.06, 0, null, [11, 350]); tone(118,1.0,'sawtooth',0.012); },
   pump(delay){ if(!AU) return; const t = actx.currentTime + (delay||0); const o = actx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 52; const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260; const g = actx.createGain();
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.05, t+0.15); g.gain.setValueAtTime(0.05, t+1.6); g.gain.exponentialRampToValueAtTime(0.0001, t+2.0);
@@ -6536,7 +6594,11 @@ const SND = {
   clink(){ const f = R(2600, 4200); tone(f, 0.25, 'sine', 0.012, 0, AU && AU.amb); tone(f*1.5, 0.18, 'sine', 0.006, 0.01, AU && AU.amb); },
   babble(n, base, loud){ if(!AU) return; base = base || R(170, 300); for(let i=0;i<(n||6);i++){ const t = actx.currentTime + i*0.075 + Math.random()*0.02; const o = actx.createOscillator(); o.type = 'square'; o.frequency.setValueAtTime(base*R(0.8,1.35), t);
       const f = actx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = R(700, 1300); f.Q.value = 3; const g = actx.createGain(); env(g, t, 0.01, (loud||0.02), 0.05); o.connect(f).connect(g).connect(loud ? AU.fx : AU.amb); o.start(t); o.stop(t+0.09); } },
-  tap(){ tone(700,0.04,'triangle',0.04); },
+  tap(){
+    tone(425,.075,'triangle',.072);
+    tone(895,.045,'sine',.035,.004);
+    noiseHit(.032,'bandpass',1750,1.2,.044);
+  },
   buy(){ tone(520,0.07,'triangle',0.06); tone(780,0.1,'triangle',0.06,0.06); tone(1040,0.14,'triangle',0.05,0.12); },
   alert(){ tone(440,0.12,'sawtooth',0.03); tone(330,0.16,'sawtooth',0.03,0.12); },
   level(){ [523,659,784,1046].forEach((f,i)=>tone(f,0.16,'triangle',0.05,i*0.09)); },
@@ -6544,10 +6606,21 @@ const SND = {
   story(){ [392,311,262].forEach((f,i)=>tone(f,0.35,'triangle',0.05,i*0.16)); },
   siren(){ if(!AU) return; const t = actx.currentTime; const o = actx.createOscillator(), g = actx.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(620, t); o.frequency.linearRampToValueAtTime(980, t+0.45); o.frequency.linearRampToValueAtTime(620, t+0.9); o.frequency.linearRampToValueAtTime(980, t+1.35); o.frequency.linearRampToValueAtTime(620, t+1.8); const f = actx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1800; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.03, t+0.1); g.gain.setValueAtTime(0.03, t+1.6); g.gain.exponentialRampToValueAtTime(0.0001, t+1.85); o.connect(f).connect(g).connect(AU.fx); o.start(t); o.stop(t+1.9); }
 };
-function sfx(k, a, b, c){ if(!AU || !soundOn || document.hidden || HOOK.quiet) return; if(SND[k]) SND[k](a, b, c); }
-function prepSound(milk){ if(!AU || !soundOn || document.hidden) return; const now = actx.currentTime; if(now < AU.busyUntil) return; AU.busyUntil = now + (milk?3.4:2.6); SND.grinder(); SND.pump(1.1); if(milk) SND.steam(2.2); }
+function audioReady(){return AU && audioEnabled() && actx.state==='running' && !HOOK.quiet;}
+function sfx(k,a,b,c){
+  if(!SND[k])return;
+  if(audioReady())return SND[k](a,b,c);
+  // A tap may land before the browser finishes resuming audio. Never replay old sales.
+  if(k==='tap' && AU?.resuming && audioEnabled() && !HOOK.quiet){
+    const bus=AU,at=performance.now();
+    bus.resuming.then(()=>{
+      if(AU===bus && audioReady() && performance.now()-at<180)SND.tap();
+    });
+  }
+}
+function prepSound(milk){ if(!audioReady() || !prefs.fx) return; const now = actx.currentTime; if(now < AU.busyUntil) return; AU.busyUntil = now + (milk?3.4:2.6); SND.grinder(); SND.pump(1.1); if(milk) SND.steam(2.2); }
 function ambientTick(){
-  if(!AU || !soundOn || document.hidden) return;
+  if(!audioReady() || !prefs.amb) return;
   const r = RT[S.active]; const n = r ? r.guests.length : 0;
   const target = S.isOpen ? Math.min(0.11, 0.008 + n*0.009) : 0.004;
   AU.room.gain.setTargetAtTime(target, actx.currentTime, 1.2);
@@ -6848,10 +6921,24 @@ function renderUpgrades(p, id){
 
 }
 function renderSettings(p){
-  const vol = (k, n) => { const row = el(`<label class="vol"><span>${n}</span><input type="range" min="0" max="100" value="${Math.round(prefs[k]*100)}" id="vol_${k}"></label>`); row.querySelector('input').oninput = e => { prefs[k] = e.target.value/100; savePrefs(); }; return row; };
+  const vol = (k,n)=>{
+    const value=Math.round(prefs[k]*100);
+    const row=el(`<label class="vol"><span>${n}</span><input type="range" min="0" max="100" value="${value}" id="vol_${k}" aria-label="${n}"><span aria-hidden="true">${value}%</span></label>`);
+    const input=row.querySelector('input');
+    input.oninput=()=>{
+      prefs[k]=input.valueAsNumber/100;
+      row.lastChild.textContent=input.value+'%';
+      savePrefs();
+      unlockAudio();
+    };
+    input.onchange=()=>{ if(prefs[k])sfx(k==='amb'?'clink':k==='fx'?'cup':'tap'); };
+    return row;
+  };
   const snd = el(`<div class="card"><div class="row"><span class="t">Звук</span><span class="sp"></span><button class="btn ${soundOn?'':'ghost'}" id="sndT">${soundOn?'Включён':'Выключен'}</button></div></div>`);
-  snd.appendChild(vol('master','Громкость'));
-  snd.querySelector('#sndT').onclick = () => { soundOn = !soundOn; unlockAudio(); applyVolumes(); save(); renderSheet(); };
+  snd.classList.add('cafe-sound');
+  snd.append(vol('master','Громкость'),vol('fx','Эффекты'),vol('amb','Шум зала'));
+  snd.querySelector('#sndT').setAttribute('aria-pressed',String(soundOn));
+  snd.querySelector('#sndT').onclick = () => { toggleSound(); renderSheet(); };
   p.appendChild(snd);
   const shc = el(`<div class="card"><div class="t">Похвастаться кофейней</div><div class="d">Карточка с твоим залом и чеком: в сторис или друзьям в чат. На ней ссылка на игру.</div><div class="row wrap"><button class="btn">В сторис</button><button class="btn ghost">Отправить в чат</button><button class="btn ghost">Позвать друга</button></div></div>`);
   const sb = shc.querySelectorAll('button'); sb[0].onclick = shareStory; sb[1].onclick = sendCard; sb[2].onclick = invite;
@@ -7097,7 +7184,7 @@ function coinFeel(tapped,value){
  const now=performance.now();if(now-lastCoinTap<85)return;lastCoinTap=now;
  try{if(tg?.HapticFeedback&&tg.isVersionAtLeast?.('6.1'))tg.HapticFeedback.impactOccurred('light');else navigator.vibrate?.(9)}catch{}
  const large=value>=700;
- if(large&&soundOn&&AU)tone(2093,.13,'sine',.032,.13);
+ if(large&&audioReady())tone(2093,.13,'sine',.032,.13);
  if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
  requestAnimationFrame(()=>document.querySelector('#hud2 .h2money')?.animate?.([{transform:'scale(1)'},{transform:large?'scale(1.13)':'scale(1.06)',filter:'brightness(1.24)'},{transform:'scale(1)'}],{duration:270}));
 }
@@ -7327,6 +7414,7 @@ function showModal(){
   const veil = el(`<div class="veil"><div class="modal" role="dialog" aria-modal="true"></div></div>`); const box = veil.firstChild;
   const btn = (label, fn, cls) => { const b = el(`<button class="btn ${cls||''}">${esc(label)}</button>`); b.onclick = fn; return b; };
   const sticky = ['path','bankrupt','franchise','inc','rz','inventory'].includes(m.kind);
+  if(['inc','result','rz','note'].includes(m.kind))box.classList.add('cafe-dialog');
   veil.addEventListener('click', e => { if(e.target===veil && !sticky) closeModal(); });
 
   if(m.kind==='inc'){
@@ -7491,7 +7579,7 @@ function showModal(){
   }
   else if(m.kind==='menu'){
     box.append(el(`<h2>Меню</h2>`), el(`<p style="font-size:13px;color:var(--muted)">«${esc(S.name)}», ${placeName()}, игровой день ${S.day}. Прогресс сохраняется на устройстве${cloudOK()?' и в облаке Telegram':''}.</p>`));
-    const snd = btn(soundOn?'Звук: включён':'Звук: выключен', ()=>{ soundOn = !soundOn; if(soundOn) unlockAudio(); snd.textContent = soundOn?'Звук: включён':'Звук: выключен'; save(); }, 'ghost');
+    const snd = btn(soundOn?'Звук: включён':'Звук: выключен', ()=>{ toggleSound(); snd.textContent = soundOn?'Звук: включён':'Звук: выключен'; }, 'ghost');
     const rs = btn('Начать заново', ()=>{ if(!rs.dataset.sure){ rs.dataset.sure='1'; rs.textContent='Точно? Всё пропадёт, даже достижения'; return; } hardReset(); }, 'ghost');
     box.append(snd, rs, btn('Закрыть', closeModal));
   }
@@ -7645,7 +7733,7 @@ window.addEventListener('pagehide', ()=>{ if(S){ save(); saveCloud(); } });
 /* ---------- запуск ---------- */
 try{ if(tg){ tg.ready(); tg.expand(); tg.setHeaderColor && tg.setHeaderColor('#17120e'); tg.setBackgroundColor && tg.setBackgroundColor('#17120e'); tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } }catch(e){}
 function boot(data){
-  if(data && data.v===3){ try{ const savedAt=Number(data.savedAt)||Date.now(); S = data; migrate(); soundOn = S.sound!==false; S.staff.forEach(s=>{ s.distract = null; }); renderGame(); S.savedAt=savedAt; catchUp(); if(!ageOk()) ageGate(()=>{});if(window.BrewCrewSaves?.active)BrewCrewSaves.restored(S); }catch(e){console.error(e);if(window.BrewCrewSaves?.active){S=null;BrewCrewSaves.failed(e);}else renderBroken(e);} }
+  if(data && data.v===3){ try{ const savedAt=Number(data.savedAt)||Date.now(); S = data; migrate(); soundOn = S.sound!==false; applyVolumes(); S.staff.forEach(s=>{ s.distract = null; }); renderGame(); S.savedAt=savedAt; catchUp(); if(!ageOk()) ageGate(()=>{});if(window.BrewCrewSaves?.active)BrewCrewSaves.restored(S); }catch(e){console.error(e);if(window.BrewCrewSaves?.active){S=null;BrewCrewSaves.failed(e);}else renderBroken(e);} }
   else { S = null; renderStart(); }
 }
 function hardReset(reason){if(window.BrewCrewSaves?.active)BrewCrewSaves.reset(reason);try{ localStorage.removeItem(KEY); }catch(e){} if(cloudOK()){ try{ tg.CloudStorage.setItem('bc3_n','0'); }catch(e){} } S = null; modals = []; sheet = null; const mr = $('#modalRoot'); if(mr) mr.innerHTML=''; const sr = $('#sheetRoot'); if(sr) sr.innerHTML=''; for(const k in RT) delete RT[k]; renderStart(); }
@@ -8044,7 +8132,7 @@ function angryZoom(g, why){
   c.getContext('2d').drawImage(custom?bcAlternativeGuestImage:atlas,x,y,w,hh,0,0,w,hh);
   const ov = el(`<div class="angry" aria-hidden="true"><div class="aface"></div><div class="steam l"></div><div class="steam r"></div><div class="arev"><div class="astars">★<i>★★★★</i></div><div class="atxt"></div><div class="aauth">новый отзыв на картах</div></div></div>`);
   c.className = 'aimg'; ov.querySelector('.aface').appendChild(c); ov.querySelector('.atxt').textContent = '«'+txt+'»';
-  document.body.appendChild(ov); sfx('bad'); try{ if(AU) SND.babble(6, 120, 0.05); }catch(e){}
+  document.body.appendChild(ov); sfx('bad'); sfx('babble',6,120,.05);
   const sc = $('#scene'); if(sc){ sc.classList.remove('shake'); void sc.offsetWidth; sc.classList.add('shake'); }
   setTimeout(()=>ov.classList.add('out'), 2300); setTimeout(()=>ov.remove(), 2900);
   structDirty = true;
@@ -8087,25 +8175,25 @@ function drawBubbles(){
     BUBBLES.length=0; return;
   }
   ctx.save();
-  ctx.font='600 10px "Golos Text",sans-serif';
+  ctx.font='600 9px "Golos Text",sans-serif';
   if(!b.lines){
     b.lines=[]; let cur='';
     for(const word of b.text.split(' ')){
       const next=cur?cur+' '+word:word;
-      if(cur && ctx.measureText(next).width>136){b.lines.push(cur);cur=word;}
+      if(cur && ctx.measureText(next).width>122){b.lines.push(cur);cur=word;}
       else cur=next;
     }
     b.lines.push(cur);
-    b.width=Math.ceil(Math.max(...b.lines.map(l=>ctx.measureText(l).width)))+16;
+    b.width=Math.ceil(Math.max(...b.lines.map(l=>ctx.measureText(l).width)))+12;
   }
-  const w=b.width,h=b.lines.length*12+10,x=clamp(p.x,OX+w/2+3,OX+VW-w/2-3);
+  const w=b.width,h=b.lines.length*10+8,x=clamp(p.x,OX+w/2+3,OX+VW-w/2-3);
   const top=Math.max(3,p.y-(p.h||STAFF_H)-9-h),tip=clamp(p.x,x-w/2+9,x+w/2-9);
   const y=top+h;
   RR(x-w/2,top,w,h,7,'#fff6df');
   ctx.strokeStyle='#4b2d1c';ctx.lineWidth=1.5;ctx.stroke();
   ctx.beginPath();ctx.moveTo(tip-5,y-1);ctx.lineTo(tip,y+5);ctx.lineTo(tip+5,y-1);ctx.fill();ctx.stroke();
   ctx.fillStyle='#372116';ctx.textAlign='center';ctx.textBaseline='middle';
-  b.lines.forEach((line,i)=>ctx.fillText(line,x,top+11+i*12));
+  b.lines.forEach((line,i)=>ctx.fillText(line,x,top+9+i*10));
   ctx.restore();
 }
 /* --- персонажи событий заходят в зал --- */
@@ -8945,7 +9033,11 @@ let MODAL_AT = 0;
 (function(){ const root = document.getElementById('modalRoot'); if(root && window.MutationObserver) new MutationObserver(()=>{ if(root.firstChild) MODAL_AT = performance.now(); }).observe(root, {childList:true}); })();
 ['click','pointerup','touchend'].forEach(ev=>document.addEventListener(ev, e=>{ const root = document.getElementById('modalRoot'); if(!root || !root.contains(e.target)) return; if(performance.now() - MODAL_AT < 450){ e.stopPropagation(); if(ev==='click') e.preventDefault(); } }, true));
 // звук и время после сворачивания (Android/iOS)
-document.addEventListener('visibilitychange', ()=>{ if(!document.hidden){ try{ if(typeof actx !== 'undefined' && actx && actx.state === 'suspended') actx.resume(); }catch(e){} MODAL_AT = performance.now(); } });
+document.addEventListener('visibilitychange', ()=>{ syncAudio(); if(!document.hidden)MODAL_AT=performance.now(); });
+window.addEventListener('pageshow',syncAudio);
+window.addEventListener('focus',syncAudio);
+tg?.onEvent?.('deactivated',()=>{telegramPaused=true;syncAudio();});
+tg?.onEvent?.('activated',()=>{telegramPaused=false;syncAudio();});
 window.addEventListener('pageshow', e=>{ if(e.persisted){ try{ lastT = performance.now(); }catch(err){} } });
 // уведомления не налезают друг на друга: стопкой, не больше трёх, без повторов
 function toast(msg){
@@ -12107,7 +12199,9 @@ toast = function(msg){
 
 /* ---------- запуск: в самом конце, когда всё объявлено ---------- */
 loadConfig();
-document.addEventListener('pointerdown', unlockAudio, {once:true});
+for(const action of ['pointerdown','touchend','keydown','click']){
+  document.addEventListener(action,unlockAudio,{capture:true,passive:true});
+}
 requestAnimationFrame(frame);
 
 </script>
@@ -14405,8 +14499,8 @@ function mNote(freq,t,dur,vol,wave,lp){ var o=actx.createOscillator(), g=actx.cr
 function musicOn(){ return !(S&&S.fx14&&S.fx14.music===0); }
 setInterval(function(){ try{
   if(typeof actx==='undefined'||!actx||!AU||actx.state!=='running'||typeof S==='undefined'||!S) return;
-  if(!MU.g){ MU.g=actx.createGain(); MU.g.gain.value=0; MU.g.connect(AU.master); }
-  var want=(musicOn()&&soundOn&&!document.hidden)?0.5:0; MU.g.gain.setTargetAtTime(want,actx.currentTime,0.4); if(!want){ MU.next=0; return; }
+  if(!MU.g || MU.g.context!==actx){ MU.g=actx.createGain(); MU.g.gain.value=0; MU.g.connect(AU.master); MU.next=0; }
+  var want=(musicOn()&&audioEnabled())?0.5:0; MU.g.gain.setTargetAtTime(want,actx.currentTime,0.4); if(!want){ MU.next=0; return; }
   var m=MUS[themeKey()]||MUS.base, beat=60/m.bpm, nb=m.beats||4, now=actx.currentTime; if(MU.next<now) MU.next=now+0.1;
   while(MU.next<now+0.6){ var st=MU.step, b=st%nb, bar=Math.floor(st/nb), ch=m.ch[bar%m.ch.length], t=MU.next, night=dayK()[0]>0.6;
     if(b===0){ ch.forEach(function(iv){ mNote(mf(m.root+iv),t,beat*nb*0.98,0.035,m.w==='sawtooth'?'triangle':m.w,m.lp); }); mNote(mf(m.root+ch[0]-12),t,beat*1.6,0.07,'sine'); }
@@ -14468,7 +14562,8 @@ function post14(){ var p=document.querySelector('#panel'); if(!p) return;
   if(sheet==='set'&&!p.querySelector('.u14fx')){ var c=el('<div class="card u14fx"><div class="row"><span class="t">Атмосфера</span></div><div class="d">Свет в зале меняется по игровому времени, музыка — по стилю зала</div><div class="u6seg"></div></div>'), sg=c.querySelector('.u6seg');
     [['day','День и ночь'],['music','Музыка зала']].forEach(function(t){ var b=el('<button class="'+(fx14()[t[0]]?'on':'')+'">'+t[1]+(fx14()[t[0]]?' · вкл':' · выкл')+'</button>');
       b.onclick=function(){ fx14()[t[0]]=fx14()[t[0]]?0:1; try{ sfx('tap'); save(); }catch(e){} renderSheet(); }; sg.appendChild(b); });
-    var th=p.querySelector('.u6th'); if(th&&th.nextSibling) p.insertBefore(c,th.nextSibling); else p.insertBefore(c,p.firstChild); }
+    var th=p.querySelector('.u6th'); if(th&&th.nextSibling) p.insertBefore(c,th.nextSibling); else p.insertBefore(c,p.firstChild);
+    var sound=p.querySelector('.cafe-sound'); if(sound)c.after(sound); }
   if(sheet==='hall'){ var ds=p.querySelectorAll('.d'); for(var i=0;i<ds.length;i++){ var d=ds[i]; if(d.childNodes.length===1&&d.textContent.indexOf('undefined дн')>=0) d.textContent=d.textContent.replace(/ ?Рекорд: undefined дн\.?/,''); } }
 }
 (function(){ var _rs14=renderSheet; renderSheet=function(){ var r=_rs14.apply(this,arguments); try{ post14(); }catch(e){} return r; }; })();
@@ -17373,7 +17468,7 @@ var _bt=bubblesTick; bubblesTick=function(dt){ _bt.apply(this,arguments); try{
   if(!S?.w26)return;
   const now=performance.now(),d=Math.min(.1,(now-lastT)/1000);
   lastT=now;
-  const audible=!!AU&&actx?.state==='running'&&soundOn&&prefs.master>0&&prefs.fx>0&&!document.hidden&&!HOOK.quiet;
+  const audible=!!audioReady()&&prefs.fx>0;
   if(living.clock(S,Date.now(),audible,sfx))save();
   if(S.active!=='main')return;
   const r=rt('main'),layout=winterLayout();
@@ -17750,6 +17845,7 @@ MODAL15.shiftIncome=function(box,m,btn){
 MODAL15.mk=function(box,m,btn){
  const {order:o,choice:c,options}=m;
  box.classList.add('brewTicket');
+ box.addEventListener('click',e=>{if(e.target.closest('.btRow button'))sfx('tap');});
  const top=el('<div class="btTop"><b>Заказ · +'+fmt(m.bonus)+' ₽</b><strong></strong></div>');
  const time=top.querySelector('strong'),line=el('<div class="btLine"></div>');
  const title=el('<div class="btOrder">'+esc(o.d+' · '+o.s)+'<small>'+esc([o.milk&&o.milk+' молоко',o.extra,'Сахар ×'+o.sugar,o.spice?'Корица':'Без корицы'].filter(Boolean).join(' · '))+'</small></div>');
@@ -19025,8 +19121,8 @@ Promise.resolve(window.BrewCrewLab?.ready).then(function(){return BrewCrewFreeze
 
 </script>
 <script src="long-table-lab.js?v=2"></script>
-<link rel="stylesheet" href="cafe-ui.css?v=3">
-<script src="cafe-ui.js?v=6"></script>
+<link rel="stylesheet" href="cafe-ui.css?v=4">
+<script src="cafe-ui.js?v=7"></script>
 <script src="panel-scroll.js?v=1"></script>
 <link rel="stylesheet" href="supplier-lab.css?v=3">
 <script src="supplier-rules.js?v=10"></script>

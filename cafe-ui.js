@@ -97,6 +97,7 @@ staffModal=function(box,m,btn){
     return b;
   }
   function finish(reaction){
+    if(reaction)sfx(reaction==='bonus'?'coin':'tap');
     save();structDirty=true;closeModal();
     if(reaction && !modals.length && s.legendId!==5){
       if(sheet) toast(s.name+': '+crewLine(s,reaction));
@@ -196,12 +197,12 @@ staffModal=function(box,m,btn){
         if(index<0)return;
         mess.splice(index,1);
       }
-      meter('chaos',-1);addXp(2);tapFx(t.spot.x,t.spot.y-8);sfx('tap');taskProg('clean',1);
+      meter('chaos',-1);addXp(2);tapFx(t.spot.x,t.spot.y-8);sfx('wipe');taskProg('clean',1);
       return;
     }
     if(t.key){if(!cleanDirty(id,t.key))return;}
     else S.dishes[id]=Math.max(0,S.dishes[id]-4);
-    tapFx(t.x,t.y-8);sfx('tap');addXp(t.table?2:1);
+    tapFx(t.x,t.y-8);sfx('cup');addXp(t.table?2:1);
     if(t.table)taskProg('clean',1);
   }
   window.addEventListener('pointerdown',e=>{
