@@ -157,8 +157,10 @@ export async function onRequestPost({ request, env, waitUntil }) {
       chat_id: chat, text: 'Brew Crew 3 · Запара',
       reply_markup: { inline_keyboard: [[{ text: 'За стойку', web_app: { url: 'https://brewcrew.pages.dev/bc3/' } }]] }
     });
-  } else if (text.startsWith('/bc2')) {
-    await tgApi(env, 'sendMessage', { chat_id: chat, text: 'Brew Crew 2 · Склад 2.1 · закрытый тест', reply_markup: { inline_keyboard: [[{ text: 'Открыть Brew Crew 2', web_app: { url: 'https://brewcrew.pages.dev/bc2/?v=f949f429' } }]] } });
+  } else if (/^\/bc2(?:@\w+)?(?:\s|$)/i.test(text)) {
+    if (!ADMINS.includes(from)) { await tgApi(env, 'sendMessage', {chat_id:chat,text:'BREW CREW 2: закрытый тест, доступ пока только у тестировщиков.'}); }
+    else if (msg.chat.type !== 'private') { await tgApi(env, 'sendMessage', {chat_id:chat,text:'Открой /bc2 в личном чате с ботом.'}); }
+    else { await tgApi(env, 'sendMessage', { chat_id: chat, text: 'BREW CREW 2 · закрытый тест', reply_markup: { inline_keyboard: [[{ text: 'Открыть BREW CREW 2', web_app: { url: 'https://brewcrew.pages.dev/bc2-private/' } }]] } }); }
   } else if (text.startsWith('/stats') && ADMINS.includes(from) && env.DB) {
     const d = Math.max(1, Math.min(60, parseInt(text.split(' ')[1], 10) || 7));
     await tgApi(env, 'sendMessage', { chat_id: chat, text: await statsText(env, d), parse_mode: 'HTML' });
@@ -176,3 +178,4 @@ export async function onRequestPost({ request, env, waitUntil }) {
   }
   return json({ ok: true });
 }
+

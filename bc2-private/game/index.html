@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ru" data-entry="locked"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#161b1b"><title>BREW CREW 2</title><link rel="icon" type="image/png" href="crew/logo.png"><link rel="stylesheet" href="crew/game.css"></head>
+<body>
+<section id="entryGate" role="dialog" aria-modal="true" aria-labelledby="entryTitle">
+ <div class="entry-card">
+  <div class="entry-brand"><img src="crew/logo.png" alt="BREW CREW 2" width="270" height="184"><span class="entry-version">1.2</span></div>
+  <div class="entry-rating" aria-label="Только для совершеннолетних">18+</div>
+  <h1 id="entryTitle">BREW CREW 2</h1>
+  <p>Бизнес-симулятор для взрослой аудитории. В игре есть ненормативная лексика, чёрный юмор, конфликты и сцены употребления табака.</p>
+  <p class="entry-muted">Возможны эмоциональные вспышки и дрожание текста. Их можно отключить в настройках или сразу перед началом игры.</p>
+  <div id="entryChoices">
+   <label class="entry-check"><input id="ageCheck" type="checkbox"> <span>Мне исполнилось 18 лет.</span></label>
+   <label class="entry-check"><input id="rulesCheck" type="checkbox"> <span>Я ознакомился с <a href="legal.html#rules" target="_blank" rel="noopener">правилами игры</a> и принимаю их.</span></label>
+   <label class="entry-check entry-optional"><input id="motionCheck" type="checkbox"> <span>Отключить эмоциональные вспышки</span></label>
+   <button id="entryNew" class="entry-primary" disabled>Начать новую игру</button>
+   <button id="entryResume" class="entry-secondary" disabled hidden>Продолжить сохранение</button>
+   <p id="entryArchive" class="entry-muted" hidden>Текущая игра сохранится в архиве. Новая начнётся с первого дня.</p>
+   <button id="entryDecline" class="entry-decline">Мне нет 18 лет / не согласен</button>
+  </div>
+  <div id="entryDenied" hidden><p>Доступ к игре закрыт. Эта версия предназначена только для совершеннолетних, принявших правила.</p><button id="entryReturn" class="entry-secondary">Вернуться к входу</button></div>
+  <div id="entryError" role="alert"></div>
+  <div class="entry-links"><a href="legal.html#privacy" target="_blank" rel="noopener">Конфиденциальность и хранение</a> <span>·</span> <a href="legal.html#content" target="_blank" rel="noopener">О содержании игры</a></div>
+ </div>
+</section>
+<section id="venueGate" role="dialog" aria-modal="true" aria-labelledby="venueTitle" hidden>
+ <div class="entry-card venue-card">
+  <div class="entry-brand"><img src="crew/logo.png" alt="BREW CREW 2" width="270" height="184"><span class="entry-version">1.2</span></div>
+  <h1 id="venueTitle">Найти помещение</h1>
+  <p class="entry-muted">С чего начнётся твоя история? У каждого места свои условия. Двери пока закрыты.</p>
+  <div id="venueOptions"></div>
+  <div id="venueDetails" class="entry-muted" hidden></div><div id="venueError" role="alert"></div>
+  <button id="venueConfirm" class="entry-primary" disabled>Получить ключи</button>
+  <button id="venueResume" class="entry-secondary" hidden>Вернуться к текущей игре</button>
+ </div>
+</section>
+<noscript><p class="entry-noscript">Для запуска требуется JavaScript и подтверждение возраста.</p></noscript>
+<header><button id="date" data-go="clock"><i data-i="sun"></i><strong id="hour"></strong><small id="day"></small></button>
+<button id="speed" data-go="clock" aria-label="Скорость смены">1×</button>
+<button id="levelHud" data-go="progress" aria-label="Уровень кофейни"></button><span class="space"></span>
+<button id="wallet" data-go="finance"><i data-i="wallet"></i><strong id="cash"></strong></button>
+<button data-go="reviews" id="star"><i data-i="star"></i><strong id="rating"></strong></button>
+<button id="findAction" data-go="directory" aria-label="Все действия — поиск"><i data-i="search"></i></button><button id="settings" data-go="settings" aria-label="Настройки и правила 18+"><i data-i="settings"></i><span class="game-age" aria-hidden="true">18+</span></button></header>
+<main id="stage"><canvas id="scene" aria-label="Зал кофейни"></canvas><div id="spots"></div><div id="speechLayer" aria-label="Разговоры в зале"></div><div id="ticker"></div><div id="taskHud" aria-label="Задачи смены"></div><div id="direct"></div><div id="service"></div><div id="action"></div><div id="toast" role="status"></div></main>
+<nav id="nav"></nav><button id="rage" hidden aria-label="Эмоциональная вспышка"></button><button id="rageSource" hidden></button>
+<div id="shade" hidden><section id="panel" role="dialog" aria-modal="true" aria-labelledby="heading"><div id="ph"></div><div id="panelNotice" role="status" hidden></div><div id="body"></div><div id="panelNav" aria-label="Разделы игры"></div></section></div>
+<audio id="song" src="crew/night.mp3" preload="none" loop></audio>
+<script src="crew/service.js"></script><script src="crew/hands.js"></script><script src="crew/shop-data.js"></script><script src="crew/estate.js"></script><script src="crew/season.js"></script><script src="crew/city.js"></script><script src="crew/supplies.js"></script><script src="crew/operations.js"></script><script src="crew/depth.js"></script><script src="crew/people.js"></script><script src="crew/relief.js"></script><script src="crew/social.js"></script><script src="crew/long-stories.js"></script><script src="crew/rush.js"></script><script src="crew/first-shift.js"></script><script src="crew/engine.js"></script><script src="crew/progress.js"></script><script src="crew/pixels.js"></script><script src="crew/shop-art.js"></script><script src="crew/cast.js"></script><script src="crew/room.js"></script><script src="crew/art.js"></script><script src="crew/dialogue.js"></script><script src="crew/floor-ui.js"></script><script src="crew/estate-ui.js"></script><script src="crew/career.js"></script><script src="crew/city-ui.js"></script><script src="crew/shop-ui.js"></script><script src="crew/season-owner.js"></script><script src="crew/game.js"></script>
+</body></html>
