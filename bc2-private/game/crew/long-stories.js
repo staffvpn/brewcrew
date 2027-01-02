@@ -49,7 +49,7 @@ function longStart(type){
  if(d.need==='skilled')team=team.filter(p=>p.skill>=78).sort((a,b)=>b.skill-a.skill)
  if(d.need==='pair'&&longRoll()<.5)team.reverse();if(type==='affair'&&typeof genderCompatible==='function'){let a=team.find(a=>team.some(b=>a!==b&&genderCompatible(a,b)));team=[a,team.find(b=>b!==a&&genderCompatible(a,b))].filter(Boolean)}
  let a={id:++z.seq,type,start:s.day,phase:0,at:longNow(),next:(s.day+Math.max(3,Math.floor(length*.30)))*86400+28800+Math.floor(longRoll()*22000),end:s.day+length,cause,roll:longRoll(),messages:[],decisions:[],unread:true,actors:['pair','skilled'].includes(d.need)?team.slice(0,d.need==='pair'?2:1).map(p=>p.uid):[],member:d.need==='regular'?s.city.members.map((m,i)=>[m.visits,i]).sort((a,b)=>b[0]-a[0])[0][1]:null}
- a.pulseAt=(s.day+(d.group==='outside'?4:2)+Math.floor(longRoll()*4))*86400+39000;z.active.push(a);z.seen[type]=s.day
+ if(typeof worldStoryTiming==='function')worldStoryTiming(a);a.pulseAt=(s.day+(d.group==='outside'?4:2)+Math.floor(longRoll()*4))*86400+39000;z.active.push(a);z.seen[type]=s.day
  longNote(a,d.signals[0]+(a.actors.length?' В разговоре фигурируют: '+longStaff(a).map(p=>p.name).join(', ')+'.':a.member!=null?' Речь о постояннике: '+knownGuests[a.member].name+'.':''))
  if(type==='rat'&&cause!==2)longNote(a,'При пересчёте: '+longStock()+'.')
  return a
@@ -93,7 +93,7 @@ function longFinish(a,force,explanation){
  z.effects=z.effects.filter(e=>e.id!==a.id)
  if(!explanation){
   longNote(a,d.causes[a.cause],false)
-  if(['festival','branddeal'].includes(type)){longEffect(a,'traffic',good?.16:-.12,24);if(!good)s.debts.push({day:s.day+10,n:d.cost/2,label:'Расчёт по партнёрству'});else s.city.local=clamp(s.city.local+5,-28,25)}
+  if(typeof worldStoryResolve==='function')worldStoryResolve(a,good);if(['festival','branddeal'].includes(type)){longEffect(a,'traffic',good?.16:-.12,24);if(!good)s.debts.push({day:s.day+10,n:d.cost/2,label:'Расчёт по партнёрству'});else s.city.local=clamp(s.city.local+5,-28,25)}
   if(type==='lease'&&!good)longEffect(a,'rent',Math.max(200,Math.round(place().rent*.18)),30)
   if(type==='road'||type==='rival'||type==='viral'||type==='neighbors')longEffect(a,'traffic',good?.08:(type==='road'?-.23:-.15),good?20:22)
   if(type==='olddebt'&&!good){let n=7000+Math.round(longRoll()*10000);s.debts.push({day:s.day+10,n,label:'Сверка старого счёта'});longNote(a,'К оплате через 10 дней · '+money(n),false)}
@@ -127,7 +127,7 @@ function longPulse(a){
  fans:[q?'В зале запомнили '+q.fans+' положительных и '+q.offended+' отрицательных реакций на юмор.':'Реакций пока мало.',s.rate>4.5?'Оценка пока держится. Это не значит, что всем нравится грубость.':'Оценка уже не идеальная, и юмор — не единственная причина.']
  }[a.type]
  // One signal per pulse, alternate to avoid repeating within the chapter.
- let msg=options[(a.pulses||0)%options.length];a.pulses=(a.pulses||0)+1
+ let lines=options||['Ответ пока не поступил. Условия ещё обсуждаются.','Поступит новое сообщение, когда появятся конкретные обстоятельства.'];let msg=lines[(a.pulses||0)%lines.length];a.pulses=(a.pulses||0)+1
  if(!a.messages.slice(0,3).some(m=>m.text===msg))longNote(a,msg)
  a.pulseAt=(s.day+(d.group==='outside'?5:3)+Math.floor(longRoll()*5))*86400+39600
 }
@@ -136,7 +136,7 @@ function longTick(){
  let z=longState(),now=longNow()
  z.effects=z.effects.filter(e=>e.until>s.day)
  for(let a of [...z.active])if(now>=a.next)longAdvance(a);else if(now>=(a.pulseAt??(s.day+1)*86400)&&a.phase<2)longPulse(a)
- for(let group of ['outside','inside'])if(now>=z.next[group]&&!z.active.some(a=>longStories[a.type].group===group)){
+ if(typeof worldStorySchedule==='function')worldStorySchedule(z,now);for(let group of (typeof world24==='function'?['outside','inside','wild']:['outside','inside']))if(now>=z.next[group]&&!z.active.some(a=>longStories[a.type].group===group)){
   let k=longChoose(group);if(k)longStart(k);else z.next[group]=now+86400
  }
 }

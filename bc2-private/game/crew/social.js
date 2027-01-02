@@ -496,19 +496,19 @@ function socialStory(c,say){
  say('Не вмешиваться','',resolve('ignore'),'Ситуация сама закончится, последствия останутся.')
 }
 // UI layer: short live bubbles over the actor; tapping opens the exact exchange.
-let socialBubbleKey=''
+let socialBubbleKey='',socialShowing=null,socialShownUntil=0,socialLastShown=0
 function socialPaint(actors,g){
  if(typeof document==='undefined')return
  let layer=$('speechLayer');if(!layer)return
  let z=s.city.social,e=z?.live?z.log.find(e=>e.id===z.live.id)||z.live:null,now=socialNow(),line=null,v=null
- if(e&&!z.quiet&&!s.night&&!s.city.opening&&!offline&&speed<=6&&now<e.until&&now>=e.at){
-  let n=Math.min(e.lines.length-1,Math.floor((now-e.at)/Math.max(19,(e.until-e.at)/e.lines.length)));line=e.lines[n]
-  v=actors.find(x=>x.key===socialActorKey(line.actor))
+ if(e&&!z.quiet&&!s.night&&!s.city.opening&&!offline){
+  let wall=Date.now();if(!socialShowing||wall>=socialShownUntil){if(socialLastShown!==e.id&&now<e.until+90){socialShowing=e;socialLastShown=e.id;socialShownUntil=wall+11000}else socialShowing=null}if(socialShowing&&wall<socialShownUntil){e=socialShowing;let n=Math.min(e.lines.length-1,Math.floor((11000-(socialShownUntil-wall))/Math.max(5000,11000/e.lines.length)));line=e.lines[n]}
+  v=line&&actors.find(x=>x.key===socialActorKey(line.actor))
   if(v&&(v.x<8||v.x>g.W-8))v=null
  }
  if(!v||!line){if(socialBubbleKey){layer.innerHTML='';socialBubbleKey=''}return}
  let key=[e.id,line.actor.kind,line.actor.id,line.text,e.issue&&!e.result].join('/')
- if(key!==socialBubbleKey){socialBubbleKey=key;layer.innerHTML='<button class="social-bubble '+(e.issue&&!e.result?'social-problem':'')+'" data-go="social:'+e.id+'" aria-label="Подслушать">'+ '<span class="speech-name">'+html(line.actor.name)+(e.issue&&!e.result?' · !':'')+'</span><span class="speech-text">'+html(line.text)+'</span></button>'}
+ if(key!==socialBubbleKey){socialBubbleKey=key;layer.innerHTML='<button class="social-bubble '+(e.issue&&!e.result?'social-problem':'')+'" data-go="social:'+e.id+'" aria-label="Открыть разговор">'+ '<span class="speech-name">'+html(line.actor.name)+(e.issue&&!e.result?' · !':'')+'</span><span class="speech-text">'+html(line.text)+'</span></button>'}
  let b=layer.firstElementChild;if(b){b.style.left=clamp(v.x/g.W*100,23,77)+'%';b.style.top=Math.max(4,(v.y-60)/g.H*100)+'%'}
 }
 function socialActorHistory(ref){return socialState().log.filter(e=>e.lines.some(l=>l.actor.kind===ref.kind&&(l.actor.id===ref.id||ref.kind==='guest'&&(ref.member!=null&&l.actor.member===ref.member||ref.contact&&ref.contact===l.actor.contact))))}
@@ -525,7 +525,7 @@ function socialCulture(){
  let z=socialState(),mood=z.edge>63?'Бунтарская':z.edge>35?'Саркастичная':'Сдержанная',style=z.strict>65?'Жёсткий':z.warm>65?'Свой человек':z.strict<35?'Слишком мягкий':'Управляющий с характером'
  return head('Характер заведения')+line('Атмосфера',mood)+line('Тебя считают',style)+line('Гости оценили юмор',z.fans)+line('Гости не оценили',z.offended)+line('Историй в памяти',z.memories.length)+hint('Резкие шутки нравятся части гостей. Вечером и в творческой кофейне они могут стать причиной вернуться. Другая часть перестанет приходить. Обычная грубость не отменяет хороший кофе.')+
  socialRelations()+head('Как общаться с гостями')+Object.entries(socialPolicyNames).map(([id,name])=>btn((z.policy===id?'Выбрано · ':'')+name,()=>{z.policy=id;update()},id==='rough'?'Грубые подколы, больше поклонников и больше риска':id==='polite'?'Меньше конфликтов в зале; персонал всё равно разговаривает между собой':'Баланс',''+(z.policy===id?'primary':''))).join('')+
- btn('Реплики над героями · '+(z.quiet?'выкл':'вкл'),()=>{z.quiet=!z.quiet;update()},'Без звука и без всплывающих окон.')+btn('Подслушанные разговоры',link('sociallog'))
+ btn('Реплики над героями · '+(z.quiet?'выкл':'вкл'),()=>{z.quiet=!z.quiet;update()},'Без звука и без всплывающих окон.')+btn('Недавние разговоры',link('sociallog'))
 }
 
 // A guest met through a mutual conversation can become a recognizable returning person.

@@ -252,10 +252,10 @@ function actor(v,bar=false){
  }else if(a){
  let problem=s.cases.find(c=>c.actor===n)
  if(problem&&problem.id==='pay'&&!s.start&&s.t-problem.t>60)problem=s.cases.find(c=>c.actor===n&&c.deadline)||problem
- spot('staff:'+n,a.name,x,y-(bar?33:26),31,bar?43:53,problem?.id==='pay'&&s.start?'А зарплата?':problem?'!':'')
+ spot(problem?.kind==='world'?'case:'+problem.id:'staff:'+n,a.name,x,y-(bar?33:26),31,bar?43:53,problem?.id==='pay'&&s.start?'А зарплата?':problem?'!':'')
  }
  if(order&&order.stage!=='exit'&&!order.bulk){
- let c=s.cases.find(c=>c.guest===order.id)
+ let c=s.cases.find(c=>c.guest===order.id||c.worldGuest===order.id)
  spot(c?'case:'+c.id:'visitor:'+order.id,'Гость · '+takeaway(order),x,y-26,29,53,c?'!':order.noCheck?'Чек':order.member!=null&&order.stage==='queue'?knownGuests[order.member].name:'')
  if(['queue','pay','paid','brew'].includes(order.stage)){
  let t=clamp(1-(s.t-order.born)/order.patience)

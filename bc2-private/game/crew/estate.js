@@ -3,7 +3,13 @@ const propertyProfiles=[
  {area:54,traffic:1.04,office:.88,door:'right',plan:'Широкий зал · центральная стойка',audience:'Офисы, редакции, соседи',price:'Средняя аренда',seats:[[66,.73],[169,.33]],finish:[17,15,12,10]},
  {area:39,traffic:1.18,office:.52,door:'left',plan:'Узкий проходной зал · вход слева',audience:'Пешеходы, жители района',price:'Плотный трафик / тесный зал',seats:[[55,.23],[153,.86]],finish:[76,69,72,61]},
  {area:68,traffic:.88,office:.74,door:'right',plan:'Высокий цех · широкий зал и колонна',audience:'Офисы, творческие студии',price:'Больше места / выше расходы',seats:[[60,.27],[164,.82]],finish:[45,45,0,45]},
- {area:31,traffic:.72,office:.13,door:'left',plan:'Камерный зал · вход из двора',audience:'Соседи, постоянные гости',price:'Тихий двор / небольшая аренда',seats:[[55,.83],[159,.83]],finish:[38,35,0,30]}
+ {area:31,traffic:.72,office:.13,door:'left',plan:'Камерный зал · вход из двора',audience:'Соседи, постоянные гости',price:'Тихий двор / небольшая аренда',seats:[[55,.83],[159,.83]],finish:[38,35,0,30]},
+ {area:26,traffic:1.25,office:.42,door:'left',plan:'Узкий фасад · высокая проходная зона',audience:'Метро, пересадки и поток навынос',seats:[[54,.80],[195,.78]],finish:[32,44,0,35]},
+ {area:61,traffic:1.18,office:.98,door:'right',plan:'Офисный зал · длинный стол у окна',audience:'Офисные переговоры и ланчи',seats:[[45,.56],[190,.83]],finish:[33,42,37,24]},
+ {area:91,traffic:.80,office:.35,door:'left',plan:'Просторный зал · два отдельных угла',audience:'Мастерские и творческие команды',seats:[[45,.23],[190,.84]],finish:[65,70,0,60]},
+ {area:72,traffic:1.02,office:.22,door:'right',plan:'Просторная посадка · панорамные окна',audience:'Жители премиального ЖК',seats:[[65,.85],[185,.30]],finish:[12,18,24,15]},
+ {area:43,traffic:1.05,office:.08,door:'right',plan:'Светлый угловой зал · вход с прогулочной зоны',audience:'Семьи, прогулки, летние гости',seats:[[42,.82],[165,.59]],finish:[42,38,0,34]},
+ {area:46,traffic:1.13,office:.19,door:'left',plan:'Столы вдоль стен · свободный центр',audience:'Студенты, ноутбуки, экономные гости',seats:[[43,.39],[184,.87]],finish:[49,59,46,45]}
 ]
 const coffeeModels=[
  {id:'ferro',name:'Ferro Uno',groups:1,price:42000,pace:1.08,wear:1.35,body:'#9faaa3',trim:'#785441',rare:'Базовая',desc:'Подержанная, одна группа · высокий износ'},
@@ -35,10 +41,10 @@ const styleNames={base:'Домашняя',loft:'Индустриальный л�
 const styleAudience={base:'Соседи и гости с детьми',loft:'Креативная аудитория и кофейные энтузиасты',scandi:'Коворкеры и посиделки',soviet:'Соседи и экономные гости',neon:'Творческая вечерняя аудитория',minimal:'Дизайнеры и гости, ценящие эстетику'}
 function hashUnit(seed,n){let v=(seed^Math.imul(n+1,0x9e3779b1))>>>0;v=Math.imul(v^(v>>>16),0x21f0aaad);v=Math.imul(v^(v>>>15),0x735a2d97);return ((v^(v>>>15))>>>0)/4294967296}
 function propertyOffer(i,seed){
- let prof=propertyProfiles[i],area=prof.area+Math.floor(hashUnit(seed,1)*7)-3,footfall=.90+hashUnit(seed,3)*.20
- return {area,footfall,office:hashUnit(seed,2)<prof.office,rent:Math.round(locationsBC[i].rent*(area/prof.area)*(.94+footfall*.06)/50)*50}
+ let prof=propertyProfiles[i],area=Math.max(22,Math.round(prof.area*(.86+hashUnit(seed,1)*.28))),footfall=.78+hashUnit(seed,3)*.44
+ return {area,footfall,hidden:locationsBC[i].kind==='buy'&&hashUnit(seed,4)<.62?['Старый сифон','Проводка под стойкой','Износ водопровода'][Math.floor(hashUnit(seed,6)*3)]:hashUnit(seed,5)<.09?'Старый сифон':null,office:hashUnit(seed,2)<prof.office,rent:Math.round(locationsBC[i].rent*(area/prof.area)*(.94+footfall*.06)/50)*50}
 }
-function furnitureCapacity(){return [14,12,16,10][s.city.site]+(s.city.patio?1:0)}
+function furnitureCapacity(){return ([14,12,16,10,9,16,20,18,12,14][s.city.site]||12)+(s.city.patio?1:0)}
 function profile(){return propertyProfiles[s.city.site]||propertyProfiles[0]}
 function estate(){return s.city.property}
 function machineSpec(){return coffeeModels[estate()?.machine??(s.gear?.includes(0)?2:1)]||coffeeModels[1]}
@@ -61,11 +67,11 @@ function estateInit(reset=false,seed=s.seed){
   return p
  }
  let oldSeats=s.tables?.length||2,site=u.site,wasEmpty=!!u.opening&&!u.fitted
- p=u.property={schema:1,workplan:0,seed:seed>>>0,site,...propertyOffer(site,seed),conditions:{},finish:{wall:s.style||'base',floor:s.style||'base',bar:s.style||'base',light:s.style||'base'},machine:s.gear?.includes(0)?2:site===1?0:1,items:[],storage:[],seq:0,rev:1,repairs:[],deliveries:[],purchases:{},lease:null,hidden:site===1&&hashUnit(seed,4)<.62?'Проводка под стойкой':hashUnit(seed,5)<.09?'Старый сифон':null,inspected:false}
+ p=u.property={schema:1,workplan:0,seed:seed>>>0,site,...propertyOffer(site,seed),conditions:{},finish:{wall:s.style||'base',floor:s.style||'base',bar:s.style||'base',light:s.style||'base'},machine:s.gear?.includes(0)?2:locationsBC[site].kind==='buy'?(site===7?2:0):1,items:[],storage:[],seq:0,rev:1,repairs:[],deliveries:[],purchases:{},lease:null,hidden:propertyOffer(site,seed).hidden,inspected:false}
  if(!reset)p.rent=locationsBC[site].rent
  let base=reset?prof.finish:[Math.max(3,u.decay||0),Math.max(3,u.decay||0),Math.max(3,u.decay||0),Math.max(3,u.decay||0)]
  for(let [i,k] of Object.keys(surfaces).entries())p.conditions[k]=base[i]
- for(let i=0;i<Math.max(2,oldSeats);i++){let [x,y]=prof.seats[i%2];if(i>1){x=207;y=.95}p.items.push(makeItem('basic',x,y,site===1?65+i*8:site===0?17:0,site===1?6000:8500,i===2&&!!u.patio))}
+ for(let i=0;i<Math.max(2,oldSeats);i++){let [x,y]=prof.seats[i%2];if(i>1){x=207;y=.95}p.items.push(makeItem('basic',x,y,locationsBC[site].kind==='buy'?Math.min(96,prof.finish[0]+i*5):site===0?17:0,site===1?6000:8500,i===2&&!!u.patio))}
  if(wasEmpty)p.items=[]; // empty at handover; fit-out creates furniture
  return p
 }
@@ -78,7 +84,7 @@ function repairSurface(k,restore,closed=false,finish=null,self=false){
  if(self&&s.me?.work)return false;let price=Math.round(repairPrice(k,restore)*(self?.44:1)/100)*100;if(!spend(price,(restore?'Восстановление ':'Замена ')+surfaces[k]))return false
  let job={key:k,to:restore?Math.max(self?18:8,Math.round(p.conditions[k]*(self?.35:.22))):0,finish,day:s.day,end:s.t+(self?2700:restore?1800:3600)}
  if(s.city.opening||s.night){p.conditions[k]=job.to;if(finish)p.finish[k]=finish;syncEstate();record(surfaces[k]+' · работы закончены до открытия')}
- else{job.end=Math.min(82800,job.end);p.repairs.push(job);if(self&&s.me){s.help=0;s.me.work={type:'repair',start:s.t,end:job.end,target:0,id:0}}if(closed)s.floor.doors=Math.max(s.floor.doors,job.end);syncEstate();record(surfaces[k]+' · ремонт до '+time(job.end))}
+ else{job.end=Math.min(dayEnd(),job.end);p.repairs.push(job);if(self&&s.me){s.help=0;s.me.work={type:'repair',start:s.t,end:job.end,target:0,id:0}}if(closed)s.floor.doors=Math.max(s.floor.doors,job.end);syncEstate();record(surfaces[k]+' · ремонт до '+time(job.end))}
  return true
 }
 function estateTick(force=false){
@@ -219,8 +225,14 @@ function careerMemo(text){let c=careerState();c.memory.unshift({day:s.day,text})
 const districtStories=[
  {who:'Владелец · Вера',msg:'У нас в отчёте прибыль, а на счёте пусто. До конца недели мне нужен нормальный разговор о расходах.'},
  {who:'Арендодатель · Борис',msg:'Знаю, проводка старая. Вы же помещение видели. Завтра электрик будет в здании, могу дать его номер.'},
- {who:'Архитектор соседнего цеха',msg:'Мы хотим проводить встречи у вас. Только без ноутбуков на четырёх столах. Если договоримся, будем приходить.'},
- {who:'Совет дома',msg:'Ваши гости курят у подъезда. Говорят, вы всегда открыты к диалогу. Проверяем.'}
+ {who:'Представитель нового ЖК',msg:'Мы хотим проводить встречи у вас. Только без ноутбуков на четырёх столах. Если договоримся, будем приходить.'},
+ {who:'Совет дома',msg:'Ваши гости курят у подъезда. Говорят, вы всегда открыты к диалогу. Проверяем.'},
+ {who:'Управляющий павильонами',msg:'У метро собираются перекрыть один выход. Я пока не знаю на сколько. Может, договоримся о вывеске на втором?'},
+ {who:'Служба бизнес-центра',msg:'По старому договору сотрудникам здания обещали скидку. В вашей кассе она не заведена. Люди уже спрашивают.'},
+ {who:'Собственник здания',msg:'Раньше здесь работал склад. В документах остался вопрос по мощности электросети. Надо посмотреть договор.'},
+ {who:'Совет премиального ЖК',msg:'У нас тихие часы и особые правила разгрузки. Прошлая кофейня обещала соблюдать, но переписки у меня не сохранилось.'},
+ {who:'Администрация парка',msg:'Летнюю схему прохода хотят изменить. Хороший поток возможен, но вход и лавочки ещё не согласовали.'},
+ {who:'Представитель студсовета',msg:'Прошлые хозяева обещали студенческий абонемент. Есть люди, которые уже за него заплатили. Что будем делать?'}
 ]
 function careerIssue(stage){
  const c=careerState();if(c.seen[stage]||has('district:'+stage))return false

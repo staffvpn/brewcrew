@@ -290,7 +290,7 @@ function payrollPanel(){
 
 function topBar(){
  if(typeof progressHud==='function')progressHud()
- $('hour').textContent=s.night?'23:00':time(s.t);$('day').textContent=date();$('cash').textContent=M(s.cash);$('rating').textContent=s.rate.toFixed(1).replace('.',',');$('speed').textContent=pause?'Ⅱ':speed+'×'
+ $('hour').textContent=s.night?time(dayEnd()):time(s.t);$('day').textContent=date();$('cash').textContent=M(s.cash);$('rating').textContent=s.rate.toFixed(1).replace('.',',');$('speed').textContent=pause?'Ⅱ':speed+'×'
  const n=s.cases.length+Number(!!s.city.unread)+longUnread(),pending=s.city.slips.filter(x=>!x.resolved).length
  updateStrip();paintQuick();refreshNavStatuses();if(typeof rushHud==='function')rushHud()
  let mark=[s.day,s.start,s.night,n,s.t>72000,s.city.opening,s.city.failed,s.city.fitted,pending,!!s.candidate,has('offer')].join(',')
@@ -321,11 +321,11 @@ function done(t){record(t);closePanel();notify(t)}
 function link(to){return ()=>route(to)}
 function clockPanel(){
  if(s.city.opening||s.city.failed)return btn('К помещению',link(s.city.failed?'career':'opening'))
- return head('День '+s.day+' · '+place().city+' · '+['Солнечно','Дождь','Ясно'][s.weather])+line('Часы работы','06:00 – 23:00')+hint('Смена идёт даже во вкладках. На 1× минута в игре длится 10 секунд. При выходе время идёт на четверти обычной скорости до двух суток. Пауза останавливает и офлайн-расчёт.')+
+ return head('День '+s.day+' · '+place().city+' · '+['Солнечно','Дождь','Ясно'][s.weather])+line('Часы работы',typeof world24==='function'?'Круглосуточно · отчёт в 06:00':'06:00 – 23:00')+hint('Смена идёт даже во вкладках. На 1× минута в игре длится 10 секунд. При выходе время идёт на четверти обычной скорости до двух суток. Пауза останавливает и офлайн-расчёт.')+
  '<div class="flex">'+[1,6,30,120].map(v=>btn(v+'×',()=>{pause=false;speed=v;closePanel()},'',v===speed&&!pause?'primary':'')).join('')+'</div>'+
  btn(pause?'Продолжить':'Поставить на паузу',()=>{pause=!pause;closePanel()})+
  btn('Пропустить 1 час',()=>{run(3600);closePanel()},'Сотрудники будут действовать самостоятельно.')+
- btn('До закрытия',link('skip'),'Смену доиграет команда. Сперва проверь склад.')
+ btn('До утреннего отчёта',link('skip'),'Смену доиграет команда. Сперва проверь склад.')
 }
 function orderCost(){return cart.reduce((v,n,i)=>v+n*packCost(i),0)}
 const packCost=shopCost
@@ -337,11 +337,11 @@ function buy(){
 }
 function teamPanel(){
 
- return head('Сотрудники · '+s.staff.length)+(s.staff.length?'':hint('Пока никого нет. Найди первого сотрудника.')+btn('Собеседования и найм',link('jobs'),'','primary'))+((typeof reliefPresent==='function'?!reliefPresent().length:!s.staff.some(a=>a.job==='Бариста'&&!a.away&&depthShiftAllowed(a)))&&!s.night?btn(s.help>=82795?'Сойти с подмены':'Самому за бар до закрытия',()=>{s.help=s.help>=82795?0:82800;closePanel()},'Чтобы выйти из-за стойки, нажми на пол в зале.','primary'):'')+(typeof reliefPanel==='function'?btn('Срочная подмена',link('relief'),'Вызвать коллег и знакомых.'): '')+s.staff.map((a,i)=>item(a.name+' · '+(a.lead?(a.job==='Повар'?'Шеф-повар':'Старший бариста'):a.job),actName(a)+' · '+(a.relief?'Подмена до закрытия · оплачено':M(a.pay)+' за смену'),link('staff:'+i),a.look)).join('')+btn(s.help>s.t?'Вернуться к управлению':'Подменить на кассе',()=>{s.help=s.help>s.t?0:s.t+900;closePanel()},'На 15 игровых минут. Если касса свободна, поможешь на выдаче.')+btn('Уборка и мойка',link('sink'))
+ return head('Сотрудники · '+s.staff.length)+(s.staff.length?'':hint('Пока никого нет. Найди первого сотрудника.')+btn('Собеседования и найм',link('jobs'),'','primary'))+((typeof reliefPresent==='function'?!reliefPresent().length:!s.staff.some(a=>a.job==='Бариста'&&!a.away&&depthShiftAllowed(a)))&&!s.night?btn(s.help>=(dayEnd()-5)?'Сойти с подмены':'Самому за бар до закрытия',()=>{s.help=s.help>=(dayEnd()-5)?0:dayEnd();closePanel()},'Чтобы выйти из-за стойки, нажми на пол в зале.','primary'):'')+(typeof reliefPanel==='function'?btn('Срочная подмена',link('relief'),'Вызвать коллег и знакомых.'): '')+s.staff.map((a,i)=>item(a.name+' · '+(a.lead?(a.job==='Повар'?'Шеф-повар':'Старший бариста'):a.job),actName(a)+' · '+(a.relief?'Подмена до закрытия · оплачено':M(a.pay)+' за смену'),link('staff:'+i),a.look)).join('')+btn(s.help>s.t?'Вернуться к управлению':'Подменить на кассе',()=>{s.help=s.help>s.t?0:s.t+900;closePanel()},'На 15 игровых минут. Если касса свободна, поможешь на выдаче.')+btn('Уборка и мойка',link('sink'))
 }
 function staffPanel(a,i){
  let issue=s.cases.find(c=>c.actor===i)
- return intro(a.look,a.name,a.job+' · '+actName(a))+(typeof socialVoice==='function'?line('Характер',socialVoice(a))+btn('Подслушать разговоры',()=>route('listen',socialRef(a,'staff'))):'')+
+ return intro(a.look,a.name,a.job+' · '+actName(a))+(typeof socialVoice==='function'?line('Характер',socialVoice(a))+btn('Недавние разговоры',()=>route('listen',socialRef(a,'staff'))):'')+
  (a.job==='Бариста'?line('Приоритет',roleName(a))+'<div class="flex">'+[['pay','Касса'],['brew','Кофе'],['','Оба']].map(([job,t])=>btn(t,()=>setRole(a,job))).join('')+'</div>':'')+
  (issue?btn(issue.msg,link('case:'+issue.id),'Открыть разговор','primary'):'')+hint(a.bio+' · '+(a.trait||'Присматривается'))+line('Ставка',a.relief?'Подмена оплачена заранее':M(a.pay))+line('Отношение',a.trust>75?'На твоей стороне':a.trust>38?'Рабочее':'Недоверие')+line('Уровень сотрудника',typeof progressStaffLevel==='function'?progressStaffLevel(a)+'/10':'—')+line('Задач выполнено',a.completed||0)+line('Усталость',a.stress>65?'На пределе':a.stress>35?'Усталость':'В норме')+
  btn('Поговорить и договориться',link('coach:'+i),a.job==='Бариста'?'Дисциплина и чемпионат бариста':'Разговор и ответственность')+
@@ -369,7 +369,7 @@ function upgradesPanel(){
  btn('Обслуживание машины',link('machine'),'Износ '+Math.min(100,Math.floor(s.wear))+'%')+btn('Купить мебель',link('furnmarket'))+btn('Редкие находки',link('rarities'))
 }
 function advertisingPanel(){
- return (s.ad>s.t?line('Активная реклама до',time(Math.min(82800,s.ad))):hint('Реклама сейчас не запущена.'))+[['Листовки у метро',1600,5400],['Обзор у блогера',5200,14400]].map(([n,p,t],i)=>btn(n+' · '+M(p),()=>{if(typeof progressAllowed==='function'&&!progressAllowed(i?8:4,true))return;if(s.night)return notify('Дождись открытия');if(s.ad>s.t)return notify('Реклама уже идёт');if(spend(p,n)){s.ad=s.t+t;done('Реклама запущена до '+time(Math.min(82800,s.ad))) }},'Спрос +80% на '+t/60+' минут, до закрытия.'+(typeof progressLabel==='function'?progressLabel(i?8:4):''))).join('')+btn('Отзывы гостей',link('reviews'))
+ return (s.ad>s.t?line('Активная реклама до',time(Math.min(dayEnd(),s.ad))):hint('Реклама сейчас не запущена.'))+[['Листовки у метро',1600,5400],['Обзор у блогера',5200,14400]].map(([n,p,t],i)=>btn(n+' · '+M(p),()=>{if(typeof progressAllowed==='function'&&!progressAllowed(i?8:4,true))return;if(s.night)return notify('Дождись открытия');if(s.ad>s.t)return notify('Реклама уже идёт');if(spend(p,n)){s.ad=s.t+t;done('Реклама запущена до '+time(Math.min(dayEnd(),s.ad))) }},'Спрос +80% на '+t/60+' минут, до закрытия.'+(typeof progressLabel==='function'?progressLabel(i?8:4):''))).join('')+btn('Отзывы гостей',link('reviews'))
 }
 function render(){
  let [k,...rest]=active.split(':'),v=rest.join(':'),i=Number(v),a=s.staff[i],title='',h=''
@@ -396,6 +396,7 @@ function render(){
  let c=s.cases.find(x=>x.id===v)
  if(!c){title='Уже решено';h=hint('Ситуация изменилась за время разговора.')+btn('В зал',closePanel);break}
  if(c.kind==='relief'&&typeof reliefPanel==='function'){title=c.who;h=v==='relief-favor'?hint(c.msg)+btn('Отправить свободного бариста на 90 мин',()=>{if(reliefFavor('help'))done('Договорились.');else notify('Нет свободного бариста.')})+btn('Помочь деньгами · 2 000 ₽',()=>{if(reliefFavor('money'))done('Договорились.')})+btn('Отказать',()=>{reliefFavor('no');done('Соседи запомнили отказ.') }):reliefPanel();break}
+ if(c.kind==='world'&&typeof worldCasePanel==='function'){title='Проблема на смене';h=worldCasePanel(c);break}
  if(c.kind==='rush'&&typeof rushCasePanel==='function'){title='Проблема на смене';h=rushCasePanel(c);break}
  if(v==='party'){title='Офисный заказ';h=offerPanel();break}
  if(v==='hire'){title='Собеседование';h=s.candidate?hirePanel(s.candidate):hint('Вакансия закрыта.');break}
@@ -405,11 +406,12 @@ function render(){
  '<blockquote>'+d.body.replaceAll('\n','<br>')+'</blockquote>'+d.list.map(x=>btn(x.name,x.go,x.sub)).join('')
  break}
  case 'result':title='После разговора';h=intro(payload.look,payload.who,'Записано в журнал смены')+'<blockquote>'+payload.msg.replaceAll('\n','<br>')+'</blockquote>'+btn('В зал',closePanel,'','primary')+(s.cases.length?btn('Другие вопросы · '+s.cases.length,()=>{historyStack=[];route('phone',null,true)}):'');break
+ case 'namecafe':title='Название кофейни';h=worldNamePanel();break
  case 'longlog':title='Переписка';h=longPanel();break
  case 'long':title='Переписка';h=longThread(i);break
- case 'social':title='Подслушано';h=socialTranscript(socialEvent(i));break
+ case 'social':title='Разговор';h=socialTranscript(socialEvent(i));break
  case 'sociallog':title='Жизнь зала';h=socialLogPanel();break
- case 'listen':title='Подслушать';h=socialLogPanel(payload);break
+ case 'listen':title='Разговоры';h=socialLogPanel(payload);break
  case 'culture':title='Атмосфера';h=socialCulture();break
  case 'phone':title='Телефон';h=menuOverview('phone');break
  case 'directory':title='Все действия';h=directoryPanel();break
@@ -431,7 +433,7 @@ function render(){
 
  case 'business':title='Бизнес';h=menuOverview('finance');break
  case 'clock':title='Время смены';h=s.night?btn('Итоги дня',link('end')):clockPanel();break
- case 'skip':title='Оставить смену команде?';h=hint('До 23:00 пройдёт '+Math.ceil((82800-s.t)/60)+' игровых минут. Невыполненные заказы придётся вернуть. Аренда за день · '+M(place().rent)+'.')+btn('До 23:00',()=>{run(82800-s.t+10);historyStack=[];route('end',null,true)},'','primary')+btn('Остаться в зале',closePanel);break
+ case 'skip':title='Оставить смену команде?';h=hint('До следующего отчёта пройдёт '+Math.ceil((dayEnd()-s.t)/60)+' игровых минут. Невыполненные заказы придётся вернуть. Аренда за день · '+M(place().rent)+'.')+btn('До следующего отчёта',()=>{run(dayEnd()-s.t+10,true);historyStack=[];route('checks',null,true)},'','primary')+btn('Остаться в зале',closePanel);break
  case 'end':title='Закрытие смены';h=report(s.reports[0])+hint('Зарплата начисляется ежедневно, выплата каждые 15 дней. Проверь склад до открытия.')+btn('Заказать на завтра',link('stock'))+btn('Открыть в 06:00',()=>{morning();speed=1;pause=false;closePanel();notify('День '+s.day+' · доброе утро')},'','primary');break
  case 'team':title='Команда';h=menuOverview('team');break
  case 'staff':if(!a)return closePanel();title='Сотрудник';h=staffPanel(a,i);break
@@ -516,7 +518,8 @@ document.addEventListener('click',e=>{
 document.addEventListener('input',e=>{if(active==='directory'&&e.target.id==='actionSearch'){payload.query=e.target.value;$('directoryResults').innerHTML=directoryResults(payload.query)}})
 document.addEventListener('keydown',e=>{if(!s||document.documentElement?.dataset?.entry==='locked')return;if(e.key==='Escape')back();if(e.code==='Space'&&!active){e.preventDefault();engage();pause=!pause;topBar();save()}})
 function loop(){
- let now=performance.now();if(!document.hidden&&!pause&&!s.start&&!s.night&&!s.city.opening&&!s.city.failed&&active!=='placement'){clock+=Math.min(2,(now-prev)/1000)*6*speed;let stepCount=Math.floor(clock/5);if(stepCount){let old=s.night;run(stepCount*5);clock-=stepCount*5
+ let now=performance.now();if(!document.hidden&&!pause&&!s.start&&(!s.night||typeof world24==='function'&&world24())&&!s.city.opening&&!s.city.failed&&active!=='placement'){clock+=Math.min(2,(now-prev)/1000)*6*speed;let stepCount=Math.floor(clock/5);if(stepCount){let old=s.night;run(stepCount*5);clock-=stepCount*5
+ if(s.city.world?.slow){s.city.world.slow=false;if(speed>1){speed=1;clock=0;notify('Новая задача · скорость 1×')}}
  if(s.city.firstShift?.slow){s.city.firstShift.slow=false;if(speed>1){speed=1;clock=0;notify('Критическая ситуация · скорость 1×')}}
  if(speed>=30&&has('party')&&s.visit&&!s.visit.slowed){speed=1;s.visit.slowed=true}
  if(!old&&s.night){speed=1;closePanel();save()}
@@ -540,7 +543,7 @@ function archiveEntrySave(){
   let shelf=JSON.parse(localStorage.getItem(galleryKey)||'[]')
   if(!Array.isArray(shelf))throw Error('Архив повреждён')
   if(shelf.length>=12)throw Error('Архив заполнен. Продолжи сохранение и освободи место в архиве.')
-  shelf.unshift({id:Date.now(),label:locationsBC[old.city?.site]?.name||'Типография',save:old})
+  shelf.unshift({id:Date.now(),label:locationsBC[old.city?.site]?.name||'Кофейня',save:old})
   localStorage.setItem(galleryKey,JSON.stringify(shelf))
   return true
  }catch(e){for(let el of [$('entryError'),$('venueError')])if(el)el.textContent=e.message||'Не удалось сохранить прежнюю игру. Продолжи сохранение.';return false}
@@ -549,11 +552,11 @@ function clearNewLink(){try{let u=new URL(location.href);u.searchParams.delete('
 function showVenueChoice(quiet=false){
  $('entryGate').hidden=true;$('venueGate').hidden=false
  for(let el of document.querySelectorAll('header,main,nav'))el.inert=true
- let selected=-1,options=$('venueOptions'),confirm=$('venueConfirm'),resume=$('venueResume'),details=$('venueDetails'),seeds=locationsBC.map((p,i)=>(Date.now()+i*73121)>>>0),offers=seeds.map((n,i)=>propertyOffer(i,n))
- const labels=['Работа управляющим · готовая','Готовая точка · под ремонт','Пустое · кредит','Пустое · свои средства']
- options.innerHTML=locationsBC.map((p,i)=>'<button type="button" class="venue-option" data-venue="'+i+'" aria-pressed="false">'+venueSketch(i)+'<strong>'+p.name+' · '+p.city+'</strong><small>'+labels[i]+' · '+M(offers[i].rent)+'/день</small><span>'+offers[i].area+' м² · '+propertyProfiles[i].plan+'</span><span>'+p.desc+'</span></button>').join('')
+ let selected=-1,options=$('venueOptions'),confirm=$('venueConfirm'),resume=$('venueResume'),details=$('venueDetails'),seeds=locationsBC.map((p,i)=>worldMarketSeed(i)),offers=seeds.map((n,i)=>propertyOffer(i,n))
+ options.innerHTML=locationsBC.map((p,i)=>'<button type="button" class="venue-option" data-venue="'+i+'" aria-pressed="false">'+venueSketch(i)+'<strong>'+p.name+' · '+p.city+'</strong><small>'+({manager:'Управление',buy:'Готовая точка',empty:'Пустое помещение'})[p.kind]+' · '+M(offers[i].rent)+'/день</small><span>'+offers[i].area+' м² · '+propertyProfiles[i].plan+'</span><span>'+p.desc+'</span></button>').join('')
  confirm.disabled=true;resume.hidden=oldEntrySave()?.v!==2
- options.onclick=e=>{let b=e.target.closest('[data-venue]');if(!b)return;selected=Number(b.dataset.venue);for(let n of options.querySelectorAll('[data-venue]'))n.setAttribute('aria-pressed',String(n===b));confirm.disabled=false;let offer=offers[selected],p=propertyProfiles[selected];details.hidden=false;details.innerHTML='<b>Осмотр объявления</b><p>'+p.plan+' · '+offer.area+' м². '+(offer.office?'Рядом офисы.':'Офисов по соседству нет.')+' '+p.audience+'.</p><p>'+ (selected===1?'Сильный видимый износ: стены 76%, пол 69%, мебель до 73%. Могут быть скрытые дефекты.':selected>=2?'Пустое помещение. Нужно установить рабочее оборудование и привести зал в порядок.':'Действующая кофейня. Осмотри состояние коммуникаций после получения ключей.')+'</p>'}
+ function describe(){let offer=offers[selected],p=propertyProfiles[selected],d=locationsBC[selected],x=worldOfferChoice;details.hidden=false;details.innerHTML='<b>Осмотр объявления</b><p>'+p.plan+' · '+offer.area+' м². '+(offer.office?'Рядом офисы.':'Офисов по соседству нет.')+' '+p.audience+'.</p><p>'+ (d.kind==='buy'?'Износ помещения: '+p.finish[0]+'%. Состав оборудования, остатки и договор требуют проверки.':d.kind==='empty'?'Пустое помещение. Оборудование и ремонт за твой счёт.':'Готовая точка со штатом. Не все обязательства известны.')+'</p><p>Аренда: '+M(x.rent??offer.rent)+' / день</p><button class="entry-secondary" id="offerInspect">'+(x.inspected?'Осмотр завершён':'Осмотреть коммуникации и документы')+'</button><button class="entry-secondary" id="offerBargain">'+(x.bargained?'Переговоры завершены':'Обсудить арендную ставку')+'</button><p>'+html(x.info||'')+'</p><label>Название кофейни <input class="world-name" id="venueName" maxlength="24" placeholder="BREW CREW" value="'+html(x.name||'').replaceAll('"','&quot;')+'"></label>'; $('venueName').oninput=e=>x.name=e.target.value;$('offerInspect').onclick=()=>{x.inspected=true;x.info=offer.hidden?'Осмотр выявил: '+offer.hidden+'.':'Серьёзных дефектов при осмотре не заметили.';describe()};$('offerBargain').onclick=()=>{if(x.bargained)return;x.bargained=true;let success=hashUnit(seeds[selected],77)<.46;x.rent=success?Math.round(offer.rent*.92/50)*50:offer.rent;x.info=success?'Удалось договориться о скидке 8%.':'Собственник отказывается от скидки.';describe()}}
+ options.onclick=e=>{let b=e.target.closest('[data-venue]');if(!b)return;selected=Number(b.dataset.venue);worldOfferChoice={site:selected,seed:seeds[selected]};for(let n of options.querySelectorAll('[data-venue]'))n.setAttribute('aria-pressed',String(n===b));confirm.disabled=false;describe()}
  confirm.onclick=()=>{if(selected<0||gameInitialized)return;if(!archiveEntrySave())return;bootGame('new',quiet,selected,seeds[selected])}
  resume.onclick=()=>{if(oldEntrySave()?.v===2){clearNewLink();bootGame('resume',quiet)}}
 }
@@ -562,7 +565,7 @@ function bootGame(mode='resume',quiet=false,venue=null,seed=Date.now()>>>0){
  if(document.documentElement?.dataset?.entry==='locked'&&((mode==='new'&&venue===null)||(mode==='resume'&&oldEntrySave()?.v!==2)))return showVenueChoice(quiet)
  gameInitialized=true
  if(mode==='new'){
-  prepareCafe(venue??0,seed);pause=false;speed=1;clock=0;poses={};cart=baseCart()
+  prepareCafe(venue??0,seed);if(typeof worldApplyOffer==='function')worldApplyOffer(venue??0,seed);pause=false;speed=1;clock=0;poses={};cart=baseCart()
  }else ownerCreditEligible=load()
  if(mode==='new'){ownerCreditEligible=false;clearOwnerCreditLink()}
  if(quiet)s.city.depth.settings.rage=false

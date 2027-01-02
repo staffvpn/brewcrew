@@ -149,7 +149,7 @@ function closeOrder(v,manual=false){
  if(!n){s.stats.lost+=v.looks.length;s.stats.queue+=v.looks.length}
  if(n){
   if(typeof progressEarn==='function')progressEarn('service',n);s.cash+=sum;s.stats.sales+=sum;s.stats.served+=v.looks.length;if(typeof seasonEarn==='function')seasonEarn(n)
-  let h=Math.floor(s.t/3600),b=s.city.hours[h]??={visits:0,sales:0,peak:0};b.sales+=sum;b.visits+=v.looks.length
+  let h=Math.floor(s.t/3600)%24,b=s.city.hours[h]??={visits:0,sales:0,peak:0};b.sales+=sum;b.visits+=v.looks.length
   s.stats.checks.unshift([s.t,2,sum,'Карта','Офис · '+n+' шт.'])
   s.stats.checks.length=Math.min(40,s.stats.checks.length)
   if(!offline)sound('cash')

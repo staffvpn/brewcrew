@@ -251,12 +251,12 @@ function rushHud(){
  const el=$('taskHud');if(!el)return
  if(s.start||s.night||s.city.opening||s.city.failed){el.innerHTML='';rushHudKey='';rushAlarmKey='';return}
  const tasks=rushTasks(),c=tasks[0],urgent=tasks.filter(rushUrgent),e=rushActive(),outside=s.city.rush?.outside?.length||0
- let deadline=c?.deadline&&c.day===s.day&&c.deadline>s.t?Math.ceil((c.deadline-s.t)/(6*Math.max(1,speed)))+' сек':''
- const first=typeof firstShiftHud==='function'?firstShiftHud():'',key=[first,s.day,tasks.length,c?.id,c?.msg,deadline,urgent.length,e?.id,outside,e?s.guests.filter(inHall).length:0].join('|')
+ let story=typeof worldStoryHud==='function'?worldStoryHud():'',deadline=c?.deadline&&c.day===s.day&&c.deadline>s.t?Math.ceil((c.deadline-s.t)/(6*Math.max(1,speed)))+' сек':''
+ const first=typeof firstShiftHud==='function'?firstShiftHud():'',key=[story,first,s.day,tasks.length,c?.id,c?.msg,deadline,urgent.length,e?.id,outside,e?s.guests.filter(inHall).length:0].join('|')
  if(active==='rush'&&e){let x=$('rushOccupancy'),y=$('rushServed');if(x)x.textContent=s.guests.filter(inHall).length+' / '+outside;if(y)y.textContent=(s.stats.served-e.base.served)+' / '+(s.stats.lost-e.base.lost)}
  if(rushHudKey!==key){
   rushHudKey=key
-  el.innerHTML=first+(e||outside?'<button class="rush-status '+(e?.level===3?'extreme':'')+'" data-go="rush"><strong>'+html(e?rushNames[e.level]:'Очередь на улице')+'</strong><span>Зал '+s.guests.filter(inHall).length+' · улица '+outside+'</span></button>':'')+
+  el.innerHTML=story+first+(e||outside?'<button class="rush-status '+(e?.level===3?'extreme':'')+'" data-go="rush"><strong>'+html(e?rushNames[e.level]:'Очередь на улице')+'</strong><span>Зал '+s.guests.filter(inHall).length+' · улица '+outside+'</span></button>':'')+
    (c?'<div class="task-rail '+(rushUrgent(c)?'urgent':'')+'"><button class="task-current" data-go="case:'+html(c.id)+'"><span class="task-who">'+(rushUrgent(c)?'СРОЧНО · ':'')+html(c.who)+(deadline?' · '+deadline:'')+'</span><span class="task-msg">'+html(c.msg)+'</span></button><button class="task-count" data-go="tasks" aria-label="Все задачи">'+tasks.length+'<small>задачи</small></button></div>':'')
  }
  if(c&&rushUrgent(c)){
@@ -296,14 +296,14 @@ function rushManager(mode){
   if(!doHousework(s.me,'wash'))return notify('Мойка уже занята')
   s.help=0;s.floor.post='walk';record('Управляющий встал на мойку');closePanel();return
  }
- s.help=Math.min(82799,s.t+900);s.me.role=mode;s.floor.post='bar';record('Управляющий · '+(mode==='pay'?'касса':'кофе'));closePanel()
+ s.help=Math.min((dayEnd()-1),s.t+900);s.me.role=mode;s.floor.post='bar';record('Управляющий · '+(mode==='pay'?'касса':'кофе'));closePanel()
 }
 function rushPanel(){
  const r=rushState(),e=r.episode,q=r.outside.length
  let h=e?head(rushNames[e.level])+hint(html(e.cause))+line('В зале / на улице','<span id="rushOccupancy">'+s.guests.filter(inHall).length+' / '+q+'</span>')+line('Выдано / потеряно','<span id="rushServed">'+(s.stats.served-e.base.served)+' / '+(s.stats.lost-e.base.lost)+'</span>')+line('Сейчас на баре',rushPresent().filter(a=>a.job==='Бариста'&&a.until<=s.t).length)+line('Остаток молока',(amount(1)/1000).toFixed(1)+' л'):head(q?'Хвост очереди':'Сейчас обычная смена')+line('На улице',q)
  if(s.city.powerUntil>s.t)h+=hint('Отключение электричества · до '+time(s.city.powerUntil))
  if(e||q){
-  h+=btn(s.floor.doors>s.t?'Снова открыть вход':'Приостановить вход на 5 минут',()=>{s.floor.doors=s.floor.doors>s.t?0:Math.min(82800,s.t+300);closePanel()},'Новые гости могут уйти. Оплаченные заказы останутся.','primary')
+  h+=btn(s.floor.doors>s.t?'Снова открыть вход':'Приостановить вход на 5 минут',()=>{s.floor.doors=s.floor.doors>s.t?0:Math.min(dayEnd(),s.t+300);closePanel()},'Новые гости могут уйти. Оплаченные заказы останутся.','primary')
   h+=btn('Самому на кассу',()=>rushManager('pay'))+btn('Самому готовить кофе',()=>rushManager('brew'))+btn('Самому на мойку',()=>rushManager('wash'))+btn('Сварить фильтр',link('filter'))+btn('Быстро докупить продукты',link('quick'))
   if(e&&!e.recall&&s.staff.some(rushRecallEligible))h+=btn('Позвонить бариста вне смены',()=>{let ok=rushRecall();update();notify(ok?'Согласился приехать.':'Не смог выйти или не хватает денег.')},'Доплата за срочный выход. Может отказаться.')
   const issues=rushTasks();if(issues.length)h+=head('Решить сейчас')+issues.slice(0,5).map(c=>btn(html(c.who),link('case:'+c.id),html(c.msg))).join('')

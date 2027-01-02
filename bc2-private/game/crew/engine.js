@@ -8,6 +8,7 @@ const money=x=>Math.round(x).toLocaleString('ru-RU')+' ₽', time=t=>[Math.floor
 const clamp=(v,l=0,h=1)=>Math.max(l,Math.min(v,h))
 const human=k=>s.staff.find(a=>a.look===k),index=k=>s.staff.findIndex(a=>a.look===k)
 let s,notify=()=>{},sound=()=>{},offline=false
+const dayEnd=()=>typeof world24==='function'&&world24()?108000:82800
 function rnd(){s.seed=(Math.imul(s.seed,1664525)+1013904223)>>>0;return s.seed/4294967296}
 const pick=a=>a[Math.floor(rnd()*a.length)]
 function totals(){return {sales:0,cost:0,loss:0,spent:0,wages:0,served:0,lost:0,short:0,queue:0,price:0,checks:[],ratings:0}}
@@ -32,7 +33,7 @@ function amount(i){return s.stock[i].reduce((n,x)=>n+x.n,0)}
 function available(i){return inMenu(i)&&dishes[i][2].every((n,j)=>amount(j)>=n)}
 function cost(i){return dishes[i][2].reduce((v,n,j)=>v+n*(s.stock[j][0]?.unit??shopCost(j)/goods[j][2]),0)}
 function consume(g){let total=dishes[g.d][2].reduce((v,n,i)=>v+(n?drawLot(i,n,g):0),0);s.stats.cost+=total;return total}
-function sell(g){beforeSale(g);const u=s.city;let h=Math.floor(s.t/3600),b=u.hours[h]??={visits:0,sales:0,peak:0};b.sales+=g.price;s.cash+=g.price;s.stats.sales+=g.price
+function sell(g){beforeSale(g);const u=s.city;let h=Math.floor(s.t/3600)%24,b=u.hours[h]??={visits:0,sales:0,peak:0};b.sales+=g.price;s.cash+=g.price;s.stats.sales+=g.price
 s.stats.checks.unshift([s.t,g.d,g.price,rnd()<.23?'Наличные':'Карта',g.filter?'Фильтр':null]);s.stats.checks.length=Math.min(40,s.stats.checks.length);if(!offline)sound('cash')}
 function spend(n,why){if(!Number.isFinite(n)||n<0)return false;if(n>s.cash){notify('Не хватает '+money(n-s.cash));return false}s.cash-=n;s.stats.spent+=n;record(why+' · −'+money(n));return true}
 function feedback(positive,reason,stars=null){
@@ -49,8 +50,8 @@ function feedback(positive,reason,stars=null){
 }
 function arrive(rushing=false,ticket=null){
  if(s.floor.doors>s.t||s.city.opening||s.city.failed)return
- let h=s.t/3600;let options=[0,1,1,2,2,2,2,3,3,4,5,6,7,8,9,9,10,10].filter(i=>available(i)&&rnd()<clamp(1.05-(priceNow(i)/dishes[i][1]-1)*.86,.05,1))
- if(!rushing&&waiting().length>=7){s.stats.lost++;s.stats.queue++;return}
+ let h=(s.t/3600)%24;let options=[0,1,1,2,2,2,2,3,3,4,5,6,7,8,9,9,10,10].filter(i=>available(i)&&rnd()<clamp(1.05-(priceNow(i)/dishes[i][1]-1)*.86,.05,1))
+ if(!rushing&&waiting().length>=(typeof worldQueueCap==='function'?worldQueueCap():7)){s.stats.lost++;s.stats.queue++;return}
  const filterOnly=!options.length&&s.floor.filter.n>0
  if(filterOnly)options.push(1)
  if(!options.length){s.stats.lost++;s.stats[dishes.some((d,i)=>available(i))?'price':'short']++;return}
@@ -73,7 +74,7 @@ function arrive(rushing=false,ticket=null){
  }
  if(s.city.dishes>=6&&g.sit){g.sit=false;g.paper=true}
  if(!s.start){
-  let h=Math.floor(s.t/3600),u=s.city,b=u.hours[h]??={visits:0,sales:0,peak:0}
+  let h=Math.floor(s.t/3600)%24,u=s.city,b=u.hours[h]??={visits:0,sales:0,peak:0}
   b.visits++;u.dirt=Math.min(100,u.dirt+(s.weather===1?.59:.31))
  }
  if(ticket){if(!g.regular&&g.member==null&&!g.socialContact)g.look=ticket.look;g.born=ticket.born;g.patience+=Math.min(180,Math.max(0,s.t-ticket.born)*.45)+(ticket.intro?350:0)}
@@ -87,8 +88,9 @@ function priceFactor(){
  for(let i=0;i<4;i++)if(s.city.enabled[i]!==false){let w=[1,2,4,3][i];sum+=w*s.prices[i]/dishes[i][1];n+=w}
  return n?clamp(Math.exp((1-sum/n)*1.32),.15,1.35):.86
 }
-function demand(){let h=Math.floor(s.t/3600),weekend=[0,6].includes(new Date(Date.UTC(2026,6,2+s.day)).getUTCDay())
+function demand(){let h=Math.floor(s.t/3600)%24,weekend=[0,6].includes(new Date(Date.UTC(2026,6,2+s.day)).getUTCDay())
  let base=(weekend?[2,5,9,13,22,25,30,30,25,22,18,23,26,23,19,12,8]:[4,14,32,37,23,14,22,27,19,13,16,24,31,23,15,10,5])[clamp(h-6,0,16)]
+ if(typeof worldDemandBase==='function')base=worldDemandBase(h,base)
  const format=s.floor.format==='take'?(h<11||h>=17?1.32:.76):s.floor.format==='local'?(h<10?.76:1.10):1
  return (typeof progressDemandFactor==='function'?progressDemandFactor():1)*(typeof progressSkill==='function'?1+progressSkill('brand')*.02:1)*(typeof longDemand==='function'?longDemand():1)*(typeof socialDemandFactor==='function'?socialDemandFactor(h):1)*depthDemand(h)*Object.values(cityDemand(h)).reduce((v,x)=>v*x,1)*base*format*reputationFactor()*priceFactor()*[1,.76,1.08][s.weather]*(s.ad>s.t?1.8:1)*(s.gear.includes(1)?1.12:1)*(s.gear.includes(3)?1.07:1)*(s.viral>s.t?2:1)}
 function exit(g,bad=false){if(g.stage==='exit')return
@@ -230,7 +232,7 @@ function settle(){
  if(wages)s.debts.push({day:Math.ceil(s.day/15)*15,n:wages,label:'Команда'})
  cityClose();s.cash-=place().rent;s.stats.spent+=place().rent
  s.reports.unshift({...s.stats,day:s.day});s.reports.length=Math.min(30,s.reports.length)
- s.t=82800;record('Смена закрыта. Аренда и коммунальные · −'+money(place().rent))
+ s.t=dayEnd();record('Суточный отчёт закрыт. Аренда и коммунальные · −'+money(place().rent))
 }
 function morning(){
  if(!s.night)return
@@ -240,14 +242,14 @@ function morning(){
  s.stock[i]=s.stock[i].filter(l=>l.exp>s.day)}
  for(let a of s.staff){a.stress=Math.max(0,a.stress-45);a.fast=0;a.last=0;a.untilNext=0}
  if(s.search)s.search=s.t+900
- if(s.trial)s.trial.end=s.t+Math.max(300,s.trial.end-82800)
+ if(s.trial)s.trial.end=s.t+Math.max(300,s.trial.end-dayEnd())
  for(let c of s.cases)c.deadline=0
  receiveOrder()
  for(let d of s.debts)if(!d.hold&&d.day<=s.day&&d.n<=s.cash){s.cash-=d.n;s.stats.spent+=d.n;record('Оплачено · '+d.label+' '+money(d.n));d.n=0}
  s.debts=s.debts.filter(d=>d.n)
  if(!s.debts.some(d=>d.day<s.day))remove('arrears');else add('arrears','Бухгалтер','На счёте не хватает на просроченные платежи.')
  cityMorning()
- if(typeof reliefPresent==='function'?!reliefPresent().length:!s.staff.some(a=>a.job==='Бариста'&&!a.away)){s.help=82799;s.floor.post='bar'}
+ if(typeof reliefPresent==='function'?!reliefPresent().length:!s.staff.some(a=>a.job==='Бариста'&&!a.away)){s.help=(dayEnd()-1);s.floor.post='bar'}
  if(s.day%3===0)for(let k of ['guest','party','promo','cake','fruit'])delete s.habits[k]
  if(s.staff.length<5&&s.day%7===0&&!s.candidate&&!s.trial&&!s.search&&!(s.day<s.nextSearch))s.search=s.t+1500
  if(!s.gear.includes(3)&&(s.day%4===0||s.rare&&!s.habits.rare&&s.day===2)){s.habits.rare=1;add('rare','Мастерская','Закрывается соседний бар. Отдают пару авторских светильников.')}
@@ -255,7 +257,7 @@ function morning(){
 function step(){
  if(s.start||s.night||s.city.opening||s.city.failed)return
  s.t+=5
- if(s.t>=82800){settle();return}
+ if(s.t>=dayEnd()){settle();if(typeof world24==='function'&&world24())morning();return}
  if(s.city.rules.length&&s.t%15===0)runHouseRules()
  if(s.floor.doors<=s.t&&(!offline||s.staff.some(a=>a.job==='Бариста'&&!a.away&&depthShiftAllowed(a)))&&rnd()<demand()*5/3600)arrive()
  for(let g of s.guests){
@@ -268,13 +270,13 @@ function step(){
  for(let a of s.staff){if(a.pending&&!a.work){a.pending=false;distract(a.look)}
  if(a.until&&a.until<=s.t){let missed=has('off'+a.look);remove('off'+a.look);a.until=0;delete a.socialBreak;if(missed){note(a,'Снова на работе без разговора.');a.trust-=2}else note(a,'Снова на работе.')}
  if(!a.work)a.stress=Math.max(0,a.stress-.012)}
- if(typeof firstShiftTick==='function')firstShiftTick();if(typeof rushTick==='function')rushTick();cityTick();if(typeof reliefTick==='function')reliefTick();filterStep();jobs();serviceTick();lifeTick();guestLifeTick();if(typeof socialTick==='function')socialTick()
+ if(typeof worldTick==='function')worldTick();if(typeof firstShiftTick==='function')firstShiftTick();if(typeof rushTick==='function')rushTick();cityTick();if(typeof reliefTick==='function')reliefTick();filterStep();jobs();serviceTick();lifeTick();guestLifeTick();if(typeof socialTick==='function')socialTick()
  if(s.t%30===0){trigger();if(typeof longTick==='function')longTick()}
 }
 function run(seconds,away=false){
  offline=away;let ticks=Math.floor(seconds/5)
  while(ticks-->0&&!s.start&&!s.city.opening&&!s.city.failed){
- if(s.night){if(!away)break;let need=Math.ceil((86400-s.t)/5);let n=Math.min(need,ticks+1);s.t+=5*n;ticks-=n-1;if(s.t>=86400)morning();continue}
- step()}
+ if(s.night){if(typeof world24==='function'&&world24()){morning();continue}if(!away)break;let need=Math.ceil((86400-s.t)/5);let n=Math.min(need,ticks+1);s.t+=5*n;ticks-=n-1;if(s.t>=86400)morning();continue}
+ step();if(!away&&typeof world24==='function'&&s.city.world?.slow&&typeof speed!=='undefined'&&speed>1)break}
  offline=false
 }

@@ -164,7 +164,7 @@ function setRole(a,role){
 function roleName(a){return a.role==='pay'?'Касса':a.role==='brew'?'Кофе':'Подмена'}
 function toggleDoor(){
  let f=s.floor
- f.doors=f.doors>s.t?0:Math.min(82800,s.t+600)
+ f.doors=f.doors>s.t?0:Math.min(dayEnd(),s.t+600)
  done(f.doors?'Вход закрыт до '+time(f.doors):'Дверь открыта')
 }
 function doorsPanel(){

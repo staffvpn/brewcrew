@@ -51,7 +51,7 @@ function cityTick(){
    s.debts.push({day:s.day+3,n:9400,label:'Аварийная служба'});record('Подтопление. Вход перекрыт на полчаса, вызов на 9 400 ₽.')}
  }
  if(s.t%60!==0)return
- let h=Math.floor(s.t/3600),b=u.hours[h]??={visits:0,sales:0,peak:0}
+ let h=Math.floor(s.t/3600)%24,b=u.hours[h]??={visits:0,sales:0,peak:0}
  b.peak=Math.max(b.peak,waiting().length)
  if(u.works&&u.works<=s.t){u.works=0;u.decay=0;u.dirt=Math.min(100,u.dirt+24);record('Мастера уехали. Пыль осталась.')}
  if(u.repair===1&&u.washed>=6&&rnd()<.0009)startLeak()
@@ -101,7 +101,7 @@ function cityKitchen(){
 }
 function startSearch(job,source){
  let u=s.city
- if(s.search||s.candidate||s.trial||s.staff.length>=6||s.day<s.nextSearch)return false
+ if(s.search||s.candidate||s.trial||s.staff.length>=(typeof worldStaffCap==='function'?worldStaffCap():6)||s.day<s.nextSearch)return false
  if(job==='Повар'&&!u.kitchen)return false
  let cost=[900,0,1800][source]
  if(cost&&!spend(cost,'Поиск сотрудника'))return false
@@ -109,7 +109,7 @@ function startSearch(job,source){
 }
 function candidateArrives(){
  const u=s.city
- if(s.candidate||s.trial||s.staff.length>=6)return
+ if(s.candidate||s.trial||s.staff.length>=(typeof worldStaffCap==='function'?worldStaffCap():6))return
  let job=u.prospect||'Бариста',ch=u.channel||0
  let roll=clamp([.64,.42,.8][ch]+(ch===1?u.local*.025:0),.18,.92)
  if(s.day>1&&rnd()>roll){record('Вакансия без откликов. Следующая попытка через неделю.');return}
@@ -121,11 +121,11 @@ function candidateArrives(){
  let pay=(job==='Повар'?4900:job==='Мойщица'?2700:3600)+(strong?1600:0)
  if(machineSpec().id==='ferro'&&s.city.fitted&&strong&&rnd()<.18){record('После осмотра кофемашины: «Спасибо, я ещё подумаю».');return}
  s.candidate=setTrait(person(name,job,skill,pay,pick(['После конфликта на кухне ищет новую работу.','В резюме год работы. Весь год по выходным.','Последняя точка закрылась. Контакт владельца даёт.']),look))
- s.candidate.trait=pick(traits);s.candidate.from=ch
+ s.candidate.trait=pick(traits);s.candidate.from=ch;if(typeof worldCandidate==='function')worldCandidate(s.candidate)
  add('hire','Кандидат · '+name,'Я у вас в районе. На пробную ещё актуально?')
 }
 function startTrial(p){
- if(!p||p!==s.candidate||s.staff.length>=6||s.night||s.trial)return false
+ if(!p||p!==s.candidate||s.staff.length>=(typeof worldStaffCap==='function'?worldStaffCap():6)||s.night||s.trial)return false
  p.temp=true;s.staff.push(p);s.candidate=null;s.trial={end:s.t+18000};remove('hire');return true
 }
 function award(id,label){

@@ -51,8 +51,8 @@ function offerPanel(){
 function progressTitle(v){return 'Готово '+v.ready+' · собрано '+v.packed+' из '+v.total+' · осталось '+minutesTo(v.due)+' мин'}
 function managementHelp(){
  if(s.night)return notify('Смена закрыта')
- s.help=s.help>s.t?0:(!s.staff.some(a=>a.job==='Бариста'&&!a.away&&depthShiftAllowed(a))?82799:s.t+900)
- done(s.help?(s.help>=82799?'Ты ведёшь бар':'Ты за стойкой на 15 минут'):'Ты вернулся в зал')
+ s.help=s.help>s.t?0:(!s.staff.some(a=>a.job==='Бариста'&&!a.away&&depthShiftAllowed(a))?(dayEnd()-1):s.t+900)
+ done(s.help?(s.help>=(dayEnd()-1)?'Ты ведёшь бар':'Ты за стойкой на 15 минут'):'Ты вернулся в зал')
 }
 function assist(){
  let a=jobsFor('batch')||jobsFor('brew')||jobsFor('pay')||jobsFor('cook'),w=a?.work

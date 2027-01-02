@@ -66,7 +66,7 @@ function guestBook(){
  (u.members.every(r=>!r.visits)?hint('Имена появятся после знакомства. В формате «Кофейня по соседству» чаще заходят местные.'):'')+btn('Отзывы',link('reviews'))
 }
 function analytics(){
- let u=s.city,h=cityDemand(Math.floor(s.t/3600)),pct=x=>(x>=1?'+':'')+Math.round((x-1)*100)+'%'
+ let u=s.city,h=cityDemand(Math.floor(s.t/3600)%24),pct=x=>(x>=1?'+':'')+Math.round((x-1)*100)+'%'
  const v=s.night?s.reports[0]:s.stats,flow=v.flow||u.hours,top=Math.max(1,...Object.values(flow).map(x=>x.visits))
  return head('Сейчас в зале')+line('Поток в час',s.night||u.opening||s.floor.doors>s.t?0:Math.round(demand()))+line('Не выдали чек',v.errors??u.marks.miss??0)+line('Ушли недовольными',v.bad??u.marks.bad??0)+
  head('Что меняет спрос')+(typeof progressDemandFactor==='function'?line('Известность уровня',pct(progressDemandFactor())):'')+(typeof socialDemandFactor==='function'?line('Характер заведения',pct(socialDemandFactor(Math.floor(s.t/3600)))):'')+line('Календарь и коллекция',pct(depthDemand(Math.floor(s.t/3600))))+line('Репутация',pct(reputationFactor()))+line('Цены на кофе',pct(priceFactor()))+Object.entries({district:'Район',season:'Сезон',room:'Интерьер и чистота',word:'Рекомендации',patio:'Веранда',kitchen:'Кухня',works:'Ремонт'}).map(([k,t])=>line(t,pct(h[k]))).join('')+line('Погода',pct([1,.76,1.08][s.weather]))+

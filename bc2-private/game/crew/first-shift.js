@@ -94,7 +94,7 @@ function firstShiftStaffRoles(){
  const staff=rushPresent().filter(a=>a.job==='Бариста'&&!a.temp)
  if(staff.length>=2){staff[0].role='brew';staff[1].role='pay';s.habits.assign=true}
  else if(staff[0])staff[0].role='brew'
- s.floor.post='bar';s.help=staff.length?Math.min(82799,s.t+(staff.length>=2?900:1800)):82799
+ s.floor.post='bar';s.help=staff.length?Math.min((dayEnd()-1),s.t+(staff.length>=2?900:1800)):(dayEnd()-1)
  if(s.me)s.me.role='pay'
 }
 function firstShiftStory(c,say){

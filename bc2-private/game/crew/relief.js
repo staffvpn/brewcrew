@@ -6,11 +6,11 @@ function reliefState(){
 }
 function reliefPresent(){return s.staff.filter(a=>a.job==='Бариста'&&!a.away&&depthShiftAllowed(a)&&a.rushAbsentDay!==s.day&&!(a.until>s.t&&reliefAwayReasons.includes(a.reason)))}
 function reliefMissing(){return s.staff.filter(a=>a.job==='Бариста'&&!a.temp&&!a.relief&&!a.away&&!reliefPresent().includes(a))}
-function reliefAvailable(){return !s.start&&!s.city.opening&&!s.city.failed&&!s.night&&s.t<81000}
+function reliefAvailable(){return !s.start&&!s.city.opening&&!s.city.failed&&!s.night&&s.t<dayEnd()-1800}
 function reliefLog(msg){const r=reliefState();r.log.unshift({day:s.day,t:s.t,msg});r.log.length=Math.min(25,r.log.length);record('Подмена · '+msg)}
 function reliefRemember(a,good=true){
  if(!a||a.job!=='Бариста'||a.relief||a.temp)return
- const r=reliefState();let existing=r.contacts.find(c=>c.uid===a.uid)
+ if(typeof worldFormer==='function')worldFormer(a);const r=reliefState();let existing=r.contacts.find(c=>c.uid===a.uid)
  const row={uid:a.uid,name:a.name,look:a.look,gender:actorGender(a),skill:a.skill,pay:a.pay,trust:clamp(a.trust+(good?8:-18),5,95),source:'Бывший сотрудник',day:s.day}
  if(existing)Object.assign(existing,row);else r.contacts.unshift(row);r.contacts.length=Math.min(24,r.contacts.length)
 }
@@ -22,7 +22,7 @@ function reliefCallEmployee(uid){
  const ok=rnd()<clamp(.24+a.trust*.006-a.stress*.0018,.15,.86)
  if(!ok){reliefLog(a.name+': «Сегодня никак. Я телефон сейчас выключу».');return false}
  if(!spend(fee,'Доплата за срочный выход · '+a.name))return false
- s.stats.reliefCost=(s.stats.reliefCost||0)+fee;a.rushAbsentDay=0;a.rushRecallDay=s.day;a.rushRecallUntil=82800;a.until=Math.min(81900,s.t+450+Math.round(rnd()*450));a.reason='Опаздывает';note(a,'Договорились о срочном выходе с доплатой.');reliefLog(a.name+' будет к '+time(a.until));return true
+ s.stats.reliefCost=(s.stats.reliefCost||0)+fee;a.rushAbsentDay=0;a.rushRecallDay=s.day;a.rushRecallUntil=dayEnd();a.until=Math.min(dayEnd()-900,s.t+450+Math.round(rnd()*450));a.reason='Опаздывает';note(a,'Договорились о срочном выходе с доплатой.');reliefLog(a.name+' будет к '+time(a.until));return true
 }
 function reliefOptions(){
  const r=reliefState(),options=[{id:'agency',title:'Агентство подмен',cost:5700,chance:.78,delay:650,source:'Агентство',info:'Подмена до закрытия. Сотрудник может оказаться новичком, опытным или с похмелья.'},{id:'district',title:'Позвонить в соседнюю кофейню',cost:3300,chance:clamp(.40+s.city.local*.013,.20,.75),delay:750,source:'Соседняя кофейня',info:'Если помогут, останется долг в отношениях. В другой день могут попросить об ответной услуге.'}]
@@ -46,7 +46,7 @@ function reliefRequest(id){
  const name=o.contact?.name||knownGuests[o.guest?.member]?.name||castName(gender,rnd())
  const skill=o.contact?.skill??(state==='star'?95:state==='new'?42+Math.floor(rnd()*17):state==='bad'?44+Math.floor(rnd()*20):65+Math.floor(rnd()*19))
  if(!spend(o.cost,'Подмена до закрытия · '+name))return false
- const at=Math.min(81900,s.t+o.delay+Math.floor(rnd()*240))
+ const at=Math.min(dayEnd()-900,s.t+o.delay+Math.floor(rnd()*240))
  r.pending={name,gender,look,skill,state,source:o.source,at,fee:o.cost,contact:o.contact?.uid}
  if(id==='district'){r.favor=(r.favor||0)+1;r.favorDay=s.day+2}
  reliefLog('Договорились: '+name+' к '+time(at)+'. Квалификация выяснится на смене.')
@@ -78,7 +78,7 @@ function reliefFavor(choice){
  const r=reliefState();if(!r.favor)return false
  const a=reliefPresent().find(x=>!x.work&&!x.relief&&x.until<=s.t)
  if(choice==='help'&&!a)return false
- if(choice==='help'){a.until=Math.min(82800,s.t+5400);a.reason='Помогает соседям';s.city.local=clamp(s.city.local+2,-28,25)}
+ if(choice==='help'){a.until=Math.min(dayEnd(),s.t+5400);a.reason='Помогает соседям';s.city.local=clamp(s.city.local+2,-28,25)}
  else if(choice==='money'){if(!spend(2000,'Ответная услуга соседям'))return false}
  else s.city.local=clamp(s.city.local-4,-28,25)
  r.favor--;r.favorDay=s.day+3;remove('relief-favor');return true
@@ -90,10 +90,10 @@ function reliefPanel(){
  if(r.pending)h+=hint(r.pending.name+' должен быть к '+time(r.pending.at)+'. Оплачено '+M(r.pending.fee)+'.')
  if(s.staff.some(a=>a.relief))h+=hint('Подменный бариста уже в зале.')
  if(reliefAvailable()){
-  h+=head('Спасаем смену')+btn(s.help>=82795?'Сойти с подмены':'Самому за бар до закрытия',()=>{s.help=s.help>=82795?0:82800;s.floor.post=s.help?'bar':'hall';closePanel()},'Касса и кофе автоматически; личные задачи по тапу.','primary')+
+  h+=head('Спасаем смену')+btn(s.help>=(dayEnd()-5)?'Сойти с подмены':'Самому за бар до закрытия',()=>{s.help=s.help>=(dayEnd()-5)?0:dayEnd();s.floor.post=s.help?'bar':'hall';closePanel()},'Касса и кофе автоматически; личные задачи по тапу.','primary')+
   btn(s.floor.format==='take'?'Вернуть посадку':'Только навынос',()=>{s.floor.format=s.floor.format==='take'?'cafe':'take';update()},'Уменьшает нагрузку на обслуживание столов.')+
   btn(r.menu?'Вернуть полное меню':'Сократить меню до классики',()=>{const r=reliefState();if(!r.menu){r.menu={...s.city.enabled};for(let i=4;i<dishes.length;i++)s.city.enabled[i]=false;update()}else{s.city.enabled=r.menu;delete r.menu;update()}},r.menu?'Нажми ещё раз: восстановить меню.':'Оставить эспрессо и молочные напитки.')+
-  btn(s.floor.doors>s.t?'Открыть вход':'Закрыть вход на 2 игровых часа',()=>{s.floor.doors=s.floor.doors>s.t?0:Math.min(82800,s.t+7200);update()},'Принятые заказы остаются; новые гости пройдут дальше.')
+  btn(s.floor.doors>s.t?'Открыть вход':'Закрыть вход на 2 игровых часа',()=>{s.floor.doors=s.floor.doors>s.t?0:Math.min(dayEnd(),s.t+7200);update()},'Принятые заказы остаются; новые гости пройдут дальше.')
   if(missing.length)h+=head('Позвонить сотрудникам')+missing.map(a=>btn(a.name+' · '+(a.reason||'Не на смене'),()=>{let ok=reliefCallEmployee(a.uid);update();notify(ok?'Согласились приехать.':'Не удалось вызвать или уже звонили.')},'Доплата '+M(Math.max(1500,Math.round(a.pay*.75/50)*50))+(r.calls['staff:'+a.uid]?' · уже звонили':''))).join('')
   h+=head('Кого можно позвать')+reliefOptions().map(o=>btn(o.title+' · '+M(o.cost),()=>{let ok=reliefRequest(o.id);update();notify(ok?'Подмена в пути.':'Не удалось договориться. Проверь журнал.')},o.info+(r.calls[o.id]?' · уже обращались':''))).join('')
  }

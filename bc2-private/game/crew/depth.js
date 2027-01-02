@@ -64,10 +64,10 @@ function depthForecast(i){
  return Math.max(0,Math.ceil((avg*week*weather*1.14-live)/units))
 }
 function depthUsed(i,n){let v=s.stats.used??=(goods.map(()=>0));v[i]=(v[i]||0)+n}
-function depthShiftAllowed(a){if(a===s.me||a.temp||a.relief)return true;if(a.rushAbsentDay===s.day)return false;if(a.rushRecallDay===s.day&&a.rushRecallUntil>s.t)return true;let p=staffLife(a),h=s.t/3600;return p.shift==='full'||p.shift==='early'&&h<15||p.shift==='late'&&h>=14}
+function depthShiftAllowed(a){if(a===s.me||a.temp||a.relief)return true;if(a.rushAbsentDay===s.day)return false;if(a.rushRecallDay===s.day&&a.rushRecallUntil>s.t)return true;let p=staffLife(a),h=s.t/3600;if(typeof worldShift==='function')return worldShift(a,p);return p.shift==='full'||p.shift==='early'&&h<15||p.shift==='late'&&h>=14}
 function depthWorkerSpeed(a){if(a===s.me)return 1;let p=staffLife(a);return clamp(.88+p.energy*.002-p.burnout*.0018,.67,1.12)}
-function depthShiftChange(a,k){if(a.temp)return false;let p=staffLife(a);if(s.t===21600&&!s.night&&!a.work){p.shift=k;delete p.nextShift}else p.nextShift=k;return true}
-function depthShiftPay(a){if(a.relief)return 0;return Math.round(a.pay*(staffLife(a).shift==='full'?1:.63))}
+function depthShiftChange(a,k){if(a.temp)return false;let p=staffLife(a);p.manualShift=true;if(s.t===21600&&!s.night&&!a.work){p.shift=k;delete p.nextShift}else p.nextShift=k;return true}
+function depthShiftPay(a){if(a.relief)return 0;return Math.round(a.pay*(typeof worldShiftPay==='function'?worldShiftPay(a):staffLife(a).shift==='full'?1:.63))}
 function depthMorning(){
  let d=depthInit();depthMarket()
  for(let a of s.staff){let p=staffLife(a);if(p.nextShift){p.shift=p.nextShift;delete p.nextShift}p.energy=clamp(p.energy+(p.shift==='full'?22:38),35,100);p.tenure++;a.trust=clamp(a.trust,0,100);if(typeof progressStaffMorning==='function')progressStaffMorning(a)
@@ -117,7 +117,7 @@ function lifeTick(){
    let p=staffLife(a);a.trust=clamp(a.trust-5,0,100);p.burnout=clamp(p.burnout+6,0,100)
    if(b)bond(a,b).value=clamp(bond(a,b).value-10,0,100)
    if(c.kind==='outburst')feedback(false,'Сотрудник сорвался, управляющий так и не подошёл.')
-   if(c.kind==='notice'){a.until=Math.max(a.until,Math.min(82800,s.t+7200));a.reason='Не вышел';p.late++}
+   if(c.kind==='notice'){a.until=Math.max(a.until,Math.min(dayEnd(),s.t+7200));a.reason='Не вышел';p.late++}
    remove(c.id);note(a,'Разговор остался без ответа.');depthRemember(c,'пропущено')
   }
  }
@@ -189,9 +189,9 @@ function vendorPanel(){
 }
 function peoplePanel(){
  let d=s.city.depth
- return hint('График влияет на зарплату, усталость и доступность. Утро 06–15, вечер 14–23. Решения по команде продолжают действовать после выхода из игры.')+
+ return hint('График влияет на зарплату, усталость и доступность. Утро 06–15, вечер 14–23, ночь 23–06. Без заданного графика ночной бариста назначается автоматически. Решения по команде продолжают действовать после выхода из игры.')+
  s.staff.filter(a=>!a.temp).map(a=>{let p=staffLife(a);return head(a.name+' · '+a.job)+line('Ресурс',Math.round(p.energy)+'%')+line('Выгорание',Math.round(p.burnout)+'%')+line('Рабочих дней',p.tenure)+
- '<div class="flex">'+[['full','Весь день'],['early','Утро'],['late','Вечер']].map(([k,n])=>btn(n,()=>{if(!depthShiftChange(a,k))return notify('Стажёр пока без графика');update()},'',(p.nextShift||p.shift)===k?'primary':'')).join('')+'</div>'+(p.nextShift?hint('Со следующего открытия: '+({full:'весь день',early:'утро',late:'вечер'})[p.nextShift]):'')+line('Начисление за смену',money(depthShiftPay(a))) }).join('')+
+ '<div class="flex">'+[['full','Весь день'],['early','Утро'],['late','Вечер'],['night','Ночь']].map(([k,n])=>btn(n,()=>{if(!depthShiftChange(a,k))return notify('Стажёр пока без графика');update()},'',(p.nextShift||p.shift)===k?'primary':'')).join('')+'</div>'+(p.nextShift?hint('Со следующего открытия: '+({full:'весь день',early:'утро',late:'вечер',night:'ночь'})[p.nextShift]):'')+(typeof worldNightWorker==='function'&&worldNightWorker()===a?hint('Сегодня автоматически назначен на ночь. Изменить можно графиком.'): '')+line('Начисление за смену',money(depthShiftPay(a))) }).join('')+
  head('Отношения между коллегами')+
  s.staff.flatMap((a,i)=>s.staff.slice(i+1).map(b=>{let v=bond(a,b);return line(a.name+' / '+b.name,v.value>=73?'Сработались':v.value<32?'Конфликт':v.value<47?'Напряжение':'Нейтрально')})).join('')+
  head('Что осталось в памяти')+(d.memory.slice(0,12).map(m=>hint('День '+m.day+' · '+html(m.who)+'<br>'+html(m.result))).join('')||hint('Пока нет записей.'))+btn('Команда',link('team'))

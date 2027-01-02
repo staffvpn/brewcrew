@@ -32,7 +32,7 @@ function confirmVenue(i){
 }
 function openingPanel(){
  let u=s.city
- return head(place().name+' · '+M(s.cash))+hint('День 1 · 06:00. Двери закрыты, гостей нет. До открытия часы стоят.')+btn('Осмотреть помещение',link('inspect'),estate().area+' м² · '+profile().plan)+line('Помещение',u.fitted?'Оборудовано':'Пустое')+line('Аренда в сутки',M(place().rent))+line('Команда',s.staff.length?s.staff.length+' чел.':'Пока только ты')+(s.owed?hint('Владелец: «Долг по зарплате '+M(s.owed)+'. Разберись, пожалуйста».'):'')+(u.prelaunch?.pipe?btn('Починить трубу · 4 200 ₽',()=>{if(preopenPipe())update()},'Можно сэкономить, но после открытия потечёт.'):'')+
+ return head(place().name+' · '+M(s.cash))+(typeof worldNamePanel==='function'?btn('Название кофейни',link('namecafe')):'')+hint('День 1 · 06:00. Двери закрыты, гостей нет. До открытия часы стоят.')+btn('Осмотреть помещение',link('inspect'),estate().area+' м² · '+profile().plan)+line('Помещение',u.fitted?'Оборудовано':'Пустое')+line('Аренда в сутки',M(place().rent))+line('Команда',s.staff.length?s.staff.length+' чел.':'Пока только ты')+(s.owed?hint('Владелец: «Долг по зарплате '+M(s.owed)+'. Разберись, пожалуйста».'):'')+(u.prelaunch?.pipe?btn('Починить трубу · 4 200 ₽',()=>{if(preopenPipe())update()},'Можно сэкономить, но после открытия потечёт.'):'')+
  (!u.fitted?[['Б/у бар · Ferro Uno',59000,'Одна группа, старая стойка и мебель. Износ машины 67%.'],['Новый бар · Croma One',94000,'Одна группа, новая отделка и мебель.'],['Бар · La Marzella Duo',128000,'Две независимые группы, могут готовить два бариста.']].map(([n,p,t],i)=>btn(n+' · '+M(p),()=>{fitOut(i);update()},t+(typeof progressLabel==='function'?progressLabel(i===2?5:1):''))).join(''):
  line('Стойка и оборудование',machineSpec().name,'good')+btn('Оборудование',link('equipment'))+btn('Рабочие посты',link('workplan'))+furnitureMenu()+
  (!amount(0)?btn('Первая закупка · 8 100 ₽',()=>{if(!spend(8100,'Первая закупка'))return;for(let [i,n] of [2000,10000,12,20].entries())addLot(i,n,s.day+goods[i][4]);update()},'2 кг зерна, 10 л молока, 12 чизкейков и ящик апельсинов.'):'')+
@@ -45,7 +45,7 @@ function shopUpgrade(k,n,p,t){
 }
 function premises(){
  let u=s.city,leak=has('leak')
- return head(place().name+' · '+place().city)+(u.opening?btn('Подготовка к открытию',link('opening'),'','primary'):'')+
+ return head(place().name+' · '+place().city)+(typeof worldNamePanel==='function'?btn('Название кофейни',link('namecafe')):'')+(u.opening?btn('Подготовка к открытию',link('opening'),'','primary'):'')+
  (leak?btn('Течёт труба',link('case:leak'),'Вызвать сантехника или перекрыть воду','primary'):'')+
  btn('Осмотреть помещение',link('inspect'))+btn('Рабочие посты',link('workplan'))+btn('Мебель и расстановка',link('roomplan'),'Реставрация, продажа, покупка и размещение.')+line('Загрязнение',Math.round(u.dirt)+'%')+line('Износ отделки',Math.round(u.decay)+'%')+
  (u.dirt&&!s.night?btn('Протереть пол самому',()=>manualChore('sweep')):'')+
@@ -63,7 +63,7 @@ function refit(quiet){
  if(u.works>s.t)return
  if(!spend(15000,'Ремонт зала'))return
  if(s.night||u.opening){u.decay=0;u.dirt=0}
- else{u.works=Math.min(82795,s.t+3600);if(quiet)s.floor.doors=u.works;else u.dirt=Math.min(100,u.dirt+40)}
+ else{u.works=Math.min((dayEnd()-5),s.t+3600);if(quiet)s.floor.doors=u.works;else u.dirt=Math.min(100,u.dirt+40)}
  done(s.night||u.opening?'Зал обновлён':quiet?'Вход закрыт на ремонт':'Ремонт идёт при гостях')
 }
 function manualChore(type){
@@ -93,14 +93,14 @@ function hiring(){
  if(s.candidate)return intro(s.candidate.look,s.candidate.name,s.candidate.job+' · '+M(s.candidate.pay)+' за смену')+(has('hire')?btn('Начать собеседование',link('case:hire'),'Рабочие вопросы и пробная смена','primary'):hirePanel(s.candidate))
  if(s.trial)return head('Пробная смена')+hint('Стажировка · осталось '+minutesTo(s.trial.end)+' мин')+btn('Посмотреть команду',link('team'))
  if(s.search)return head('Вакансия опубликована')+hint('Ищем кандидата. Когда появится отклик, он будет здесь и в телефоне.')+btn('К команде',link('team'))
- if(s.staff.length>=6)return hint('Все шесть мест заняты.')
+ if(s.staff.length>=(typeof worldStaffCap==='function'?worldStaffCap():6))return hint('Все места заняты.')
  if(s.day<s.nextSearch)return hint('Поиск снова доступен с дня '+s.nextSearch+'.')+(typeof reliefPanel==='function'?btn('Нужны руки прямо сейчас? Срочная подмена',link('relief'),'Отдельно от вакансий.','primary'):'')
  return head('Кого ищем')+['Бариста','Мойщица','Повар'].map(job=>btn((job===u.prospect?'• ':'')+job,()=>{if(job==='Повар'&&!u.kitchen)return route('premises');u.prospect=job;update()},job==='Повар'&&!u.kitchen?'Сначала обустрой кухню.':'')).join('')+
  head('Где искать')+['Чат района · 900 ₽','Через гостей и знакомых','Кадровое агентство · 1 800 ₽'].map((m,i)=>btn(m,()=>{if(startSearch(u.prospect,i))done('Ищем · '+u.prospect)},['Поиск раз в неделю. Отклик не гарантирован.','Бесплатно. Зависит от отношения постоянников.','Отклик быстрее. Навык узнаешь на пробной смене.'][i])).join('')
 }
 function hirePanel(p){
  let job=p.job
- return intro(p.look,p.name,job+' · '+M(p.pay)+' за смену')+hint(p.bio)+
+ return intro(p.look,p.name,job+' · '+M(p.pay)+' за смену')+hint(p.bio)+(typeof worldWagePanel==='function'?worldWagePanel(p):'')+
  btn('«Почему ушли?»',()=>{p.ask=true;update()})+(p.ask?'<blockquote>— У нас с шефом было разное видение. Мне хотелось стать старшим по смене. Шеф меня не замечал вообще.</blockquote>':'')+
  btn('Взять на пробную смену',()=>{if(startTrial(p))done('Через пять рабочих часов решишь, оставлять ли сотрудника.');else notify('Дождись открытия')},'Пять игровых часов без оплаты. Можно продолжить на следующий день.','primary')+
  btn('Задать рабочий вопрос',()=>{p.skillAsk=true;update()},job==='Бариста'?'Помол уплыл в запару. Что делать?':job==='Повар'?'Как отдать шесть пашотов?':'С чего начать после завтраков?')+
@@ -143,8 +143,8 @@ function strategyPanel(){
 // Portable backup: local-only; explicit copy/import, archive current career before switching.
 function backupObject(){return {format:'BREWCREW2',version:1,created:new Date().toISOString(),career:JSON.parse(JSON.stringify({...s,pause:true,last:Date.now()}))}}
 function importShape(b){
- let x=b?.career;if(b?.format!=='BREWCREW2'||b.version!==1||x?.v!==2||!Number.isInteger(x.day)||x.day<1||x.day>100000||!Number.isFinite(x.t)||x.t<21600||x.t>82800||!Number.isFinite(x.cash)||!Number.isFinite(x.rate)||x.rate<1||x.rate>5||!Number.isInteger(x.seed)||!Number.isInteger(x.city?.site)||x.city.site<0||x.city.site>3||!x.stats||!x.floor)return false
- if(!['staff','stock','guests','tables','cases','log','reports','debts','prices','gear','order','reviews'].every(k=>Array.isArray(x[k]))||x.staff.length>6||x.stock.length>goods.length||x.guests.length>100||x.cases.length>150||x.tables.length>20)return false
+ let x=b?.career;if(b?.format!=='BREWCREW2'||b.version!==1||x?.v!==2||!Number.isInteger(x.day)||x.day<1||x.day>100000||!Number.isFinite(x.t)||x.t<21600||x.t>108000||!Number.isFinite(x.cash)||!Number.isFinite(x.rate)||x.rate<1||x.rate>5||!Number.isInteger(x.seed)||!Number.isInteger(x.city?.site)||x.city.site<0||x.city.site>=locationsBC.length||!x.stats||!x.floor)return false
+ if(!['staff','stock','guests','tables','cases','log','reports','debts','prices','gear','order','reviews'].every(k=>Array.isArray(x[k]))||x.staff.length>10||x.stock.length>goods.length||x.guests.length>100||x.cases.length>150||x.tables.length>20)return false
  return x.stock.every(a=>Array.isArray(a)&&a.every(l=>Number.isFinite(l.n)&&l.n>=0&&Number.isFinite(l.exp)))&&x.staff.every(a=>typeof a.name==='string'&&Number.isFinite(a.skill)&&Number.isFinite(a.pay))&&x.debts.every(d=>Number.isFinite(d.day)&&Number.isFinite(d.n)&&d.n>=0)
 }
 function cleanBackup(x,depth=0){

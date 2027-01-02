@@ -35,8 +35,8 @@ function designPanel(){
  if(s.style===id&&Object.values(p.conditions).every(v=>v<8))return notify('Уже есть')
  if(p.repairs.length)return notify('Дождись завершения работ')
  if(!spend(price,'Концепция · '+title))return
- s.style=id;for(let k in surfaces){if(s.city.opening||s.night){p.finish[k]=id;p.conditions[k]=0}else p.repairs.push({key:k,to:0,finish:id,day:s.day,end:Math.min(82800,s.t+5400)})}
- if(!s.city.opening&&!s.night)s.floor.doors=Math.max(s.floor.doors,Math.min(82800,s.t+5400))
+ s.style=id;for(let k in surfaces){if(s.city.opening||s.night){p.finish[k]=id;p.conditions[k]=0}else p.repairs.push({key:k,to:0,finish:id,day:s.day,end:Math.min(dayEnd(),s.t+5400)})}
+ if(!s.city.opening&&!s.night)s.floor.doors=Math.max(s.floor.doors,Math.min(dayEnd(),s.t+5400))
  syncEstate();done('Концепция · '+title)
  },styleAudience[id])).join('')
 }

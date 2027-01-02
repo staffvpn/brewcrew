@@ -1,9 +1,15 @@
 // BREW ENGINE • premises, guests and career
 const locationsBC=[
- {name:'Типография',city:'Москва',rent:4900,traffic:1,theme:'base',kind:'manager',desc:'Действующий штат, предстоит приём смены. Долг по зарплате 18 400 ₽. На счёте 147 850 ₽. Тебе идёт 3% выручки.'},
- {name:'Проходной двор',city:'Петербург',rent:3450,traffic:.94,theme:'soviet',kind:'buy',desc:'Потрёпанная точка. Один бариста, течёт труба. На руках 86 000 ₽, через 21 день платёж банку 99 000 ₽.'},
- {name:'Пустой цех',city:'Москва',rent:4250,traffic:1.04,theme:'loft',kind:'empty',desc:'Пустой зал и кредит 230 000 ₽. Через 30 дней вернуть 264 500 ₽. Выбирай оборудование и работай сам.'},
- {name:'Во дворе',city:'Петербург',rent:3100,traffic:.86,theme:'scandi',kind:'empty',desc:'Своих 155 000 ₽. Кредитов нет, персонала тоже. Тихое место с низкой арендой. Летом выручит веранда.'}
+ {name:'Действующая кофейня в центре',city:'Москва',rent:4900,traffic:1,theme:'base',kind:'manager',desc:'Действующий штат, предстоит приём смены. Долг по зарплате 18 400 ₽. На счёте 147 850 ₽. Тебе идёт 3% выручки.'},
+ {name:'Кофейня после банкротства',city:'Петербург',rent:3450,traffic:.94,theme:'soviet',kind:'buy',desc:'Потрёпанная точка. Один бариста, течёт труба. На руках 86 000 ₽, через 21 день платёж банку 99 000 ₽.'},
+ {name:'Пустое помещение в новом ЖК',city:'Москва',rent:4250,traffic:1.04,theme:'loft',kind:'empty',desc:'Пустой зал и кредит 230 000 ₽. Через 30 дней вернуть 264 500 ₽. Выбирай оборудование и работай сам.'},
+ {name:'Тихий жилой двор',city:'Петербург',rent:3100,traffic:.86,theme:'scandi',kind:'empty',desc:'Своих 155 000 ₽. Кредитов нет, персонала тоже. Тихое место с низкой арендой. Летом выручит веранда.'},
+ {name:'У метро',city:'Москва',rent:6750,traffic:1.55,theme:'base',kind:'empty',desc:'Сильный утренний поток. Маленький зал, дорогая аренда, кредит.'},
+ {name:'Бизнес-центр',city:'Москва',rent:6200,traffic:1.24,theme:'minimal',kind:'buy',desc:'Готовая кофейня с оборудованием, остатками и чужими обещаниями. Офисы; выходные непредсказуемы.'},
+ {name:'Старый промышленный квартал',city:'Петербург',rent:4200,traffic:.88,theme:'loft',kind:'empty',desc:'Большой зал и дешёвые метры. Вложиться в коммуникации придётся самому.'},
+ {name:'Премиальный ЖК',city:'Москва',rent:7900,traffic:1.08,theme:'minimal',kind:'buy',desc:'Хорошая отделка, требовательные соседи и персонал. Не всё оборудование принадлежит арендатору.'},
+ {name:'У городского парка',city:'Петербург',rent:4350,traffic:1.14,theme:'scandi',kind:'empty',desc:'Летом оживлённо, зимой тихо. Веранда и погода меняют выручку.'},
+ {name:'Студенческий квартал',city:'Москва',rent:3900,traffic:1.2,theme:'neon',kind:'buy',desc:'Готовая недорогая точка. Студенты, ноутбуки, чувствительность к ценам.'}
 ]
 const place=()=>{let p=locationsBC[s.city.site]||locationsBC[0];return {...p,rent:(s.city.property?.rent??p.rent)+(typeof longRent==='function'?longRent():0)}}
 const knownGuests=[
@@ -33,10 +39,10 @@ function createCafe(which,seed=Date.now()>>>0){
  s.style=p.theme;s.weather=which===1?1:0;s.start=false
  s.owed=s.promise=s.plot=0;s.habits={call:true,key:true,after:true};s.cases=[];s.guests=[];s.log=[]
  s.stats=totals();s.rate=which===1?3.9:4.2;s.t=which===1?28800:21600;s.cool=s.t+810
- s.cash=[0,86000,230000,155000][which];s.staff=which===1?[s.staff[1]]:[]
- s.stock=goods.map((v,i)=>which===1&&i<4?[{n:[1800,6800,12,25][i],exp:[17,3,2,6][i]}]:[])
- s.wear=which===1?77:0;s.help=0;s.floor.manager={x:.48,y:.86};s.floor.officeAt=s.t+60
- if(which!==3)s.debts.push({day:which===1?21:30,n:which===1?99000:264500,label:'Банк · помещение',bank:true})
+ s.cash=[0,86000,230000,155000,240000,117000,245000,155000,190000,98000][which];s.staff=p.kind==='buy'?[s.staff[1],...(which!==1&&hashUnit(seed,33)>.25?[s.staff[0]]:[])]:[]
+ s.stock=goods.map((v,i)=>p.kind==='buy'&&i<4?[{n:Math.round([1800,6800,12,25][i]*(.6+hashUnit(seed,40+i))),exp:[17,3,2,6][i]}]:[])
+ s.wear=p.kind==='buy'?Math.round(propertyProfiles[which].finish[2]+hashUnit(seed,19)*12):0;s.help=0;s.floor.manager={x:.48,y:.86};s.floor.officeAt=s.t+60
+ if(which!==3)s.debts.push({day:p.kind==='buy'?21:30,n:p.kind==='buy'?(which===1?99000:Math.round(s.cash*1.12)):Math.round(s.cash*1.15),label:'Банк · помещение',bank:true})
  if(which===1){
   u.dirt=44;u.decay=57;startLeak()
   record('За ключи не взяли ни рубля. Вода уже включена. Отключить пока не получается.')
@@ -50,9 +56,9 @@ function prepareCafe(which,seed=Date.now()>>>0){
  const u=s.city;
  s.t=21600;s.start=false;s.night=false;s.guests=[];s.visit=null;s.cases=[];s.log=[];s.stats=totals();s.reviews=[];s.tables=[0,0];s.seq=0;
  s.cool=s.t+810;s.next=120;s.help=0;s.floor.officeAt=s.t+900;s.floor.doors=0;s.floor.visits=0;s.floor.regular=0;s.floor.book=0;
- u.hours={};u.marks={};u.members=knownGuests.map(()=>({visits:0,loyalty:0,points:0,next:0}));u.leak=0;u.opening=true;u.fitted=which<2;
- u.prelaunch={pipe:which===1};estateInit(true,seed);syncEstate();
- if(which===0){s.cash=147850;s.stock=goods.map((g,i)=>i<4?[{n:[2400,9500,10,26][i],exp:[21,3,2,6][i]}]:[])}
+ u.hours={};u.marks={};u.members=knownGuests.map(()=>({visits:0,loyalty:0,points:0,next:0}));u.leak=0;u.opening=true;u.fitted=locationsBC[which].kind!=='empty';
+ u.prelaunch={pipe:which===1||locationsBC[which].kind==='buy'&&hashUnit(seed,12)<.22};estateInit(true,seed);syncEstate();
+ if(typeof worldPrepare==='function')worldPrepare(which,seed);if(which===0){s.cash=147850;s.stock=goods.map((g,i)=>i<4?[{n:[2400,9500,10,26][i],exp:[21,3,2,6][i]}]:[])}
  for(const a of [...s.staff,s.me].filter(Boolean)){a.work=null;a.until=0}
  record(which===0?'Владелец передал ключи. Команда ждёт распоряжений, двери закрыты.':which===1?'Принял старую кофейню. Под раковиной мокро. Двери закрыты.':'Получил ключи от пустого помещения. До открытия ни одного гостя.');
  return s
@@ -72,7 +78,7 @@ function fitOut(level){
 function launchCafe(){
  const u=s.city
  if(!u.opening||!u.fitted||!dishes.some((d,i)=>available(i)))return false
- u.opening=false;s.start=false;const solo=!s.staff.some(a=>a.job==='Бариста'&&!a.away);s.help=solo?82799:0;s.floor.post=solo?'bar':'hall';record(solo?'Открылись. Ты ведёшь бар до выхода сотрудника или ухода в зал.':'Открылись. Команда за стойкой.');if(s.owed&&!has('pay'))add('pay','Лера','А нам за прошлый месяц сегодня отдадут?',index(0));if(u.prelaunch?.pipe)startLeak();careerLaunch();arrive();if(typeof firstShiftArm==='function')firstShiftArm();return true
+ u.opening=false;s.start=false;const solo=!s.staff.some(a=>a.job==='Бариста'&&!a.away);s.help=solo?(dayEnd()-1):0;s.floor.post=solo?'bar':'hall';record(solo?'Открылись. Ты ведёшь бар до выхода сотрудника или ухода в зал.':'Открылись. Команда за стойкой.');if(s.owed&&!has('pay'))add('pay','Лера','А нам за прошлый месяц сегодня отдадут?',index(0));if(u.prelaunch?.pipe)startLeak();careerLaunch();if(typeof worldLaunch==='function')worldLaunch();arrive();if(typeof firstShiftArm==='function')firstShiftArm();return true
 }
 function onPatio(h=Math.floor(s.t/3600)){
  const m=new Date(Date.UTC(2026,6,2+s.day)).getUTCMonth()
