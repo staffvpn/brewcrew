@@ -1,13 +1,13 @@
 // January–February 2027: rewards are real persistent entitlements. Stars checkout
 // remains disabled pending Telegram/backend integration. No ordinary career XP.
 const seasonId='nord-2027-01-02',seasonMax=30,seasonStep=30
-const seasonSlots={uniform:'uniform','paper-cups':'cups',cups:'cups','tile-check':'floor','tile-terra':'floor','tile-concrete':'floor','counter-flute':'bar','sign-neon':'sign','grinder-single':'grinder'}
+const seasonSlots={uniform:'uniform','paper-cups':'cups',cups:'cups','tile-check':'floor','tile-terra':'floor','tile-concrete':'floor','counter-flute':'bar','sign-neon':'sign','grinder-single':'grinder','grinder-tall':'grinder','grinder-round':'grinder','tile-wood':'floor','counter-block':'bar','counter-tile':'bar',sign:'sign'}
 const seasonRewardIds=[...new Set(Object.values(shopSeasonMilestones).flat().map(x=>x[0]))]
 const seasonStyles={oak:'base',walnut:'base',cream:'minimal',zinc:'loft',black:'loft',petrol:'scandi',wine:'scandi',olive:'base',rust:'loft',ice:'minimal',terra:'scandi',blue:'neon',violet:'neon'}
 // Register exclusives without inserting them into ordinary rotating ruble stock.
-for(const id of seasonRewardIds){
+for(const id of new Set([...seasonRewardIds,...shopItems.filter(a=>['district','star'].includes(a.channel)).map(a=>a.id)])){
  const a=shopItem(id);if(!a||a.kind!=='preview'||a.channel==='reward')continue
- let kind=a.shape.startsWith('sofa')?'sofa':a.shape.startsWith('table')||a.shape==='chair'?'seat':a.shape.startsWith('plant')?'plant':a.shape.startsWith('lamp')||a.shape.startsWith('statue')||a.shape==='audio'?'decor':null
+ let kind=a.shape.startsWith('sofa')?'sofa':a.shape.startsWith('table')||a.shape==='chair'?'seat':a.shape.startsWith('plant')?'plant':a.shape.startsWith('lamp')||a.shape.includes('statue')||a.shape==='audio'?'decor':null
  if(kind&&!furnitureCatalog.some(c=>c.id===id))furnitureCatalog.push({id,name:a.name,kind,cost:0,tone:shopPalettes[a.palette][2],rare:a.rarity,style:seasonStyles[a.palette]||'base',comfort:Math.min(8,2+a.rarity*2),desc:a.desc,design:id,rewardOnly:true})
  if(a.shape.startsWith('machine')&&!coffeeModels.some(c=>c.id===id)){
   let groups=a.shape==='machine-lever'?1:a.shape==='machine-future'||a.shape==='machine-trio'?3:2

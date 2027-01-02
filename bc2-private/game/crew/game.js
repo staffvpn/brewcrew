@@ -17,7 +17,7 @@ const key=('bc2.closed.'+String(globalThis.BC2_TEST_UID||'guest')+'.'+'bc2.print
 let speed=1,pause=false,active='',historyStack=[],handlers=[],payload,cart=baseCart(),dirty='',clock=0,prev=0,awayText='',timer,ac
 function save(){try{const last=Date.now();localStorage.setItem(key,JSON.stringify({...s,last,pause}));s.last=last}catch{notify('Браузер не разрешил сохранить игру')}}
 // Owner's one-time test credit. The bearer key is never part of the published source.
-const ownerCreditHash='8b743a92fe3e7ee4b6367a51a28d387ff80c199ceb468d5869506e82e985e3b7', ownerCreditKey=('bc2.closed.'+String(globalThis.BC2_TEST_UID||'guest')+'.'+'bc2.owner.test.credit.2027-01'), ownerCreditAmount=5000000
+const ownerCreditHash='8b743a92fe3e7ee4b6367a51a28d387ff80c199ceb468d5869506e82e985e3b7', ownerCreditKey='bc2.owner.test.credit.2027-01', ownerCreditAmount=5000000
 let ownerCreditBusy=false,ownerCreditEligible=false
 async function ownerCreditValid(token){
  if(typeof token!=='string'||!/^[-_A-Za-z0-9]{43}$/.test(token)||!globalThis.crypto?.subtle)return false
@@ -31,12 +31,12 @@ function writeOwnerCredit(state,storage,paused,now=Date.now()){
  // Also keep a separate browser marker to prevent redeeming a second career after archiving.
  const existing=JSON.parse(storage.getItem(key)||'null')
  if(!existing||existing.v!==2||!state||state.v!==2||!Number.isFinite(state.cash))return 'no-save'
- if(storage.getItem(ownerCreditKey)==='used'||existing.ownerTestCredit===ownerCreditKey||state.ownerTestCredit===ownerCreditKey)return 'used'
+ if(storage.getItem('bc2.closed.'+String(globalThis.BC2_TEST_UID||'guest')+'.'+ownerCreditKey)==='used'||existing.ownerTestCredit===ownerCreditKey||state.ownerTestCredit===ownerCreditKey)return 'used'
  const next={...state,cash:state.cash+ownerCreditAmount,ownerTestCredit:ownerCreditKey,last:now,pause:paused,
  log:[{text:'Тестовый капитал владельца · +5 000 000 ₽ (без кредита)',day:state.day,t:state.t},...(state.log||[])].slice(0,120)}
  storage.setItem(key,JSON.stringify(next))
  Object.assign(state,next)
- try{storage.setItem(ownerCreditKey,'used')}catch{}
+ try{storage.setItem('bc2.closed.'+String(globalThis.BC2_TEST_UID||'guest')+'.'+ownerCreditKey,'used')}catch{}
  return 'credited'
 }
 async function redeemOwnerCredit(){
@@ -361,7 +361,7 @@ function financePanel(){
 }
 function lossDetails(v){return v.lost?hint('Не дождались · '+v.queue+' &nbsp; Стоп-лист · '+v.short+' &nbsp; Цены · '+v.price):''}
 function report(v){
- return head('День '+v.day)+line('Выручка',M(v.sales))+(v.tips?line('Чаевые за запару',M(v.tips)):'')+(v.office?line('Офис · '+v.boxes+' шт.',M(v.office)):'')+line('Обслужено / ушло',v.served+' / '+v.lost)+lossDetails(v)+line('Сырьё и потери',M(v.cost+v.loss))+line('Начислено персоналу',M(v.wages))+line('Аренда и коммунальные',M(v.rent??4900))+(v.overhead?line('Упаковка и сборы',M(v.overhead)):'')+(v.lease?line('Лизинг оборудования',M(v.lease)):'')+(v.fee?line('Управляющему',M(v.fee)):'')+line('После прямых затрат',M(v.delta??v.sales-v.cost-v.loss-v.wages-4900))
+ return head('День '+v.day)+line('Выручка',M(v.sales))+(v.tips?line('Чаевые за запару',M(v.tips)):'')+(v.office?line('Офис · '+v.boxes+' шт.',M(v.office)):'')+line('Обслужено / ушло',v.served+' / '+v.lost)+lossDetails(v)+line('Сырьё и потери',M(v.cost+v.loss))+line('Начислено персоналу',M(v.wages))+(v.reliefCost?line('Доплата и подмены',M(v.reliefCost)):'')+line('Аренда и коммунальные',M(v.rent??4900))+(v.overhead?line('Упаковка и сборы',M(v.overhead)):'')+(v.lease?line('Лизинг оборудования',M(v.lease)):'')+(v.fee?line('Управляющему',M(v.fee)):'')+line('После прямых затрат',M(v.delta??v.sales-v.cost-v.loss-v.wages-4900))
 }
 function upgradesPanel(){
  return (s.slow||s.grinderDay?btn('Купить кофемолку · 9 000 ₽',()=>{if(spend(9000,'Кофемолка')){remove('mill');s.grinderDay=0;s.slow=false;update()}}):'')+head('Оборудование')+shopUpgrade('autoReceipt','Автовыдача чеков',5700,'Печать на каждый новый заказ. Убирает риск штрафа за забытый чек.')+
@@ -574,7 +574,7 @@ function bootGame(mode='resume',quiet=false,venue=null,seed=Date.now()>>>0){
  topBar();startArt();if(awayText)notify(awayText);awayText='';prev=performance.now();setInterval(loop,100);setInterval(()=>{if(!document.hidden)save()},5000)
  // A fresh start must be written now, not on the next timer.
  if(mode==='new'||quiet)save()
- if(s.city.opening)route('opening')
+ if(typeof ownerMaxRedeem==='function')ownerMaxRedeem();if(s.city.opening)route('opening')
  if(mode==='resume'){redeemOwnerCredit();if(typeof redeemOwnerSeason==='function')redeemOwnerSeason()}
 }
 function mountEntry(){
@@ -602,4 +602,4 @@ function mountEntry(){
  age.focus()
 }
 if(document.documentElement?.dataset?.entry==='locked')mountEntry()
-else{ownerCreditEligible=load();topBar();startArt();if(awayText)notify(awayText);awayText='';prev=performance.now();setInterval(loop,100);setInterval(()=>{if(!document.hidden)save()},5000);gameInitialized=true;redeemOwnerCredit();if(typeof redeemOwnerSeason==='function')redeemOwnerSeason()}
+else{ownerCreditEligible=load();topBar();startArt();if(awayText)notify(awayText);awayText='';prev=performance.now();setInterval(loop,100);setInterval(()=>{if(!document.hidden)save()},5000);gameInitialized=true;if(typeof ownerMaxRedeem==='function')ownerMaxRedeem();redeemOwnerCredit();if(typeof redeemOwnerSeason==='function')redeemOwnerSeason()}

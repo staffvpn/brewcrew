@@ -144,7 +144,7 @@ function cityClose(){
  v.fee=place().kind==='manager'?Math.round(v.sales*.03):0
  v.overhead=Math.round(Math.max(0,v.sales)*.085)+14*v.served+Math.round(11*(v.boxes||0))
  s.cash-=v.overhead;v.spent+=v.overhead
- v.delta=v.sales-v.cost-v.loss-v.wages-v.rent-v.fee-v.overhead-(v.lease||0)
+ v.delta=v.sales+(v.tips||0)-v.cost-v.loss-v.wages-v.rent-v.fee-v.overhead-(v.lease||0)-(v.reliefCost||0)
  if(v.fee){s.cash-=v.fee;s.stats.spent+=v.fee;u.salary+=v.fee}
  v.flow=u.hours;v.errors=u.marks.miss||0;v.bad=u.marks.bad||0
  v.score=s.rate;v.cash=s.cash-v.rent;if(typeof progressClose==='function')progressClose(v)

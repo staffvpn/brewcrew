@@ -232,7 +232,7 @@ function rushRecall(){
  if(!a)return false
  const pay=Math.round(a.pay*.22/50)*50
  if(!spend(pay,'Срочный вызов · '+a.name))return false;e.recall=1
- if(rushRandom(rushState())<clamp(.22+a.trust*.007,.15,.87)){a.rushRecallDay=s.day;a.rushRecallUntil=s.t+1800;a.until=s.t+100;a.reason='Опаздывает';note(a,'Согласился приехать с выходного/вне смены за доплату.');return true}
+ if(rushRandom(rushState())<clamp(.22+a.trust*.007,.15,.87)){s.stats.reliefCost=(s.stats.reliefCost||0)+pay;a.rushRecallDay=s.day;a.rushRecallUntil=s.t+1800;a.until=s.t+100;a.reason='Опаздывает';note(a,'Согласился приехать с выходного/вне смены за доплату.');return true}
  // Refund when the called employee refuses. Neither wages nor cash are magically lost.
  s.cash+=pay;s.stats.spent-=pay;note(a,'Не смог выйти вне графика.');return false
 }

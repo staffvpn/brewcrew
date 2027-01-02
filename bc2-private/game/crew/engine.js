@@ -34,7 +34,7 @@ function cost(i){return dishes[i][2].reduce((v,n,j)=>v+n*(s.stock[j][0]?.unit??s
 function consume(g){let total=dishes[g.d][2].reduce((v,n,i)=>v+(n?drawLot(i,n,g):0),0);s.stats.cost+=total;return total}
 function sell(g){beforeSale(g);const u=s.city;let h=Math.floor(s.t/3600),b=u.hours[h]??={visits:0,sales:0,peak:0};b.sales+=g.price;s.cash+=g.price;s.stats.sales+=g.price
 s.stats.checks.unshift([s.t,g.d,g.price,rnd()<.23?'Наличные':'Карта',g.filter?'Фильтр':null]);s.stats.checks.length=Math.min(40,s.stats.checks.length);if(!offline)sound('cash')}
-function spend(n,why){if(n>s.cash){notify('Не хватает '+money(n-s.cash));return false}s.cash-=n;s.stats.spent+=n;record(why+' · −'+money(n));return true}
+function spend(n,why){if(!Number.isFinite(n)||n<0)return false;if(n>s.cash){notify('Не хватает '+money(n-s.cash));return false}s.cash-=n;s.stats.spent+=n;record(why+' · −'+money(n));return true}
 function feedback(positive,reason,stars=null){
  // Graded outcomes: a good drink with a short delay is a three- or four-star
  // experience, not the same as an unresolved complaint. Walkaways are less
@@ -96,8 +96,8 @@ function exit(g,bad=false){if(g.stage==='exit')return
 function finish(g){
  if(g.socialIssueId&&has('social:'+g.socialIssueId)){g.end=s.t+15;return}
  if(cityComplaint(g))return
- s.stats.served++;if(typeof progressEarn==='function'&&!g.careerCounted){g.careerCounted=true;progressEarn('service',1)}if(typeof seasonEarn==='function'&&!g.seasonCounted&&(g.d<4||[5,6,7,8].includes(g.d)||g.filter)){seasonEarn(1);g.seasonCounted=true}if(g.bulk){g.stage='exit';g.end=s.t+2;return}
- const late=s.t-g.born>g.patience||g.wantsSeat&&firstTable()<0
+ if(!g.servedCounted){s.stats.served++;g.servedCounted=true}if(typeof progressEarn==='function'&&!g.careerCounted){g.careerCounted=true;progressEarn('service',1)}if(typeof seasonEarn==='function'&&!g.seasonCounted&&(g.d<4||[5,6,7,8].includes(g.d)||g.filter)){seasonEarn(1);g.seasonCounted=true}if(g.bulk){g.stage='exit';g.end=s.t+2;return}
+ const late=s.t-g.born>g.patience
  if(late&&rnd()<(s.t-g.born>g.patience+180?.56:.13)&&!s.cases.some(c=>c.id==='late')){g.stage='angry';g.end=s.t+235;bindGuest('late','Гость у выдачи','Я уже опаздываю. Можно хотя бы деньги вернуть?',g,g.end);return}
  visitMemory(g,!late)
  feedback(!late,late?'Кофе отличный, но ждать пришлось дольше, чем хотелось.':pick(['Уже помнят, что мне без сахара.','У окна есть розетка. Кофе тоже есть.','С утра тут спасают людей.']),late?clamp(s.t-g.born>g.patience+240?2:4-Math.floor(Math.max(0,s.t-g.born-g.patience)/120),2,4):5)
@@ -243,7 +243,7 @@ function morning(){
  if(s.trial)s.trial.end=s.t+Math.max(300,s.trial.end-82800)
  for(let c of s.cases)c.deadline=0
  receiveOrder()
- for(let d of s.debts)if(!d.hold&&d.day<s.day&&d.n<=s.cash){s.cash-=d.n;s.stats.spent+=d.n;record('Оплачено · '+d.label+' '+money(d.n));d.n=0}
+ for(let d of s.debts)if(!d.hold&&d.day<=s.day&&d.n<=s.cash){s.cash-=d.n;s.stats.spent+=d.n;record('Оплачено · '+d.label+' '+money(d.n));d.n=0}
  s.debts=s.debts.filter(d=>d.n)
  if(!s.debts.some(d=>d.day<s.day))remove('arrears');else add('arrears','Бухгалтер','На счёте не хватает на просроченные платежи.')
  cityMorning()

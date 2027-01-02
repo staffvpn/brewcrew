@@ -253,7 +253,7 @@ function wing(start,end,side){
 function background(g){
  left=g.left;W=g.W;H=g.H;DOOR=g.door;TABLES=[]
  st={...(SCENE_STYLES[s.style]||SCENE_STYLES.base)};let p=estate();if(p){let w=SCENE_STYLES[p.finish.wall]||st,f=SCENE_STYLES[p.finish.floor]||st,b=SCENE_STYLES[p.finish.bar]||st;Object.assign(st,{wall:w.wall,wall2:w.wall2,trim:w.trim,brick:w.brick,tiles:w.tiles,floor:f.floor,fA:f.fA,fB:f.fB,face:b.face,top:b.top,topEdge:b.topEdge,panel:b.panel,lampC:(SCENE_STYLES[p.finish.light]||st).lampC})}
- if(typeof seasonColors==='function'){const f=seasonColors('floor'),b=seasonColors('bar'),a=seasonEquipped('floor');if(f)Object.assign(st,{floor:a.shape==='tile-check'?'checker':a.shape==='tile-terra'?'terrazzo':'concrete',fA:f[2],fB:f[3]});if(b)Object.assign(st,{face:b[1],top:b[3],topEdge:b[0],panel:b[2],brick:true,tiles:false,light:false,neon:false})}
+ if(typeof seasonColors==='function'){const f=seasonColors('floor'),b=seasonColors('bar'),a=seasonEquipped('floor');if(f)Object.assign(st,{floor:a.shape==='tile-check'?'checker':a.shape==='tile-terra'?'terrazzo':a.shape==='tile-wood'?'wood':'concrete',fA:f[2],fB:f[3]});if(b)Object.assign(st,{face:b[1],top:b[3],topEdge:b[0],panel:b[2],brick:seasonEquipped('bar').shape==='counter-flute',tiles:seasonEquipped('bar').shape==='counter-tile',light:false,neon:false})}
  S={weather:s.weather===1?'rain':'sun',name:'BREW  CREW'}
  u={decor:s.gear.includes(3)?17:4,menu:9,sign:s.style==='neon'?12:3,machine:s.gear.includes(0)?12:3,register:10,showcase:10}
  let c=PX.paper(W*2,H*2);use(c)

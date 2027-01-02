@@ -52,12 +52,12 @@ function merchDetail(id){
  let h='<div class="merch-detail rarity-'+a.rarity+'">'+shopThumbnail(a.id,'merch-detail-art')+'</div>'+head(a.name)+line('Редкость',rarityNames[a.rarity])+line('Цена',merchPrice(a))+hint(a.desc)
  if(typeof progressItemLevel==='function'&&!progressAllowed(progressItemLevel(id)))return h+hint('Откроется на уровне '+progressItemLevel(id)+'. Награда останется в коллекции.')+btn('Развитие кофейни',link('progress'))+btn('Назад',back)
  if(seasonOwned(id)){
-  h+=hint('Получено в сезонном пропуске. Повторно платить не нужно.')
+  h+=hint(s.city.ownerMax?'Получено для теста владельца. Повторно платить не нужно.':'Получено в сезонном пропуске. Повторно платить не нужно.')
   const x=seasonState(),i=coffeeModels.findIndex(m=>m.id===id),slot=seasonSlots[a.shape],furniture=[...(estate()?.storage||[]),...(estate()?.items||[])].filter(v=>v.sku===id)
   if(i>=0){const m=coffeeModels[i];h+=line('Группы',m.groups)+line('Скорость относительно базовой',Math.round(100/m.pace)+'%')+line('Коэффициент износа',m.wear.toFixed(2));h+=estate()?.machine===i?hint('Уже установлена в зале.'):btn('Установить бесплатно',()=>{if(seasonMachineInstall(id)){update();notify('Установлено из коллекции')}else notify('Заверши заказы, обустрой помещение или закрой лизинг')},'','primary')}
   else if(furniture.length)h+=furniture.map(v=>btn(storedItem(v.id)?'Поставить в зал':'Переставить в зале',()=>route('placement',{id:v.id}),'','primary')).join('')
   else if(slot)h+=btn(x.equipped[slot]===id?'Снять оформление':'Применить в кофейне',()=>{if(seasonEquip(id)){update();notify('Оформление изменено')}},'','primary')
-  else h+=hint('Награда находится в коллекции.')
+  else h+=hint('Дизайн находится в коллекции; установка этой модели пока не подключена.')
   return h+btn('Мои награды',link('seasoninventory'))+btn('Назад',back)
  }
  if(a.channel==='rub'&&a.kind==='machine'){

@@ -22,7 +22,7 @@ function reliefCallEmployee(uid){
  const ok=rnd()<clamp(.24+a.trust*.006-a.stress*.0018,.15,.86)
  if(!ok){reliefLog(a.name+': «Сегодня никак. Я телефон сейчас выключу».');return false}
  if(!spend(fee,'Доплата за срочный выход · '+a.name))return false
- a.rushAbsentDay=0;a.rushRecallDay=s.day;a.rushRecallUntil=82800;a.until=Math.min(81900,s.t+450+Math.round(rnd()*450));a.reason='Опаздывает';note(a,'Договорились о срочном выходе с доплатой.');reliefLog(a.name+' будет к '+time(a.until));return true
+ s.stats.reliefCost=(s.stats.reliefCost||0)+fee;a.rushAbsentDay=0;a.rushRecallDay=s.day;a.rushRecallUntil=82800;a.until=Math.min(81900,s.t+450+Math.round(rnd()*450));a.reason='Опаздывает';note(a,'Договорились о срочном выходе с доплатой.');reliefLog(a.name+' будет к '+time(a.until));return true
 }
 function reliefOptions(){
  const r=reliefState(),options=[{id:'agency',title:'Агентство подмен',cost:5700,chance:.78,delay:650,source:'Агентство',info:'Подмена до закрытия. Сотрудник может оказаться новичком, опытным или с похмелья.'},{id:'district',title:'Позвонить в соседнюю кофейню',cost:3300,chance:clamp(.40+s.city.local*.013,.20,.75),delay:750,source:'Соседняя кофейня',info:'Если помогут, останется долг в отношениях. В другой день могут попросить об ответной услуге.'}]
@@ -61,7 +61,7 @@ function reliefTick(){
   if(look==null){s.cash+=q.fee;s.stats.spent=Math.max(0,s.stats.spent-q.fee);reliefLog('Подмена не поместилась в штат. Деньги вернули.');return}
   let a=person(q.name,'Бариста',q.skill,0,'Подмена до закрытия · '+q.source,look);a.gender=q.gender;a.relief=true;a.reliefFee=q.fee;a.trust=q.contact?65:52;a.trait=q.state==='bad'?'На нервах':q.state==='star'?'Железные нервы':q.state==='new'?'Доверчивый':'Сова';a.stress=q.state==='bad'?40:12
   if(q.state==='bad'){a.until=s.t+180;a.reason='Приводит себя в порядок';note(a,'Я вообще норм. Просто вчера был корпоратив.')}
-  staffLife(a);s.staff.push(a);reliefLog(a.name+' на смене'+(q.state==='star'?' · очень опытный специалист':q.state==='bad'?' · кажется, после вчерашнего':q.state==='new'?' · предстоит подсказать':''))
+  staffLife(a);s.stats.reliefCost=(s.stats.reliefCost||0)+q.fee;s.staff.push(a);reliefLog(a.name+' на смене'+(q.state==='star'?' · очень опытный специалист':q.state==='bad'?' · кажется, после вчерашнего':q.state==='new'?' · предстоит подсказать':''))
   remove('staff-shortage')
  }
  const available=reliefPresent().length
