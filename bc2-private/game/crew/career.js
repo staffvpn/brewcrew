@@ -26,7 +26,7 @@ function careerPanel(){
 }
 function confirmVenue(i){
  let p=locationsBC[i],u=s.city,capital=Math.min(130000,Math.max(0,s.cash+35000+s.gear.length*12000-due()))
- return head(p.name+' · '+p.city)+hint(p.desc)+hint(propertyDescription(i))+line('Аренда в сутки',M(p.rent))+
+ return head(p.name+' · '+p.city)+hint(p.desc)+hint(propertyDescription(i))+line('Стартовая аренда в сутки',M(Math.round(p.rent*.27)))+hint('По мере развития растут расходы на аренду и коммерческое обслуживание.')+
  btn('Начать в этом помещении',()=>switchVenue(i,false,u.failed),u.failed?'Закрытая точка останется в прошлом.':'Активная смена уйдёт в архив.','primary')+
  (!u.failed&&place().kind!=='manager'&&!u.opening?btn('Продать текущую точку и перейти',link('sale:'+i),'На новое место перейдёт '+M(capital)+' после расчётов. Потребуется подтверждение.'):'')+btn('Назад',back)
 }
@@ -90,7 +90,7 @@ function kitchenPanel(){
 function hiring(){
  let u=s.city
  if(has('offer'))return btn('Решить по стажировке',link('case:offer'),'Пробная смена закончена.','primary')
- if(s.candidate)return intro(s.candidate.look,s.candidate.name,s.candidate.job+' · '+M(s.candidate.pay)+' за смену')+(has('hire')?btn('Начать собеседование',link('case:hire'),'Рабочие вопросы и пробная смена','primary'):hirePanel(s.candidate))
+ if(s.candidate)return intro(s.candidate.look,s.candidate.name,s.candidate.job+' · '+M(depthShiftPay(s.candidate))+' за смену')+(has('hire')?btn('Начать собеседование',link('case:hire'),'Рабочие вопросы и пробная смена','primary'):hirePanel(s.candidate))
  if(s.trial)return head('Пробная смена')+hint('Стажировка · осталось '+minutesTo(s.trial.end)+' мин')+btn('Посмотреть команду',link('team'))
  if(s.search)return head('Вакансия опубликована')+hint('Ищем кандидата. Когда появится отклик, он будет здесь и в телефоне.')+btn('К команде',link('team'))
  if(s.staff.length>=(typeof worldStaffCap==='function'?worldStaffCap():6))return hint('Все места заняты.')
@@ -100,7 +100,7 @@ function hiring(){
 }
 function hirePanel(p){
  let job=p.job
- return intro(p.look,p.name,job+' · '+M(p.pay)+' за смену')+hint(p.bio)+(typeof worldWagePanel==='function'?worldWagePanel(p):'')+
+ return intro(p.look,p.name,job+' · '+M(depthShiftPay(p))+' за смену')+hint(p.bio)+(typeof worldWagePanel==='function'?worldWagePanel(p):'')+
  btn('«Почему ушли?»',()=>{p.ask=true;update()})+(p.ask?'<blockquote>— У нас с шефом было разное видение. Мне хотелось стать старшим по смене. Шеф меня не замечал вообще.</blockquote>':'')+
  btn('Взять на пробную смену',()=>{if(startTrial(p))done('Через пять рабочих часов решишь, оставлять ли сотрудника.');else notify('Дождись открытия')},'Пять игровых часов без оплаты. Можно продолжить на следующий день.','primary')+
  btn('Задать рабочий вопрос',()=>{p.skillAsk=true;update()},job==='Бариста'?'Помол уплыл в запару. Что делать?':job==='Повар'?'Как отдать шесть пашотов?':'С чего начать после завтраков?')+

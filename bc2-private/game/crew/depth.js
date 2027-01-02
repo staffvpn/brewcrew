@@ -121,7 +121,7 @@ function lifeTick(){
    remove(c.id);note(a,'Разговор остался без ответа.');depthRemember(c,'пропущено')
   }
  }
- if(s.t%300!==0||s.night||s.start||s.city.opening||s.cases.filter(c=>c.kind).length>=2)return
+ if((typeof worldLearning==='function'&&worldLearning())||s.t%300!==0||s.night||s.start||s.city.opening||s.cases.filter(c=>c.kind).length>=2)return
  let q=coffeeLine().length,team=s.staff.filter(a=>!a.temp&&!a.away&&a.until<=s.t&&depthShiftAllowed(a)),dirt=s.city.dirt
  for(let a of team){
   let p=staffLife(a);p.energy=clamp(p.energy-(a.work?.type ? .24:.04),0,100)

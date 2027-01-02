@@ -11,11 +11,11 @@ function merchOffer(a){
  if(seasonOwned(a.id))return 'В коллекции'
  if(a.kind==='machine'){let i=coffeeModels.findIndex(m=>m.id===a.id);return i>=0&&estate()?.machine===i?'Установлена':equipmentAvailable(i)?'В наличии':'Нет в наличии'}
  if(a.channel==='rub'&&a.kind!=='preview')return estate()&&marketOffers().some(c=>c.id===a.id)?'В наличии':'Нет в наличии'
- if(a.channel==='star')return 'Предпросмотр'
+ if(a.channel==='star')return commerceAvailable()?'Купить за Stars':'В Telegram /bc2'
  if(a.channel==='rub')return 'Дизайн · пока недоступен'
  return 'Награда · предпросмотр'
 }
-function merchPrice(a){return a.channel==='rub'?M(a.price):a.channel==='star'?a.price+' ★':'Награда'}
+function merchPrice(a){return a.channel==='rub'?M(coffeeModels.find(m=>m.id===a.id)?.price??furnitureCatalog.find(f=>f.id===a.id)?.cost??a.price):a.channel==='star'?a.price+' ★':'Награда'}
 function merchNav(tab){return '<div class="merch-tabs" aria-label="Разделы магазина">'+merchTabs.map(([k,t])=>'<button class="'+(k===tab?'sel':'')+'"'+call(()=>route('catalog',{tab:k},true))+'>'+t+'</button>').join('')+'</div>'}
 function merchCard(a){return '<button class="merch-card"'+call(()=>route('merchitem:'+a.id))+'><div class="merch-image rarity-'+a.rarity+'">'+shopThumbnail(a.id)+'<span class="merch-rarity">'+rarityNames[a.rarity]+'</span></div><b>'+a.name+'</b><strong>'+merchPrice(a)+'</strong><small>'+merchOffer(a)+'</small></button>'}
 function merchGrid(a){return '<div class="merch-grid">'+a.map(merchCard).join('')+'</div>'}
@@ -30,11 +30,11 @@ function merchCatalog(data={}){
  let channel=tab==='star'?'star':'rub',all=shopItems.filter(a=>a.channel===channel),categories=[['all','Всё'],...Array.from(new Set(all.map(a=>a.category)),c=>[c,c])]
  let content=tab==='rub'
  ?'<div class="merch-balance"><span>Покупки · баланс</span><strong>'+M(s.cash)+'</strong></div>'+hint('Новые столы, диваны, свет, декор и кофемашины уже можно купить в рамках текущей экономики. Остальные модели — на этапе дизайна.')
- :'<div class="merch-info"><b>Stars · коллекционные серии</b><p>Предпросмотр прямых покупок и редких дропов. Предметы только для кофейни. Оплата пока не подключена.</p></div>'
+ :'<div class="merch-info"><b>Stars · коллекционные серии</b><p>Предметы для кофейни. Покупки через официальный счёт Telegram Stars. Начисление после подтверждения оплаты.</p></div>'
  content+='<div class="merch-filters">'+categories.map(([k,n])=>'<button class="'+(k===cat?'sel':'')+'"'+call(()=>route('catalog',{tab,cat:k},true))+'>'+n+'</button>').join('')+'</div>'
  content+=merchGrid(cat==='all'?all:all.filter(a=>a.category===cat))
  if(tab==='rub')content+=btn('Мебель в наличии',link('furnmarket'))+btn('Установленное оборудование',link('equipment'))+btn('Мой зал и мебель',link('roomplan'))
- else if(cat==='all')content+=head('Не только предметы')+merchStarServices()
+ else if(cat==='all')content+=head('Сезонный пропуск')+btn('NORD · 249 ★',link('season'),'30 ступеней бесплатных и премиум-наград')
  return nav+content
 }
 function merchStarServices(){
@@ -69,7 +69,7 @@ function merchDetail(id){
  }else if(a.channel==='rub'&&a.kind!=='preview'){
   if(merchOffer(a)==='В наличии')h+=btn('Купить и выбрать место',()=>route('placement',{sku:id}),'','primary')+btn('Купить на склад',()=>{if(buyFurniture(id,0,0,true)){update();notify('Покупка оформлена')}else notify('Недоступно или не хватает денег')})
   else h+=hint('Эта модель пока недоступна на рынке.')
- }else h+=hint(a.channel==='star'?'Это дизайн будущей покупки. Stars пока не списываются.':a.channel==='rub'?'Дизайн готов, установка в зал пока не подключена.':'Дизайн награды готов. Начисление и установка пока не подключены.')
+ }else if(a.channel==='star')h+=commerceAvailable()?btn('Купить · '+a.price+' ★',()=>commerceBuy(id),'Официальный счёт Telegram','primary'):hint('Открой /bc2 в Telegram для покупки.');else h+=hint(a.channel==='rub'?'Дизайн готов, установка в зал пока не подключена.':'Дизайн награды готов. Начисление и установка пока не подключены.')
  h+=btn('Назад',back)
  return h
 }
@@ -88,8 +88,8 @@ function seasonRewardCard(ref,n,track){
 }
 function merchSeason(){
  const x=seasonState(),level=seasonLevel(x),claimed=Object.keys(x.claimed).length
- let desc=x.owner?'Тестовый доступ владельца · обе дорожки получены, без оплаты Stars.':'Каждые '+seasonStep+' выданных напитков — новая ступень. Бесплатная дорожка доступна всем. Оплата Premium пока не подключена.'
- return merchHero('nord','Январь — февраль','NORD / 02. Зимняя серия для кофейни.','1 января — 28 февраля 2027')+'<div class="merch-info"><b>Сезонный пропуск · 249 ★</b><p>'+desc+'</p></div><div class="merch-season-progress">'+line('Ступень',level+' / '+seasonMax)+line('Получено',claimed+' / 60')+line('Выдано напитков',x.cups.toLocaleString('ru-RU'))+'<div class="merch-meter"><i style="width:'+100*level/seasonMax+'%"></i></div></div>'+btn('Мои награды · '+claimed,link('seasoninventory'),'Мебель, техника, оформление и сертификаты','primary')+(claimed<60?btn('Забрать доступные',()=>{const n=seasonClaimAll();update();notify(n?'Получено наград: '+n:'Нет новых доступных наград')}):'')+'<div class="merch-season-head"><span>№</span><b>Бесплатно</b><b>Премиум</b></div>'+Object.entries(shopSeasonMilestones).map(([level,[free,premium]])=>'<div class="merch-season-row"><strong>'+level+'</strong>'+seasonRewardCard(free,+level,0)+seasonRewardCard(premium,+level,1)+'</div>').join('')
+ let desc=x.owner?'Тестовый доступ владельца · обе дорожки получены, без оплаты Stars.':'Каждые '+seasonStep+' выданных напитков — новая ступень. Бесплатная дорожка доступна всем. Премиум покупается за Stars в Telegram.'
+ return merchHero('nord','Январь — февраль','NORD / 02. Зимняя серия для кофейни.','1 января — 28 февраля 2027')+'<div class="merch-info"><b>Сезонный пропуск · 249 ★</b><p>'+desc+'</p></div><div class="merch-season-progress">'+line('Ступень',level+' / '+seasonMax)+line('Получено',claimed+' / 60')+line('Выдано напитков',x.cups.toLocaleString('ru-RU'))+'<div class="merch-meter"><i style="width:'+100*level/seasonMax+'%"></i></div></div>'+(!x.premium?btn('Купить Premium · 249 ★',()=>commerceBuy('premium-'+seasonId),commerceAvailable()?'Официальный счёт Telegram':'Доступно через /bc2','primary'):'')+btn('Мои награды · '+claimed,link('seasoninventory'),'Мебель, техника, оформление и сертификаты','primary')+(claimed<60?btn('Забрать доступные',()=>{const n=seasonClaimAll();update();notify(n?'Получено наград: '+n:'Нет новых доступных наград')}):'')+'<div class="merch-season-head"><span>№</span><b>Бесплатно</b><b>Премиум</b></div>'+Object.entries(shopSeasonMilestones).map(([level,[free,premium]])=>'<div class="merch-season-row"><strong>'+level+'</strong>'+seasonRewardCard(free,+level,0)+seasonRewardCard(premium,+level,1)+'</div>').join('')
 }
 function seasonInventoryPanel(){
  const x=seasonState(),owned=Object.keys(x.owned).filter(id=>!id.startsWith('collection-')).map(shopItem).filter(Boolean)

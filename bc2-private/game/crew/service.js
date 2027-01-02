@@ -204,7 +204,7 @@ function serviceTick(){
  if(!v&&r.doors<=s.t&&s.t<80300){
   const phoned=r.outreach&&s.t>=r.outreach
   const opportunity=officeOpportunity()
-  const canDropIn=opportunity?.eligible&&!opportunity.used&&s.t>=opportunity.at&&s.t<opportunity.at+2700&&r.bigOrders&&r.officeDay!==s.day&&s.rate>=3.8&&!s.broken&&available(2)
+  const canDropIn=!(typeof worldLearning==='function'&&worldLearning())&&opportunity?.eligible&&!opportunity.used&&s.t>=opportunity.at&&s.t<opportunity.at+2700&&r.bigOrders&&r.officeDay!==s.day&&s.rate>=3.8&&!s.broken&&available(2)
   if(phoned||canDropIn){
    if(opportunity)opportunity.used=true
    if(!r.visits)r.hour=Math.min(72000,Math.max(30600,s.t))

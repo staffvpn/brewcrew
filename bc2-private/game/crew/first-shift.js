@@ -4,11 +4,11 @@ function firstShiftArm(force=false){
  if(s.city.failed||s.city.opening||s.start||!s.city.fitted)return false
  if(s.city.firstShift&&!force)return false
  const tomorrow=s.night||s.t>73800,day=s.day+Number(tomorrow),start=tomorrow?21600:s.t
- s.city.firstShift={day,start,next:start+30,waves:0,waiting:0,incident:0,stage:'prepare',handled:0,missed:0,history:[],slow:false,reviewed:false,done:false}
+ s.city.firstShift={day,start,next:start+1800,waves:0,waiting:0,incident:0,stage:'prepare',handled:0,missed:0,history:[],slow:false,reviewed:false,done:false}
  if(!tomorrow)firstShiftBrief()
  return true
 }
-function firstShiftLive(){const f=s.city.firstShift;if(f&&!f.done&&!f.waves&&s.day>f.day&&!s.night){f.day=s.day;f.start=s.t;f.next=s.t+30;f.brief=false}return f&&!f.done&&!s.night&&!s.city.opening&&f.day===s.day?f:null}
+function firstShiftLive(){const f=s.city.firstShift;if(f&&!f.done&&!f.waves&&s.day>f.day&&!s.night){f.day=s.day;f.start=s.t;f.next=s.t+1800;f.brief=false}return f&&!f.done&&!s.night&&!s.city.opening&&f.day===s.day?f:null}
 function firstShiftCase(id,who,msg,seconds=0,actor=-1){
  const f=firstShiftLive();if(!f||has('first:'+id))return
  add('first:'+id,who,msg,actor,seconds?s.t+seconds:0)
@@ -17,8 +17,8 @@ function firstShiftCase(id,who,msg,seconds=0,actor=-1){
 function firstShiftBrief(){
  const f=firstShiftLive();if(!f||f.brief)return
  f.brief=true
- firstShiftCase('plan','Принять смену',rushPresent().some(a=>a.job==='Бариста')?'У двери уже собираются люди. Кто будет на кассе, кто на кофе? Заодно проверь остатки.':'У двери уже собираются люди. Ты один за баром. Нужен план, иначе очередь разнесёт весь зал.',600)
- record('Первая кризисная смена · начни с распределения работы.')
+ firstShiftCase('plan','Принять смену',rushPresent().some(a=>a.job==='Бариста')?'Начни спокойно. Посмотри зал, распределение ролей и остатки. Тап по заказу ускоряет, по грязному столу — убирает.':'Ты пока один за баром. Тап по заказу помогает обслужить гостя. Позже найми команду.',0)
+ record('Первый день · начни с распределения работы.')
 }
 function firstShiftWave(f){
  if(rushActive()||s.floor.doors>s.t||s.city.powerUntil>s.t||s.t>80400)return false
@@ -27,12 +27,12 @@ function firstShiftWave(f){
   f.next=s.t+120;return false
  }
  remove('first:review');const number=f.waves+1
- if(!rushStart(number===1?2:3))return false
+ if(!rushStart(number===1?1:2))return false
  const e=rushActive(),r=rushState()
  e.intro=true;e.introNo=number;e.cause=number===1?(estate()?.office?'У соседей раннее собрание. Люди пришли за кофе одновременно.':'У остановки скопились люди. Почти все пошли за кофе.'):'Следующая волна: люди увидели открытый бар и подошли почти одновременно.'
- e.end=s.t+(number===1?1110:1300);e.nextArrival=s.t+10;e.nextIncident=s.t+140
+ e.end=s.t+(number===1?440:780);e.nextArrival=s.t+10;e.nextIncident=s.t+140
  f.waves=number;f.stage='rush';f.waveId=e.id;f.incident=0;f.waiting=0;f.slow=true
- for(let j=0;j<(number===1?6:9);j++)rushTicket(r,e)
+ for(let j=0;j<(number===1?2:4);j++)rushTicket(r,e)
  const staff=rushPresent().filter(a=>a.job==='Бариста'&&a.until<=s.t),g=waiting().find(g=>!g.bulk)
  if(staff.length){
   const lines=number===1?['Только открылись, а уже хочется Z-отчёт.','Кто им всем сказал, что мы открылись?','Пять минут назад я протирал стойку. Это был прекрасный период моей жизни.']:['Второй заход. Пожалуйста, не делайте вид, что мы охуенно справились с первым.','Главное не перепутать капучино с заявлением на увольнение.','Счётчик стаканов пошёл, а у меня в голове счётчик до конца смены.']
@@ -56,7 +56,7 @@ function firstShiftTick(){
  let e=rushActive()
  if(e?.intro&&e.id===f.waveId){
   // Exactly one authored incident per wave, only if a real backlog reaches a real worker.
-  if(!f.incident&&s.t-e.start>=85&&waiting().length+rushState().outside.length>=4){
+  if(f.waves>1&&!f.incident&&s.t-e.start>=85&&waiting().length+rushState().outside.length>=4){
    const a=rushPresent().filter(a=>a.job==='Бариста'&&!a.temp&&a.until<=s.t).sort((a,b)=>b.stress-a.stress)[0]
    if(a){
     f.incident=1;rushCancelWork(a);a.until=s.t+460;a.reason=f.waves===1?'Паника':'На перекуре';a.stress=clamp(a.stress+22,0,99)
@@ -76,17 +76,17 @@ function firstShiftTick(){
  }else if(f.stage==='rush'){
   const x=rushState().history.find(h=>h.day===s.day&&h.introNo===f.waves)
   if(x)f.history.push({level:x.level,served:x.served,lost:x.lost,peak:x.peak,peakOut:x.peakOut,sales:x.sales})
-  f.stage=f.waves<2?'recovery':'review';f.next=s.t+1260
+  f.stage=f.waves<1?'recovery':'review';f.next=s.t+1260
   remove('first:queue');remove('first:guest');remove('first:solo')
-  if(f.waves<2)firstShiftCase('review','Между наплывами','Очередь ушла. Есть время проверить склад, вымыть посуду и разобрать работу команды. Скоро люди вернутся.')
-  else firstShiftCase('review','Разбор смены','Две волны позади. Сверь выдачу, потери, остатки и реши, как работать дальше.')
+  if(f.waves<1)firstShiftCase('review','Между наплывами','Очередь ушла. Есть время проверить склад, вымыть посуду и разобрать работу команды. Скоро люди вернутся.')
+  else firstShiftCase('review','Разбор смены','Первая очередь позади. Сверь выдачу, потери, остатки и реши, как работать дальше.')
  }
- if(!e&&f.waves<2&&s.t>=f.next)firstShiftWave(f)
+ if(!e&&f.waves<1&&s.t>=f.next)firstShiftWave(f)
  if(f.stage==='review'&&f.reviewed){f.done=true;f.stage='done';record('Кризисная смена разобрана. Дальше — обычная жизнь района.')}
 }
 function firstShiftClose(){
  const f=s.city.firstShift
- if(f&&!f.done&&f.day===s.day&&offline&&!f.waves){f.day++;f.start=21600;f.next=21630;f.brief=false}
+ if(f&&!f.done&&f.day===s.day&&offline&&!f.waves){f.day++;f.start=21600;f.next=23400;f.brief=false}
  else if(f&&!f.done&&f.day===s.day){f.done=true;f.stage='done';record('Кризисная смена закрыта · решено '+f.handled+', пропущено '+f.missed)}
  s.cases=s.cases.filter(c=>c.kind!=='openingShift')
 }

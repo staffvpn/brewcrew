@@ -1,3 +1,4 @@
+import {bc2PaymentUpdate} from '../_bc2payments.js';
 import {passClosed} from '../_lib.js';
 import {seasonBoostError} from '../_purchases.js';
 import {paymentPayload} from '../_payment.js';
@@ -18,6 +19,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
   }
   let upd;
   try { upd = await request.json(); } catch { return json({ ok: true }); }
+  const bc2=await bc2PaymentUpdate(env,upd);if(bc2)return bc2;
   // оплата звёздами: подтверждаем счёт и записываем покупку
   if (upd.pre_checkout_query) {
     const q = upd.pre_checkout_query;

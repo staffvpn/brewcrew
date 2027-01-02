@@ -203,8 +203,8 @@ function rushTick(){
  if(s.city.powerUntil&&s.city.powerUntil<=s.t){s.city.powerUntil=0;record('Электричество восстановилось.')}
  let e=r.episode
  // Time off-line can finish an already started rush, but won't create unseen extreme waves.
- if(!e&&!offline&&!(typeof firstShiftLive==='function'&&firstShiftLive())&&s.floor.doors<=s.t&&s.t<81500){
-  const seasonWave=typeof firstShiftTick==='function'&&rushDailyWindow(r);if(seasonWave||r.clock>=r.next){rushStart(seasonWave||undefined);e=r.episode}
+ if(!e&&!offline&&(s.day>1||(typeof progressLevel==='function'&&progressLevel()>3))&&!(typeof firstShiftLive==='function'&&firstShiftLive())&&s.floor.doors<=s.t&&s.t<81500){
+  const lvl=typeof progressLevel==='function'?progressLevel():1,count=r.history.filter(x=>x.day===s.day).length,low=lvl<=7,seasonWave=typeof firstShiftTick==='function'&&rushDailyWindow(r);if(count<(low?1:lvl<15?4:lvl<24?7:10)&&(seasonWave||(!low&&r.clock>=r.next))){rushStart(low?1:seasonWave||undefined);e=r.episode}
  }
  r.outside=r.outside.filter(q=>{if(s.t-q.born<q.patience)return true;rushLoss(r,e,'На улице очередь, никто не объясняет сколько ждать.');return false})
  if(r.outside.length&&s.t%10===0&&rushAdmission(r,e,r.outside[0]))r.outside.shift()
@@ -256,8 +256,8 @@ function rushHud(){
  if(active==='rush'&&e){let x=$('rushOccupancy'),y=$('rushServed');if(x)x.textContent=s.guests.filter(inHall).length+' / '+outside;if(y)y.textContent=(s.stats.served-e.base.served)+' / '+(s.stats.lost-e.base.lost)}
  if(rushHudKey!==key){
   rushHudKey=key
-  el.innerHTML=story+first+(e||outside?'<button class="rush-status '+(e?.level===3?'extreme':'')+'" data-go="rush"><strong>'+html(e?rushNames[e.level]:'Очередь на улице')+'</strong><span>Зал '+s.guests.filter(inHall).length+' · улица '+outside+'</span></button>':'')+
-   (c?'<div class="task-rail '+(rushUrgent(c)?'urgent':'')+'"><button class="task-current" data-go="case:'+html(c.id)+'"><span class="task-who">'+(rushUrgent(c)?'СРОЧНО · ':'')+html(c.who)+(deadline?' · '+deadline:'')+'</span><span class="task-msg">'+html(c.msg)+'</span></button><button class="task-count" data-go="tasks" aria-label="Все задачи">'+tasks.length+'<small>задачи</small></button></div>':'')
+  el.innerHTML=(e||outside?'<button class="rush-mini" data-go="rush">⚡ '+s.guests.filter(inHall).length+' / '+outside+'</button>':'')+(c?'<button class="task-mini '+(rushUrgent(c)?'urgent':'')+'" data-go="case:'+html(c.id)+'">'+(rushUrgent(c)?'! ':'')+html(c.who)+(deadline?' · '+deadline:'')+' ›</button>':'')+(tasks.length?'<button class="task-mini-count" data-go="tasks">Задачи '+tasks.length+'</button>':'')+(story?'<button class="story-mini" data-go="longlog">Письма</button>':'')+(first&&!c?'<button class="story-mini" data-go="shift">Первый день</button>':'')
+
  }
  if(c&&rushUrgent(c)){
   let a=s.day+':'+c.id

@@ -14,7 +14,7 @@ function worldPrepare(i,seed){
  else if(loc.kind==='buy'){s.city.dirt=Math.round(propertyProfiles[i].finish[0]*.55);s.city.sink=hashUnit(seed,20)<.45}
 }
 function worldApplyOffer(i,seed){const x=worldOfferChoice;if(!x||x.site!==i||x.seed!==seed)return;let p=estate();p.inspected=!!x.inspected;if(x.rent)p.rent=x.rent;if(x.name)s.city.name=x.name.trim().slice(0,24)||'BREW CREW';worldOfferChoice=null}
-function worldLaunch(){let z=worldState();if(z.handover){z.handover.at=longNow()+1200;record('При передаче ключей остались невыясненные документы. Ответ обещали после открытия.')}z.next=s.day*86400+s.t+35;z.nextMedium=z.next+650;let l=longState();l.next.outside=longNow()+30;l.next.inside=longNow()+270;l.next.wild=longNow()+540}
+function worldLaunch(){let z=worldState();if(z.handover){z.handover.at=longNow()+1200;record('При передаче ключей остались невыясненные документы. Ответ обещали после открытия.')}z.openedAt=longNow();z.next=longNow()+900;z.nextMedium=z.next+1800;let l=longState();l.next.outside=longNow()+1440;l.next.inside=longNow()+3600;l.next.wild=longNow()+5400}
 function worldStaffCap(){return progressLevel()>=20?10:progressLevel()>=10?8:6}
 function worldNightWorker(){
  let day=s.day,workers=s.staff.filter(a=>a.job==='Бариста'&&!a.away&&!a.temp&&!a.relief&&a.rushAbsentDay!==day);if(workers.some(a=>staffLife(a).shift==='night'))return null
@@ -23,19 +23,20 @@ function worldNightWorker(){
  return workers.length>=2&&eligible.length?eligible[(day-1)%eligible.length]:null
 }
 function worldShift(a,p){let h=s.t/3600,night=h>=23;let kind=p.shift;if(a===worldNightWorker())kind='night';return kind==='night'?night:kind==='full'?!night:kind==='early'?h>=6&&h<15:kind==='late'?h>=14&&h<23:false}
-function worldShiftPay(a){let p=staffLife(a),k=a===worldNightWorker()?'night':p.shift;return k==='night'?.72:k==='full'?1:.63}
+function worldShiftPay(a){let p=staffLife(a),k=a===worldNightWorker()?'night':p.shift;return (k==='night'?.72:k==='full'?1:.63)*worldLaborIndex()}
 function worldDemandBase(h,base){
  let loc=s.city.site,night=h<6||h>=23;
  if(night)base=([5,3,2,2,3,6][h]||4)*([1.5,.75,.9,.45,1.9,.25,.5,.75,.25,.65][loc]||1);
- else base*=.48;
+ else base*=.115;
+ if(night)base*=.23;
  let d=new Date(Date.UTC(2026,6,2+s.day)),weekend=[0,6].includes(d.getUTCDay()),summer=d.getUTCMonth()>=4&&d.getUTCMonth()<=8;
  if(loc===5&&weekend)base*=.32;if(loc===8)base*=summer&&s.weather!==1?1.55:.56;if(loc===9&&summer)base*=.65;
  if(typeof estate==='function'&&estate()?.area>65)base*=1.1;
  return base
 }
-function worldQueueCap(){return Math.min(20,7+Math.floor(progressLevel()/3)+Math.floor((estate()?.area||45)/24))}
+function worldQueueCap(){return Math.min(34,7+Math.floor(progressLevel()*.72)+Math.floor((estate()?.area||45)/24))}
 function worldCandidate(a){let skill=a.skill,level=progressLevel();a.pay=Math.max(2300,Math.round((a.pay*(.85+rnd()*.32)+Math.max(0,skill-70)*12+level*13+place().rent*.018)/100)*100);a.askPay=a.pay;a.negotiations=0}
-function worldWagePanel(a){a.askPay??=a.pay;return '<blockquote>— За смену я хочу '+money(a.askPay)+'. '+(a.pay!==a.askPay?'Договорились на '+money(a.pay)+'.':'На меньшую ставку ещё надо договариваться.')+'</blockquote>'+(!a.negotiations?btn('Предложить '+money(Math.round(a.askPay*.90/100)*100),()=>{a.negotiations=1;let p=clamp(.65-(a.skill-50)*.008+(progressLevel()-1)*.008,.12,.8);if(rnd()<p){a.pay=Math.round(a.askPay*.9/100)*100;notify('Кандидат согласился.')}else{notify('Кандидат не согласен. Исходная ставка остаётся.')}update()},'Может отказаться от снижения.'):hint('Ставку уже обсудили.'))}
+function worldWagePanel(a){a.askPay??=a.pay;return '<blockquote>— За смену я хочу '+money(Math.round(a.askPay*worldLaborIndex()))+'. '+(a.pay!==a.askPay?'Договорились на '+money(Math.round(a.pay*worldLaborIndex()))+'.':'На меньшую ставку ещё надо договариваться.')+'</blockquote>'+(!a.negotiations?btn('Предложить '+money(Math.round(a.askPay*.90/100)*100*worldLaborIndex()),()=>{a.negotiations=1;let p=clamp(.65-(a.skill-50)*.008+(progressLevel()-1)*.008,.12,.8);if(rnd()<p){a.pay=Math.round(a.askPay*.9/100)*100;notify('Кандидат согласился.')}else{notify('Кандидат не согласен. Исходная ставка остаётся.')}update()},'Может отказаться от снижения.'):hint('Ставку уже обсудили.'))}
 function worldActor(c){return s.staff.find(a=>a.uid===c.uid)}
 function worldGuest(c){return s.guests.find(g=>g.id===c.worldGuest&&g.stage!=='exit')}
 const worldCases={
@@ -110,18 +111,18 @@ function worldResolve(c,choice){
 }
 function worldCasePanel(c){let d=worldCases[c.worldType];if(!d)return hint('Задача недоступна');return head(html(c.who))+hint(c.medium?'Потребует решения и ресурсов.':'Ситуация в текущей смене.')+'<blockquote>'+html(c.msg)+'</blockquote>'+d.opts.map((v,i)=>btn(v,()=>{if(worldResolve(c,i))done('Решение принято. Последствия останутся в смене.')},d.why[i])).join('')+btn('Не вмешиваться',()=>{if(worldResolve(c,3))done('Решил не вмешиваться.')})}
 function worldTick(){
- let z=worldState(),now=longNow();worldHandover(z,now);if(!z.next){z.next=now+35;z.nextMedium=now+650}
+ let z=worldState(),now=longNow();worldHandover(z,now);if(!z.next){z.next=now+900;z.nextMedium=now+1800}
  for(let c of [...s.cases])if(c.kind==='world'&&(c.day!==s.day||c.deadline<=s.t||c.worldGuest&&!worldGuest(c)))worldResolve(c,3)
- if(now<z.next||s.floor.doors>s.t)return;
- let pending=s.cases.filter(c=>c.kind==='world').length;if(pending>=3){z.next=now+60;return}
- let medium=now>=z.nextMedium,ok=worldMakeCase(z,medium);z.next=now+(ok?240+Math.floor(rnd()*125):55);if(ok&&medium)z.nextMedium=now+1050+Math.floor(rnd()*450)
+ if(now<z.next||s.floor.doors>s.t||worldLearning())return;
+ let pending=s.cases.filter(c=>c.kind==='world').length;if(pending>=(s.day===1?1:3)||s.cases.filter(c=>c.deadline&&c.day===s.day).length>=(s.day===1?2:4)){z.next=now+90;return}
+ let medium=now>=z.nextMedium,ok=worldMakeCase(z,medium);z.next=now+(ok?(s.day===1?950:360-Math.min(120,progressLevel()*4))+Math.floor(rnd()*200):110);if(ok&&medium)z.nextMedium=now+1050+Math.floor(rnd()*450)
 }
 Object.assign(longStories,{
  building:{group:'wild',title:'Дом с характером',who:'Управляющая компания',days:[6,19],cost:8000,signals:['В общем чате дома обсуждают нежилые помещения. Кто-то отдельно упомянул вашу кофейню.','В управляющей компании просят схему коммуникаций. Соседи хотят ответ на вопросы о шуме и доставках.','Назначена встреча с представителями дома. Не все пришли договариваться.'],choices:['Запросить конкретные претензии','Оплатить обследование и согласование','Пока не вступать в спор'],causes:['Жильцы действительно жаловались на ночные разгрузки.','Сосед хотел отдать входную группу под свои нужды.','Сверяли договоры всех помещений.'],good:'Удалось договориться о правилах и не потерять поток.',bad:'Часть потока потеряна, придётся менять организацию доставок.'},
  personal:{group:'wild',title:'Не только работа',who:'Сообщение от сотрудника',days:[7,24],need:'skilled',cost:5500,signals:['«Мне надо поговорить. Дело не в кофейне, но скоро будет касаться графика».','Дома что-то произошло. Сотрудник просит изменить график, не особенно объясняя почему.','Решение близко. Команде придётся жить по новым договорённостям.'],choices:['Выслушать и уточнить график','Оплатить временную подмену','Оставить текущий график'],causes:['Близкому человеку понадобилась помощь.','Сотруднику предложили работу с другой нагрузкой.','Ситуация дома разрешилась быстрее, чем ожидалось.'],good:'Сотрудник смог сохранить работу и доверие.',bad:'Личные обстоятельства ударили по надёжности смен.'},
  audit:{group:'wild',title:'Старые обещания',who:'Бывший партнёр',days:[9,28],cost:7500,signals:['На рабочий номер звонят и спрашивают прежнего управляющего. «Он знает, о чём речь».','Прислали фотографию старой накладной. Сумма не совпадает с тем, что у тебя в учёте.','Вторая сторона предлагает закрыть вопрос, но по своим условиям.'],choices:['Запросить оригиналы документов','Подключить бухгалтера и юриста','Ничего не признавать, ждать'],causes:['Поставка была реальной и неоплаченной.','Документы относились к другой точке.','Поставщик пытался переложить собственную ошибку.'],good:'Сверка закончилась без нового долга.',bad:'Пришлось принять часть старых обязательств.'}
 })
-function worldStorySchedule(z,now){if(!z.worldSchedule){z.worldSchedule=true;z.next.outside=Math.min(z.next.outside??now+30,now+30);z.next.inside=Math.min(z.next.inside??now+270,now+270);z.next.wild=now+540}z.next.wild??=now+540
+function worldStorySchedule(z,now){if(!z.worldSchedule){z.worldSchedule=true;z.next.outside=Math.max(z.next.outside??now+1440,now+1440);z.next.inside=Math.max(z.next.inside??now+3600,now+3600);z.next.wild=now+5400}z.next.wild??=now+540
  // Early staff narrative when a team exists, otherwise business/landlord story remains available.
  if(!s.staff.length&&now>=z.next.inside&&!z.active.some(a=>longStories[a.type].group==='inside'))z.next.inside=now+600
 }
@@ -137,3 +138,8 @@ function worldHandover(z,now){
  if(z.former&&now>=z.former.at&&!z.former.done&&!longState().active.some(a=>longStories[a.type].group==='outside')&&longEligible('rival')){let a=longStart('rival');if(a){z.former.done=true;longNote(a,'В соседнем заведении заметили знакомое лицо: '+z.former.name+'. Похоже, бывший сотрудник решил открыть свою точку.');}}
 }
 function worldFormer(a){let z=worldState();if(!z.former&&progressLevel()>=5&&rnd()<.018)z.former={name:a.name,at:longNow()+(20+Math.floor(rnd()*45))*86400,done:false}}
+
+function worldLearning(){return s.day===1&&longNow()-(worldState().openedAt??(s.day*86400+21600))<900}
+function worldLaborIndex(){return .25+2.7*Math.pow((progressLevel()-1)/29,1.6)}
+function worldRentIndex(){return .27+4.5*Math.pow((progressLevel()-1)/29,1.8)}
+function worldWorkerIndex(){return 1+1.35*Math.pow((progressLevel()-1)/29,1.25)}

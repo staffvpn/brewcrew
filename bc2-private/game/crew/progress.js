@@ -1,5 +1,6 @@
 // Per-venue career; all XP is tied to completed actions, not taps or purchases.
-const careerXP=[0,80,220,440,800,1300,2000,3000,4500,6500,9000,12000,15500,20000,25500,32000,39500,48000,58000,69500,82500,97000,113000,131000,151000,173000,197000,223000,250000,280000]
+const oldCareerXP=[0,80,220,440,800,1300,2000,3000,4500,6500,9000,12000,15500,20000,25500,32000,39500,48000,58000,69500,82500,97000,113000,131000,151000,173000,197000,223000,250000,280000]
+const careerXP=Array.from({length:30},(_,i)=>i===0?0:i===1?80:i===29?280000:Math.round((Math.pow(1.19,i)-1)/(Math.pow(1.19,29)-1)*280000/10)*10)
 const careerCaps={service:110,manual:45,case:100,rush:65,close:65,achievement:100,story:80}
 const careerSkills={team:['Команда','Скорость работы +2% за ступень'],service:['Сервис','Терпение гостей +12 сек. за ступень'],finance:['Закупки','Риск ошибок поставщика −0,3 п.п. за ступень'],brand:['Бренд','Посещаемость +2% за ступень']}
 const careerUnlocks={1:'Базовый бар, обычные столы и напитки',2:'Альтернативные поставщики и чай',3:'Посудомойка и фреш',4:'Дизайнерская мебель, реклама и конкуренты',5:'Двухгруппная кофемашина, холодильная камера',6:'Особые контракты, матча',7:'Веранда и сложные отношения',8:'Редкие поставщики, воронка и блогеры',9:'Отборная коллекция',10:'Кухня, редкая мебель, наградной светильник',11:'Развитие поставщиков',12:'Продвинутое оборудование, вечернее меню',13:'Премиальная кофемашина',14:'Инвесторы и партнёры',15:'Возможность переезда',16:'Медийные истории',17:'Новые контакты',18:'Легендарные оформления, фестивали',19:'Сложные переговоры',20:'Легендарная мебель, наградной стол',21:'Трёхгруппное оборудование',22:'Профессиональные серии, бренд-партнёрства',23:'Новый этап мастерства',24:'Максимум контрактов',25:'Редчайшие сезонные машины',26:'Новая ступень мастерства',27:'Зрелая команда',28:'Авторитет в районе',29:'Последняя ступень',30:'Уникальный артефакт'}
@@ -7,6 +8,7 @@ const careerPrizes={10:{id:'career-light-10',name:'Светильник «Дес
 for(const a of Object.values(careerPrizes))furnitureCatalog.push({...a,cost:0,rare:3,rewardOnly:true,desc:'Исключительно за достижение уровня кофейни. Не продаётся в магазине.'})
 function progressState(){
  const p=s.city.progress??={xp:0,points:0,skills:{},claimed:[],history:[],sources:{},spent:0,offlineSpent:0,test:false}
+ if(!p.curve){let x=clamp(Number(p.xp)||0,0,280000),i=oldCareerXP.findLastIndex(v=>v<=x);p.xp=i>=29?280000:Math.round(careerXP[i]+(careerXP[i+1]-careerXP[i])*(x-oldCareerXP[i])/(oldCareerXP[i+1]-oldCareerXP[i]));p.curve=2}
  p.xp=clamp(Number(p.xp)||0,0,careerXP.at(-1));p.skills??={};p.claimed??=[];p.history??=[];p.sources??={};p.points??=0
  const stamp=new Date(Date.now()+10800000).toISOString().slice(0,10)
  if(p.stamp!==stamp){p.stamp=stamp;p.spent=0;p.offlineSpent=0}
@@ -61,7 +63,7 @@ const staffXP=[0,35,100,220,450,800,1300,2100,3200,4800]
 function progressStaffLevel(a){const p=staffLife(a);return staffXP.filter(n=>n<=(p.xp||0)).length}
 function progressStaffEarn(a,n=1){if(!a||a===s.me)return;const p=staffLife(a);p.xp=Math.min(staffXP.at(-1),(p.xp||0)+n)}
 function progressStaffMorning(a){if(a.job!=='Бариста'||a.lead||a.temp||progressAccess()<5||progressStaffLevel(a)<6||a.trust<65||a.skill<65||s.staff.some(q=>q.lead&&q.job==='Бариста'))return;if(rnd()<.06){a.lead=true;a.pay+=900;note(a,'Дорос до старшего бариста.');record(a.name+' стал старшим бариста. Ставка +900 ₽.');}}
-function progressDemandFactor(){let l=progressLevel(),a=[[1,1],[3,1.4],[5,2],[7,2.7],[10,4],[15,7],[20,10],[25,15],[30,20]],i=a.findIndex(v=>v[0]>=l);if(i<=0)return 1;let [lo,x]=a[i-1],[hi,y]=a[i];return x+(y-x)*(l-lo)/(hi-lo)}
+function progressDemandFactor(){let l=progressLevel();return Math.pow(20,(l-1)/29)}
 function progressPanel(){
  const p=progressState(),l=progressLevel(),xp=Math.floor(p.xp),next=careerXP[l],earned=xp-careerXP[l-1],need=next-careerXP[l-1],test=progressOwner()&&p.test
  return head('Уровень кофейни · '+l+' / 30')+'<div class="career-bar"><span style="width:'+(l===30?100:Math.max(0,100*earned/need))+'%"></span></div>'+line('Опыт',l===30?'Максимум':xp.toLocaleString('ru-RU')+' / '+next.toLocaleString('ru-RU'))+(l<30?line('До следующего',Math.ceil(next-p.xp)+' XP'):'')+hint('Опыт за реальные обслуженные заказы, выполненную работу, решение проблем, развитие сюжета и результаты смены. Офлайн ×0,5. Суточный максимум защищает от фарма.')+line('Известность уровня','+'+Math.round((progressDemandFactor()-1)*100)+'% к спросу')+line('Сегодня получено',Math.floor(p.spent||0)+' / 400 XP')+line('Из них офлайн',Math.floor(p.offlineSpent||0)+' / 200 XP')+

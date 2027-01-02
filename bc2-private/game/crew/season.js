@@ -1,5 +1,4 @@
-// January–February 2027: rewards are real persistent entitlements. Stars checkout
-// remains disabled pending Telegram/backend integration. No ordinary career XP.
+// January–February 2027: persistent season rewards; server-confirmed Telegram Stars checkout.
 const seasonId='nord-2027-01-02',seasonMax=30,seasonStep=30
 const seasonSlots={uniform:'uniform','paper-cups':'cups',cups:'cups','tile-check':'floor','tile-terra':'floor','tile-concrete':'floor','counter-flute':'bar','sign-neon':'sign','grinder-single':'grinder','grinder-tall':'grinder','grinder-round':'grinder','tile-wood':'floor','counter-block':'bar','counter-tile':'bar',sign:'sign'}
 const seasonRewardIds=[...new Set(Object.values(shopSeasonMilestones).flat().map(x=>x[0]))]

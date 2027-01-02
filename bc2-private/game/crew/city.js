@@ -11,7 +11,7 @@ const locationsBC=[
  {name:'У городского парка',city:'Петербург',rent:4350,traffic:1.14,theme:'scandi',kind:'empty',desc:'Летом оживлённо, зимой тихо. Веранда и погода меняют выручку.'},
  {name:'Студенческий квартал',city:'Москва',rent:3900,traffic:1.2,theme:'neon',kind:'buy',desc:'Готовая недорогая точка. Студенты, ноутбуки, чувствительность к ценам.'}
 ]
-const place=()=>{let p=locationsBC[s.city.site]||locationsBC[0];return {...p,rent:(s.city.property?.rent??p.rent)+(typeof longRent==='function'?longRent():0)}}
+const place=()=>{let p=locationsBC[s.city.site]||locationsBC[0];return {...p,rent:Math.round((s.city.property?.rent??p.rent)*(typeof worldRentIndex==='function'?worldRentIndex():1))+(typeof longRent==='function'?longRent():0)}}
 const knownGuests=[
  {name:'Лида',gender:'f',look:19,usual:1,bio:'Редактор из дома напротив. Всегда спешит, но помнит, кто спас дедлайн.'},
  {name:'Руслан',gender:'m',look:12,usual:2,bio:'Фотограф. Сравнивает пену с предыдущей чашкой.'},
@@ -58,7 +58,7 @@ function prepareCafe(which,seed=Date.now()>>>0){
  s.cool=s.t+810;s.next=120;s.help=0;s.floor.officeAt=s.t+900;s.floor.doors=0;s.floor.visits=0;s.floor.regular=0;s.floor.book=0;
  u.hours={};u.marks={};u.members=knownGuests.map(()=>({visits:0,loyalty:0,points:0,next:0}));u.leak=0;u.opening=true;u.fitted=locationsBC[which].kind!=='empty';
  u.prelaunch={pipe:which===1||locationsBC[which].kind==='buy'&&hashUnit(seed,12)<.22};estateInit(true,seed);syncEstate();
- if(typeof worldPrepare==='function')worldPrepare(which,seed);if(which===0){s.cash=147850;s.stock=goods.map((g,i)=>i<4?[{n:[2400,9500,10,26][i],exp:[21,3,2,6][i]}]:[])}
+ if(typeof worldPrepare==='function')worldPrepare(which,seed);if(which===0){s.cash=147850;s.stock=goods.map((g,i)=>i<4?[{n:[1600,4500,4,8][i],exp:[21,3,2,6][i]}]:[])}
  for(const a of [...s.staff,s.me].filter(Boolean)){a.work=null;a.until=0}
  record(which===0?'Владелец передал ключи. Команда ждёт распоряжений, двери закрыты.':which===1?'Принял старую кофейню. Под раковиной мокро. Двери закрыты.':'Получил ключи от пустого помещения. До открытия ни одного гостя.');
  return s

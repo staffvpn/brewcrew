@@ -111,7 +111,7 @@ function seat(g){let k=firstTable();if(g.sit&&k>=0){g.table=k;furnitureWear(k);g
  }}
 function free(a){return a&&!s.city.failed&&a.rushAbsentDay!==s.day&&a.until<=s.t&&!a.work&&!a.away&&depthShiftAllowed(a)}
 function assign(a,type,g,base,target){
- const speed=workflowFactor(type)*depthWorkerSpeed(a)*(typeof progressSkill==='function'?1+progressSkill('team')*.02:1)*(typeof longSpeed==='function'?longSpeed():1)*(.48+a.skill/140)*(1-a.stress*.004)*(a.fast>s.t?1.25:1)*(a.trait==='Сова'&&s.t<32400?.88:1)*(a.trait==='Перфекционист'? .96:1)*(offline?.88:1)*(a===s.me&&typeof reliefPresent==='function'&&!reliefPresent().length?.85:1)
+ const speed=(typeof worldWorkerIndex==='function'?worldWorkerIndex():1)*workflowFactor(type)*depthWorkerSpeed(a)*(typeof progressSkill==='function'?1+progressSkill('team')*.02:1)*(typeof longSpeed==='function'?longSpeed():1)*(.48+a.skill/140)*(1-a.stress*.004)*(a.fast>s.t?1.25:1)*(a.trait==='Сова'&&s.t<32400?.88:1)*(a.trait==='Перфекционист'? .96:1)*(offline?.88:1)*(a===s.me&&typeof reliefPresent==='function'&&!reliefPresent().length?.85:1)
  a.work={type,id:g?.id||0,start:s.t,end:s.t+Math.ceil(base/speed),target}
  if(g)g.stage=type
 }
@@ -167,6 +167,7 @@ function jobs(){
 }
 function trigger(){
  let m=s.t/60
+ if(typeof worldLearning==='function'&&worldLearning())return
  if(!s.low&&(amount(1)<2100||amount(0)<300)){s.low=true;record('Хватит меньше чем на 12 больших молочных напитков.');if(!offline)notify('Заканчивается '+(amount(0)<300?'зерно':'молоко')+' · склад → докупить сейчас')}
  if(!s.habits.clash&&human(1)?.checks>=2&&human(0)?.completed&&human(1).until<=s.t&&human(0).until<=s.t&&coffeeLine().length>=2){
  s.habits.clash=true

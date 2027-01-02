@@ -474,7 +474,7 @@ function socialTick(){
  if(!z.nextIssue||z.nextIssue<now-1800)z.nextIssue=now+265+Math.floor(socialRandom()*140)
  // Off-line shifts still accumulate occasional incidents and relationships, never spam a returning player.
  if(offline){if(now>=z.next){z.next=now+540+Math.floor(socialRandom()*320);if(socialRandom()<.22)socialSpeech()}if(now>=z.nextIssue)z.nextIssue=now+900;return}
- if(now>=z.nextIssue&&!s.cases.some(c=>c.kind==='social')&&s.cases.filter(c=>c.deadline).length<3){
+ if(!(typeof worldLearning==='function'&&worldLearning())&&now>=z.nextIssue&&!s.cases.some(c=>c.kind==='social')&&s.cases.filter(c=>c.deadline).length<3){
   let e=socialIncident();z.nextIssue=now+(e?285+Math.floor(socialRandom()*300):90)
   if(e){z.next=Math.max(z.next,now+75);return}
  }

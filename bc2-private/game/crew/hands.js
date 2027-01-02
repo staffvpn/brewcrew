@@ -58,14 +58,9 @@ function onSpot(id){
   let c=s.cases.find(c=>c.visit&&c.visit===s.visit?.id)
   return route(c?'case:'+c.id:contract()?'office':'phone')
  }
- if(id.startsWith('staff:')){
-  let i=Number(id.split(':')[1]),c=s.cases.find(c=>c.actor===i)
-  if(c&&(c.deadline||c.id.startsWith('off')||c.kind))return route('case:'+c.id)
- }
- if(id.startsWith('table:')&&s.tables[Number(id.split(':')[1])]){
-  const i=+id.split(':')[1]
-  if(!crew().some(a=>a.work?.type==='clean'&&a.work.target===i))return manualJob('clean',null,42,i)
- }
+ if(id.startsWith('staff:')||id.startsWith('visitor:'))return route(id)
+ if(id.startsWith('table:')){const i=+id.split(':')[1];if(s.tables[i])return tapCleanTable(i);return}
+ if(id.startsWith('order:'))return tapOrder(+id.split(':')[1])
  if(id.startsWith('visitor:')||id.startsWith('staff:')||['me','bar','door','filter','machine'].includes(id)){
   focus=focus===id?'':id;return
  }
@@ -192,4 +187,19 @@ function outreachPanel(){
  if(rnd()<chance){f.outreach=s.t+25;f.outreachQty=pick([3,5,6,8,12,16,20]);done('Ася · «Уже идём»')}
  else {f.officeAt=Math.max(f.officeAt,s.t+1200);done('«Планёрку отменили. Редкий случай, когда все довольны».')}
  },'Если согласятся, три человека придут к стойке.','primary')
+}
+
+function tapCleanTable(i){
+ if(!s.tables[i]||s.guests.some(g=>g.stage==='drink'&&g.table===i))return false
+ for(let a of crew())if(a.work?.type==='clean'&&a.work.target===i)a.work=null
+ s.tables[i]=0;s.city.dishes++;s.city.dirt=Math.max(0,s.city.dirt-1)
+ progressEarn('manual',1);sound('ping');notify('Стол убран');return true
+}
+function tapOrder(id){
+ const g=guestBy(id);if(!g||!inHall(g))return false
+ const a=crew().find(a=>a.work?.id===id),w=a?.work
+ if(w){if(w.end<=s.t+5)return false;w.end=Math.max(s.t+5,w.end-20);sound('ping');return true}
+ if(g.stage==='pickup'){finish(g);return true}
+ if(g.stage==='paid'||g.stage==='queue'){g.priority=true;g.born=Math.min(g.born,s.t-30);if(free(s.me)){manualJob(g.stage==='queue'?'pay':'brew',g,g.stage==='queue'?20:dishes[g.d][3],0)}return true}
+ return false
 }

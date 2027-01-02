@@ -435,3 +435,13 @@ html[data-entry="locked"] body>header,html[data-entry="locked"] body>main,html[d
 #levelHud strong{font:700 12px/1 monospace;letter-spacing:-.4px}#levelHud{height:42px}
 @media(max-width:365px){#levelHud strong{font-size:10px}#levelHud{gap:2px;min-width:30px}}
 .world-story{pointer-events:auto;display:flex;align-items:center;gap:7px;min-height:31px;padding:5px 8px;width:100%;border:1px solid #6f5c46;background:#f3e5c4;color:#38281d;text-align:left;font-size:10px;box-shadow:0 2px 0 #0002;border-radius:4px}.world-story b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.world-story small{white-space:nowrap;opacity:.72}.world-name{width:100%;min-height:40px;padding:9px;border:1px solid #947b5c;border-radius:4px;background:#fff2d6;color:#38281d;font:inherit;box-sizing:border-box;margin:7px 0}.venue-card #venueOptions{max-height:42vh;overflow-y:auto}.venue-card #venueDetails p{margin:5px 0}.venue-card #venueDetails button{margin:3px 0}
+
+/* The task strip occupies its own row; never blocks employees or guests. */
+#taskHud{position:relative;inset:auto;transform:none;width:100%;display:flex;align-items:center;gap:4px;padding:2px 6px;min-height:34px;background:#3c2923;color:#ffeed3;flex:0 0 auto;z-index:4;pointer-events:auto}
+#taskHud:empty{display:none}
+#taskHud button{min-height:30px;font-size:12px;padding:4px 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:4px;background:#563b31;color:#fff0d4}
+#taskHud .task-mini{flex:1;text-align:left;min-width:0}
+#taskHud .urgent{background:#a63a25;color:#fff}
+#taskHud .task-mini-count,#taskHud .story-mini,#taskHud .rush-mini{flex:0 0 auto}
+.spot[data-go^="order:"]{min-width:25px;min-height:25px;z-index:3}
+.spot[data-go^="order:"]:after{content:'↯';font:bold 12px monospace;display:grid;place-items:center;width:22px;height:22px;margin:auto;background:#ffe8b7;color:#71452a;border:1px solid #633b25;box-shadow:0 1px #633b25;border-radius:4px}

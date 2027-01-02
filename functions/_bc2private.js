@@ -1,3 +1,4 @@
+import {bc2Commerce} from './_bc2payments.js';
 import {ADMINS, verifyInitData} from './_lib.js';
 const ROOT='/bc2-private', COOKIE='bc2_closed_session', TTL=12*3600;
 const encoder=new TextEncoder();
@@ -39,6 +40,7 @@ export async function serveBC2({request,env}){
   const bodyToken=uid+'.'+(Math.floor(Date.now()/1000)+TTL)+'.'+Number(owner),token=bodyToken+'.'+await signature(env.BOT_TOKEN,bodyToken);
   return json({ok:true},200,{'Set-Cookie':COOKIE+'='+token+'; Path='+ROOT+'; HttpOnly; Secure; SameSite=Lax; Max-Age='+TTL});
  }
+ if(path.startsWith(ROOT+'/commerce/'))return bc2Commerce({request,env,session:await authCookie(request,env),path});
  if(request.method!=='GET'&&request.method!=='HEAD')return json({error:'method'},405);
  if(path!==ROOT+'/game'&&!path.startsWith(ROOT+'/game/'))return json({error:'not found'},404);
  const session=await authCookie(request,env);

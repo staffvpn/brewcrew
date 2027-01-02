@@ -101,7 +101,7 @@ function placementPanel(data){
 }
 function equipmentPanel(){
  let m=machineSpec(),p=estate()
- return (m.design&&typeof shopThumbnail==='function'?shopThumbnail(m.design,'merch-detail-art'):'')+head(m.name)+line('Группы',m.groups)+line('Износ',Math.round(s.wear)+'%')+line('Рабочих постов занято',machineJobs().length+'/'+m.groups)+(p.lease?hint('Лизинг: '+M(p.lease.daily)+'/смена, осталось '+p.lease.left+' платежей'):'')+
+ return (m.design&&typeof shopThumbnail==='function'?shopThumbnail(m.design,'merch-detail-art'):'')+head(m.name)+line('Модернизация',machineTune()+' / 3')+(machineTune()<3?btn('Модернизировать · '+M(machineTuneCost()),()=>{if(machineTuneUp())done('Машина модернизирована');else notify('Освободи группы, проверь уровень и баланс')},'−6,5% времени за ступень · ур. '+(3+machineTune()*5)):'')+line('Группы',m.groups)+line('Износ',Math.round(s.wear)+'%')+line('Рабочих постов занято',machineJobs().length+'/'+m.groups)+(p.lease?hint('Лизинг: '+M(p.lease.daily)+'/смена, осталось '+p.lease.left+' платежей'):'')+
  (s.broken?btn('Проблема с кофемашиной',link('case:repair')):'')+
  btn('Профилактика · 3 200 ₽',()=>{if(s.broken)return notify('Нужен мастер');if(machineJobs().length)return notify('Дождись свободной машины');if(spend(3200,'Сервис кофемашины')){s.wear=Math.max(0,s.wear-22);update()}},'Снижает износ на 22 пункта.')+
  head('Магазин кофемашин')+

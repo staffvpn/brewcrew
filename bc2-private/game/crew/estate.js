@@ -47,11 +47,16 @@ function propertyOffer(i,seed){
 function furnitureCapacity(){return ([14,12,16,10,9,16,20,18,12,14][s.city.site]||12)+(s.city.patio?1:0)}
 function profile(){return propertyProfiles[s.city.site]||propertyProfiles[0]}
 function estate(){return s.city.property}
+for(let i=2;i<coffeeModels.length;i++)coffeeModels[i].price=Math.round(coffeeModels[i].price*(1.6+i*.34)/1000)*1000
+for(let f of furnitureCatalog)if(f.rare>0)f.cost=Math.round(f.cost*[1,1.35,2.1,3.8][f.rare]/1000)*1000
 function machineSpec(){return coffeeModels[estate()?.machine??(s.gear?.includes(0)?2:1)]||coffeeModels[1]}
 function groupCount(){return machineSpec().groups}
 function machineJobs(){return crew().filter(a=>a.work&&(a.work.type==='batch'||a.work.type==='brew'&&guestBy(a.work.id)?.d<=3))}
 function machineSlot(){let busy=machineJobs(),used=new Set(busy.map(a=>a.work.group));if(busy.length>=groupCount())return -1;for(let i=0;i<groupCount();i++)if(!used.has(i))return i;return -1}
-function machineDuration(){return machineSpec().pace*(1+s.wear/250)}
+function machineTune(){return Math.min(3,Math.max(0,Number(estate()?.machineTune?.[machineSpec().id])||0))}
+function machineDuration(){return machineSpec().pace*(1+s.wear/250)*(1-machineTune()*.065)}
+function machineTuneCost(){return Math.round(Math.max(42000,machineSpec().price||165000)*(.15+.15*machineTune())/100)*100}
+function machineTuneUp(){let e=estate(),n=machineTune();if(n>=3||machineJobs().length||s.broken||!progressAllowed(3+n*5,true))return false;if(!spend(machineTuneCost(),'Модернизация '+machineSpec().name))return false;(e.machineTune??={})[machineSpec().id]=n+1;return true}
 function catalogItem(a){return furnitureCatalog.find(x=>x.id===a?.sku)||furnitureCatalog[0]}
 function seatItems(){return estate()?.items.filter(x=>['seat','sofa'].includes(catalogItem(x).kind))||[]}
 function itemById(id){return estate()?.items.find(x=>x.id===id)||estate()?.storage?.find(x=>x.id===id)}

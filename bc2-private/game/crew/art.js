@@ -39,7 +39,7 @@ function spot(key,label,x,y,w,h,pin=''){
  b.seen=true
  if(b.label!==label){b.setAttribute('aria-label',label);b.label=label}
  const {W,H}=layout,place=[x,y,w,h,W,H,pin].join()
- if(b.place!==place){b.place=place;b.style.cssText='left:'+100*x/W+'%;top:'+100*y/H+'%;width:'+100*w/W+'%;height:'+100*h/H+'%;z-index:'+(pin?4:key.startsWith('staff:')||key.startsWith('visitor:')||key.startsWith('dog:')||key==='office'?3:1)}
+ if(b.place!==place){b.place=place;b.style.cssText='left:'+100*x/W+'%;top:'+100*y/H+'%;width:'+100*w/W+'%;height:'+100*h/H+'%;z-index:'+(pin?4:key.startsWith('order:')?5:key.startsWith('staff:')||key.startsWith('visitor:')||key.startsWith('dog:')||key==='office'?3:1)}
  if(b.dataset.pin!==pin){b.dataset.pin=pin;b.innerHTML=pin?'<span class="pin '+(pin==='?'?'minor':pin.length>1?'short':'')+'">'+pin+'</span>':''}
 }
 const rect=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),w,h)}
@@ -252,11 +252,12 @@ function actor(v,bar=false){
  }else if(a){
  let problem=s.cases.find(c=>c.actor===n)
  if(problem&&problem.id==='pay'&&!s.start&&s.t-problem.t>60)problem=s.cases.find(c=>c.actor===n&&c.deadline)||problem
- spot(problem?.kind==='world'?'case:'+problem.id:'staff:'+n,a.name,x,y-(bar?33:26),31,bar?43:53,problem?.id==='pay'&&s.start?'А зарплата?':problem?'!':'')
+ spot('staff:'+n,a.name,x,y-(bar?33:26),31,bar?43:53,problem?.id==='pay'&&s.start?'А зарплата?':problem?'!':'')
  }
  if(order&&order.stage!=='exit'&&!order.bulk){
  let c=s.cases.find(c=>c.guest===order.id||c.worldGuest===order.id)
- spot(c?'case:'+c.id:'visitor:'+order.id,'Гость · '+takeaway(order),x,y-26,29,53,c?'!':order.noCheck?'Чек':order.member!=null&&order.stage==='queue'?knownGuests[order.member].name:'')
+ spot('visitor:'+order.id,'Гость · '+takeaway(order),x,y-26,29,53,c?'!':order.noCheck?'Чек':order.member!=null&&order.stage==='queue'?knownGuests[order.member].name:'')
+ if(['pay','brew','paid','pickup','cook'].includes(order.stage))spot('order:'+order.id,'Ускорить заказ',x+23,y-5,17,18,'')
  if(['queue','pay','paid','brew'].includes(order.stage)){
  let t=clamp(1-(s.t-order.born)/order.patience)
  if(t<.62||order.priority){rect(x-10,y-59,20,3,'#4a2d29');rect(x-9,y-58,Math.max(1,18*t),1,order.priority?'#85eeae':t<.27?'#ff7851':'#ffd36a')}
